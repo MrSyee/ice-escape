@@ -90,6 +90,90 @@ func check_target_layout(board: Board, pieces: PackedInt32Array) -> void:
 	expect(common == 1 and colors.count(1) == 16, "one common exit and one of each color per quadrant")
 
 
+# Reconstruct connected wall shapes from the collision map, independent of
+# the generator's placement bookkeeping. The base board owns perimeter/center.
+func check_wall_shapes(board: Board) -> int:
+	var base := Board.new()
+	var graph := {}
+	for cell in 256:
+		var extra := board.walls[cell] & ~base.walls[cell]
+		var top_left := Vector2i(cell % 16, cell >> 4)
+		for dir in [1, 2]:
+			if not (extra & (1 << dir)):
+				continue
+			var first := top_left + (Vector2i.RIGHT if dir == 1 else Vector2i.DOWN)
+			var last := top_left + Vector2i.ONE
+			if not graph.has(first):
+				graph[first] = []
+			if not graph.has(last):
+				graph[last] = []
+			graph[first].append(last)
+			graph[last].append(first)
+	var seen := {}
+	var edge_halves := PackedInt32Array()
+	edge_halves.resize(8)
+	var corners: Array[Vector2i] = []
+	var orientations := PackedInt32Array()
+	orientations.resize(16)
+	for root: Vector2i in graph:
+		if seen.has(root):
+			continue
+		var component: Array[Vector2i] = [root]
+		seen[root] = true
+		var cursor := 0
+		while cursor < component.size():
+			for neighbor: Vector2i in graph[component[cursor]]:
+				if not seen.has(neighbor):
+					component.append(neighbor)
+					seen[neighbor] = true
+			cursor += 1
+		for v in component:
+			expect(not (v.x in range(7, 10) and v.y in range(7, 10)), "no wall touching center island")
+		if component.size() == 2:
+			var attached := false
+			for v in component:
+				if v.y in [0, 16]:
+					edge_halves[(0 if v.y == 0 else 2) + int(v.x >= 8)] += 1
+					attached = true
+				if v.x in [0, 16]:
+					edge_halves[(4 if v.x == 0 else 6) + int(v.y >= 8)] += 1
+					attached = true
+			expect(attached, "single segment must join outer perimeter")
+		else:
+			expect(component.size() == 3, "interior wall is an isolated two-segment corner")
+			if component.size() == 3:
+				for v in component:
+					expect(v.x > 0 and v.x < 16 and v.y > 0 and v.y < 16, "bend detached from perimeter")
+					if graph[v].size() == 2:
+						var leg: Vector2i = graph[v][0] - v
+						var other: Vector2i = graph[v][1] - v
+						expect(leg.x * other.x + leg.y * other.y == 0, "right angle at bend")
+						# The inside target-sized square touches both legs.
+						var inside := v + (leg + other).min(Vector2i.ZERO)
+						corners.append(inside)
+						var q := (inside.x >> 3) + 2 * (inside.y >> 3)
+						var dir := [3, 6, 12, 9].find(board.walls[inside.y * 16 + inside.x])
+						expect(dir >= 0, "two corner walls around inside square")
+						if dir >= 0:
+							orientations[4 * q + dir] += 1
+	expect(edge_halves.count(1) == 8, "one inward divider per outer half-edge")
+	var counts := PackedInt32Array([0, 0, 0, 0])
+	for corner in corners:
+		counts[(corner.x >> 3) + 2 * (corner.y >> 3)] += 1
+		var nearest := 16
+		for neighbor in corners:
+			if neighbor != corner:
+				var gap := (neighbor - corner).abs()
+				nearest = mini(nearest, maxi(gap.x, gap.y))
+		expect(nearest >= 2 and nearest <= 4, "nearest elbow distance is 2 to 4 cells")
+	for cell: int in board.targets:
+		expect(Vector2i(cell % 16, cell >> 4) in corners, "every goal inside an actual elbow")
+	expect(counts.count(4) + counts.count(5) == 4, "four to five corners per quadrant")
+	expect(corners.size() in range(17, 20), "17 to 19 corners on a full board")
+	expect(not orientations.has(0), "each quadrant has all four bend orientations")
+	return corners.size()
+
+
 func _initialize() -> void:
 	var board := snake()
 	var solver := Solver.new()
@@ -116,6 +200,11 @@ func _initialize() -> void:
 	expect(not gen.guarantees_mobility(pocket), "reject isolated three-cell pocket")
 	expect(gen.guarantees_mobility(Board.new()), "open board guarantees mobility")
 	var rng := RandomNumberGenerator.new()
+	var elbow_counts: Dictionary = {}
+	for layout_seed in 128:
+		rng.seed = layout_seed
+		elbow_counts[check_wall_shapes(gen.make_board(rng).board)] = true
+	expect(elbow_counts.size() == 3, "sampled all three full-board corner counts")
 	var wall_sets: Dictionary = {}
 	for seed_value in [2, 5, 8, 23, 36, 41]:
 		rng.seed = seed_value

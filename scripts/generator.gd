@@ -6,7 +6,7 @@ const Solver = preload("res://scripts/solver.gd")
 
 func make_board(rng: RandomNumberGenerator) -> Dictionary:
 	var board := _random_layout(rng)
-	while not guarantees_mobility(board):
+	while board == null or not guarantees_mobility(board):
 		board = _random_layout(rng)
 	var pieces := PackedInt32Array()
 	while pieces.size() < 5:
@@ -19,41 +19,86 @@ func make_board(rng: RandomNumberGenerator) -> Dictionary:
 
 func _random_layout(rng: RandomNumberGenerator) -> Board:
 	var board := Board.new()
-	var common_quadrant := rng.randi_range(0, 3)
+	var quadrants: Array[int] = [0, 1, 2, 3]
+	var common_quadrant: int = quadrants.pop_at(rng.randi_range(0, 3))
+	var extra_quadrants: Array[int] = [common_quadrant]
+	for i in rng.randi_range(0, 2):
+		extra_quadrants.append(quadrants.pop_at(rng.randi_range(0, quadrants.size() - 1)))
+	var corners: Array[Vector2i] = []
+	# Reserve lattice vertices, including the edge and corners of the central block.
+	var reserved: Dictionary[Vector2i, bool] = {}
+	for y in range(7, 10):
+		for x in range(7, 10):
+			reserved[Vector2i(x, y)] = true
 	for quadrant in 4:
-		# The corners belong to the board for its full five-round lifespan.
-		var target_count := 5 if quadrant == common_quadrant else 4
-		for i in 5:
-			var cell := _interior_cell(quadrant, rng)
-			while not _wall_site_available(board, cell):
-				cell = _interior_cell(quadrant, rng)
+		var origin := Vector2i(quadrant % 2, quadrant >> 1) * 8
+		_place_edge_walls(board, origin, reserved, rng)
+		var sites: Array[int] = []
+		for y in range(origin.y + 1, origin.y + 7):
+			for x in range(origin.x + 1, origin.x + 7):
+				sites.append(y * 16 + x)
+		var directions: Array[int] = [0, 1, 2, 3]
+		var corner_count := 5 if quadrant in extra_quadrants else 4
+		for i in corner_count:
+			var cell := _pick_corner(sites, reserved, rng)
+			if cell < 0:
+				return null
 			var dir := rng.randi_range(0, 3)
+			if not directions.is_empty():
+				dir = directions.pop_at(rng.randi_range(0, directions.size() - 1))
 			board.add_wall(cell, dir)
-			if i < target_count:
-				board.add_wall(cell, (dir + 1) % 4)
+			board.add_wall(cell, (dir + 1) % 4)
+			corners.append(Vector2i(cell % 16, cell >> 4))
+			if i < 4 or quadrant == common_quadrant:
 				board.targets[cell] = i if i < 4 else -1
+		var mirror_sites: Array[int] = []
+		for y in range(origin.y + 1, origin.y + 7):
+			for x in range(origin.x + 1, origin.x + 7):
+				var cell := y * 16 + x
+				if board.walls[cell] == 0:
+					mirror_sites.append(cell)
 		for i in 2:
-			var cell := _interior_cell(quadrant, rng)
-			while board.walls[cell] != 0 or board.mirrors.has(cell):
-				cell = _interior_cell(quadrant, rng)
+			var cell: int = mirror_sites.pop_at(rng.randi_range(0, mirror_sites.size() - 1))
 			board.mirrors[cell] = ((quadrant + i) % 4) * 2 + rng.randi_range(0, 1)
+	# The reserved vertices already enforce the minimum separation. Reject
+	# isolated elbows as well, including elbows without a target.
+	for corner in corners:
+		var near_neighbor := false
+		for other in corners:
+			var gap := (other - corner).abs()
+			if other != corner and maxi(gap.x, gap.y) <= 4:
+				near_neighbor = true
+				break
+		if not near_neighbor:
+			return null
 	return board
 
 
-func _interior_cell(quadrant: int, rng: RandomNumberGenerator) -> int:
-	var x := rng.randi_range(1, 6) + (quadrant % 2) * 8
-	var y := rng.randi_range(1, 6) + (quadrant >> 1) * 8
-	return y * 16 + x
+func _place_edge_walls(board: Board, origin: Vector2i, reserved: Dictionary[Vector2i, bool],
+		rng: RandomNumberGenerator) -> void:
+	# Each outer half-edge gets one single-segment divider pointing into the board.
+	var top := origin.y == 0
+	var left := origin.x == 0
+	var x := origin.x + rng.randi_range(2, 6)
+	var y := origin.y + rng.randi_range(2, 6)
+	board.add_wall((0 if top else 15) * 16 + x, 3)
+	board.add_wall(y * 16 + (0 if left else 15), 0)
+	reserved[Vector2i(x, 1 if top else 15)] = true
+	reserved[Vector2i(1 if left else 15, y)] = true
 
 
-func _wall_site_available(board: Board, cell: int) -> bool:
-	if board.walls[cell] != 0:
-		return false
-	# Adding a wall next to an existing target could close a third side.
-	for step: int in Board.STEPS:
-		if board.targets.has(cell + step):
-			return false
-	return true
+func _pick_corner(sites: Array[int], reserved: Dictionary[Vector2i, bool],
+		rng: RandomNumberGenerator) -> int:
+	while not sites.is_empty():
+		var cell: int = sites.pop_at(rng.randi_range(0, sites.size() - 1))
+		var top_left := Vector2i(cell % 16, cell >> 4)
+		var vertices := [top_left, top_left + Vector2i.RIGHT, top_left + Vector2i.DOWN, top_left + Vector2i.ONE]
+		if vertices.any(func(v: Vector2i) -> bool: return reserved.has(v)):
+			continue
+		for vertex: Vector2i in vertices:
+			reserved[vertex] = true
+		return cell
+	return -1
 
 
 # On a mirror-free ray an empty first cell guarantees a legal stop, regardless
