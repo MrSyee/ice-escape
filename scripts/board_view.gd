@@ -7,7 +7,7 @@ signal route_pressed(dir: int)
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
-const FLOOR := [Color("#d6edf0"), Color("#daeff2"), Color("#d8edf0"), Color("#def2f2")]
+const ICE_TINTS := [Color.WHITE, Color("#f7fcff"), Color("#f2fafb"), Color("#f6fffd")]
 const PREVIEW_POS := [37, 91, 171, 210, 54]
 const PREVIEW_MIRRORS := {49: 0, 83: 3, 186: 4, 141: 7}
 const DIRS := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
@@ -27,6 +27,7 @@ var locked := false:
 		choices.clear()
 		queue_redraw()
 
+var ice_tile: ImageTexture
 var drop_progress := 1.0
 var clear_progress := -1.0
 var moving_piece := -1
@@ -36,8 +37,29 @@ var choices := PackedInt32Array()
 
 
 func _ready() -> void:
+	ice_tile = _make_ice_tile()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
+
+
+# A shared tile texture keeps the bevels and glass gradients in one draw per cell.
+func _make_ice_tile() -> ImageTexture:
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var uv := Vector2(x, y) / 63.0
+			var light := (uv.x + uv.y) * 0.5
+			var face := Color("#e4f8fb").lerp(Color("#b9dce3"), light)
+			var frost := 1.0 - smoothstep(0.08, 0.36, absf(uv.y + 0.48 * uv.x - 0.32))
+			face = face.lerp(Color.WHITE, frost * 0.21)
+			if y >= 59 or x >= 61:
+				face = Color("#94bec9").lerp(Color("#7faebb"), light)
+			elif x <= 2 or y <= 2:
+				face = Color("#f5ffff")
+			elif x >= 57 or y >= 55:
+				face = face.lerp(Color("#9ac5ce"), 0.44)
+			image.set_pixel(x, y, face)
+	return ImageTexture.create_from_image(image)
 
 
 func _board_rect() -> Rect2:
@@ -51,6 +73,8 @@ func _grid(cell: int) -> Vector2:
 
 func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
+	if drop_progress >= 1.0:
+		return (grid + Vector2.ONE * 0.5) * side
 	var delay := (grid.x + grid.y) / 30.0 * 0.40
 	var t := clampf((drop_progress - delay) / 0.60, 0.0, 1.0)
 	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
@@ -65,19 +89,27 @@ func _draw() -> void:
 	draw_set_transform(rect.position)
 	draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#143b49"))
 	draw_rect(Rect2(Vector2(-2, -2), rect.size + Vector2(4, 4)), Color("#54838d"))
-	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#91b7bf"))
+	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#749ca8"))
 	if board == null and not Engine.is_editor_hint():
 		return
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
 		var p := _cell_center(cell, s)
-		var tile := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.48)
-		var block := cell in [119, 120, 135, 136]
-		draw_rect(tile, INK if block else FLOOR[(cell * 7 + (cell >> 4) * 3) % 4])
-		if not block and cell % 17 == 2:
-			draw_line(p + Vector2(-0.30, 0.31) * s, p + Vector2(-0.12, 0.13) * s, Color("#edf8f8"), s * 0.052, true)
+		var tile := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.38)
+		if cell in [119, 120, 135, 136]:
+			draw_rect(tile, INK)
+			continue
+		if ice_tile:
+			draw_texture_rect(ice_tile, tile, false, ICE_TINTS[(cell + (cell >> 4)) % 4])
+		if (cell * 17) % 37 == 4:
+			var fracture := PackedVector2Array([
+				p + Vector2(-0.44, 0.07) * s, p + Vector2(-0.27, 0.16) * s,
+				p + Vector2(-0.20, 0.08) * s, p + Vector2(-0.09, 0.14) * s,
+			])
+			draw_polyline(fracture, Color("#87afbb80"), maxf(0.8, s*0.025), true)
 	if drop_progress >= 1.0:
+		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
 	var routes := _routes()
 	for dir in routes:
@@ -87,17 +119,33 @@ func _draw() -> void:
 		if cell in mirrors:
 			var code: int = mirrors[cell]
 			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
+			var cast := Vector2(0.05, 0.07) * s
+			draw_line(p - delta + cast, p + delta + cast, Color("#314f6373"), s * 0.19, true)
 			draw_line(p - delta, p + delta, INK, s * 0.18, true)
-			draw_line(p - delta, p + delta, COLORS[code >> 1].lightened(0.22), s * 0.10, true)
+			draw_line(p - delta, p + delta, COLORS[code >> 1].lightened(0.22), s * 0.11, true)
+			draw_line(p - delta * 0.91 - cast * 0.32, p + delta * 0.87 - cast * 0.32,
+				Color("#efffffe6"), s * 0.037, true)
+		if cell in [119, 120, 135, 136]:
+			continue
 		var bits: int = 0 if preview else board.walls[cell]
 		if preview and cell % 31 == 7:
 			bits = 3
 		for dir in 4:
-			if bits & (1 << dir):
-				var normal: Vector2 = DIRS[dir]
-				var edge := p + normal * s * 0.48
-				var tangent := normal.orthogonal() * s * 0.5
-				draw_line(edge - tangent, edge + tangent, INK, maxf(2, s * 0.12))
+			if not (bits & (1 << dir)):
+				continue
+			# Shared edges are painted only once when both tiles have landed.
+			if not preview and drop_progress >= 1.0:
+				if dir == 0 and cell >= 16 and cell - 16 not in [119, 120, 135, 136] and (board.walls[cell - 16] & 4):
+					continue
+				if dir == 3 and cell % 16 > 0 and cell - 1 not in [119, 120, 135, 136] and (board.walls[cell - 1] & 2):
+					continue
+			var normal: Vector2 = DIRS[dir]
+			var edge := p + normal * s * 0.5
+			var tangent := normal.orthogonal() * s * 0.5
+			var shift := Vector2(0.025, 0.035) * s
+			draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
+			draw_line(edge - tangent, edge + tangent, INK, maxf(2, s * 0.12))
+			draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
 	var exit_cell := 44 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:
@@ -172,6 +220,7 @@ func _draw_piece(p: Vector2, s: float, piece: int) -> void:
 	var orange := Color("#ffab40")
 	var origin := _board_rect().position
 	draw_set_transform(origin + p)
+	draw_circle(Vector2(0.08, 0.15) * s, s * 0.31, Color("#31536238"), true, -1.0, true)
 	if selected == piece and not locked:
 		draw_arc(Vector2.ZERO, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	for sign_x: float in [-1.0, 1.0]:
@@ -183,8 +232,12 @@ func _draw_piece(p: Vector2, s: float, piece: int) -> void:
 		draw_colored_polygon(wing, shadow)
 		var foot := Vector2(sign_x * 0.15, 0.31) * s
 		draw_line(foot, foot + Vector2(sign_x * 0.07, 0.04) * s, orange, s * 0.095, true)
-	draw_circle(Vector2(0, 0.07) * s, s * 0.30, coat, true, -1.0, true)
-	draw_circle(Vector2(0, -0.14) * s, s * 0.25, coat, true, -1.0, true)
+	draw_circle(Vector2(0, 0.07) * s, s * 0.30, shadow, true, -1.0, true)
+	draw_circle(Vector2(-0.02, 0.045) * s, s * 0.28, coat, true, -1.0, true)
+	draw_circle(Vector2(0.008, -0.13) * s, s * 0.25, shadow, true, -1.0, true)
+	draw_circle(Vector2(-0.012, -0.15) * s, s * 0.24, coat, true, -1.0, true)
+	draw_arc(Vector2(-0.012, -0.15) * s, s * 0.208, PI * 1.16, PI * 1.65, 10,
+		coat.lightened(0.52), maxf(0.85, s * 0.04), true)
 	draw_circle(Vector2(0, 0.12) * s, s * 0.205, PAPER, true, -1.0, true)
 	for sign_x: float in [-1.0, 1.0]:
 		draw_circle(Vector2(sign_x * 0.078, -0.11) * s, s * 0.122, PAPER, true, -1.0, true)
@@ -199,7 +252,11 @@ func _draw_piece(p: Vector2, s: float, piece: int) -> void:
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
-	draw_rect(Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88), tint.darkened(0.26))
+	var lip := Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88)
+	draw_rect(Rect2(lip.position + Vector2(0.03, 0.07) * s, lip.size), Color("#30526083"))
+	draw_rect(lip, tint.darkened(0.08))
+	draw_rect(lip.grow(-s * 0.10), tint.darkened(0.34))
+	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
 	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
 	if piece < 0:
 		for i in 4:
