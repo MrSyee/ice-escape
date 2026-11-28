@@ -174,6 +174,23 @@ func check_wall_shapes(board: Board) -> int:
 	return corners.size()
 
 
+func check_mirrors(board: Board) -> void:
+	var cells := board.mirrors.keys()
+	expect(cells.size() == 2, "exactly two mirrors on the whole board")
+	if cells.size() != 2:
+		return
+	expect((board.mirrors[cells[0]] >> 1) != (board.mirrors[cells[1]] >> 1), "distinct mirror colors")
+	var delta := Vector2i(cells[1] % 16 - cells[0] % 16, (cells[1] >> 4) - (cells[0] >> 4)).abs()
+	expect(maxi(delta.x, delta.y) >= 3, "mirrors separated across the whole board")
+	for cell: int in cells:
+		var x := cell % 16
+		var y := cell >> 4
+		expect(x >= 2 and x <= 13 and y >= 2 and y <= 13, "mirror away from perimeter")
+		for row in range(maxi(0, y - 1), mini(16, y + 2)):
+			for col in range(maxi(0, x - 1), mini(16, x + 2)):
+				expect(board.walls[row * 16 + col] == 0, "clear space around mirror")
+
+
 func _initialize() -> void:
 	var board := snake()
 	var solver := Solver.new()
@@ -203,7 +220,9 @@ func _initialize() -> void:
 	var elbow_counts: Dictionary = {}
 	for layout_seed in 128:
 		rng.seed = layout_seed
-		elbow_counts[check_wall_shapes(gen.make_board(rng).board)] = true
+		var sampled: Board = gen.make_board(rng).board
+		elbow_counts[check_wall_shapes(sampled)] = true
+		check_mirrors(sampled)
 	expect(elbow_counts.size() == 3, "sampled all three full-board corner counts")
 	var wall_sets: Dictionary = {}
 	for seed_value in [2, 5, 8, 23, 36, 41]:

@@ -51,15 +51,6 @@ func _random_layout(rng: RandomNumberGenerator) -> Board:
 			corners.append(Vector2i(cell % 16, cell >> 4))
 			if i < 4 or quadrant == common_quadrant:
 				board.targets[cell] = i if i < 4 else -1
-		var mirror_sites: Array[int] = []
-		for y in range(origin.y + 1, origin.y + 7):
-			for x in range(origin.x + 1, origin.x + 7):
-				var cell := y * 16 + x
-				if board.walls[cell] == 0:
-					mirror_sites.append(cell)
-		for i in 2:
-			var cell: int = mirror_sites.pop_at(rng.randi_range(0, mirror_sites.size() - 1))
-			board.mirrors[cell] = ((quadrant + i) % 4) * 2 + rng.randi_range(0, 1)
 	# The reserved vertices already enforce the minimum separation. Reject
 	# isolated elbows as well, including elbows without a target.
 	for corner in corners:
@@ -71,7 +62,36 @@ func _random_layout(rng: RandomNumberGenerator) -> Board:
 				break
 		if not near_neighbor:
 			return null
+	if not _place_mirrors(board, rng):
+		return null
 	return board
+
+
+func _place_mirrors(board: Board, rng: RandomNumberGenerator) -> bool:
+	var sites: Array[Vector2i] = []
+	for y in range(2, Board.SIZE - 2):
+		for x in range(2, Board.SIZE - 2):
+			var clear := true
+			for row in range(y - 1, y + 2):
+				for column in range(x - 1, x + 2):
+					if board.walls[row * Board.SIZE + column] != 0:
+						clear = false
+			if clear:
+				sites.append(Vector2i(x, y))
+	if sites.size() < 2:
+		return false
+	var first: Vector2i = sites.pop_at(rng.randi_range(0, sites.size() - 1))
+	var colors: Array[int] = [0, 1, 2, 3]
+	while not sites.is_empty():
+		var second: Vector2i = sites.pop_at(rng.randi_range(0, sites.size() - 1))
+		var gap := (second - first).abs()
+		if maxi(gap.x, gap.y) < 3:
+			continue
+		for pos: Vector2i in [first, second]:
+			var color: int = colors.pop_at(rng.randi_range(0, colors.size() - 1))
+			board.mirrors[pos.y * Board.SIZE + pos.x] = color * 2 + rng.randi_range(0, 1)
+		return true
+	return false
 
 
 func _place_edge_walls(board: Board, origin: Vector2i, reserved: Dictionary[Vector2i, bool],

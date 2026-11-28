@@ -9,7 +9,7 @@ const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
 const ICE_TINTS := [Color.WHITE, Color("#f7fcff"), Color("#f2fafb"), Color("#f6fffd")]
 const PREVIEW_POS := [37, 91, 171, 210, 54]
-const PREVIEW_MIRRORS := {49: 0, 83: 3, 186: 4, 141: 7}
+const PREVIEW_MIRRORS := {66: 0, 188: 5}
 const DIRS := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
 
 var board: RefCounted
