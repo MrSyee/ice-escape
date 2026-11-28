@@ -191,6 +191,49 @@ func check_mirrors(board: Board) -> void:
 				expect(board.walls[row * 16 + col] == 0, "clear space around mirror")
 
 
+# Independently group the perimeter by walking open edges between perimeter cells.
+func check_edge_access(board: Board, pieces: PackedInt32Array) -> void:
+	var groups := {}
+	var count := 0
+	for origin in 256:
+		if not _is_edge(origin) or groups.has(origin):
+			continue
+		var fringe := [origin]
+		groups[origin] = count
+		while not fringe.is_empty():
+			var cell: int = fringe.pop_back()
+			for dir in 4:
+				var adj := cell + int(Board.STEPS[dir])
+				if board.walls[cell] & (1 << dir) or not _is_edge(adj) or groups.has(adj):
+					continue
+				groups[adj] = count
+				fringe.append(adj)
+		count += 1
+	expect(count == 8 and groups.size() == 60, "60 perimeter cells split into eight sections")
+	for piece in pieces.size():
+		var state := pieces.duplicate()
+		var pending := [state[piece]]
+		var seen := {state[piece]: true}
+		var stops := {}
+		while not pending.is_empty() and stops.size() < 8:
+			state[piece] = pending.pop_back()
+			for dir in 4:
+				var path := board.trace(state, piece, dir)
+				if path.is_empty():
+					continue
+				var dest := path[-1]
+				if groups.has(dest):
+					stops[groups[dest]] = true
+				if not seen.has(dest):
+					seen[dest] = true
+					pending.append(dest)
+		expect(stops.size() == 8, "piece %d can stop in every perimeter section" % piece)
+
+
+func _is_edge(cell: int) -> bool:
+	return cell < 16 or cell >= 240 or cell % 16 == 0 or cell % 16 == 15
+
+
 func _initialize() -> void:
 	var board := snake()
 	var solver := Solver.new()
@@ -220,7 +263,22 @@ func _initialize() -> void:
 	var elbow_counts: Dictionary = {}
 	for layout_seed in 128:
 		rng.seed = layout_seed
-		var sampled: Board = gen.make_board(rng).board
+		var deal := gen.make_board(rng)
+		var sampled: Board = deal.board
+		check_edge_access(sampled, deal.positions)
+		if layout_seed == 0:
+			# Seal only the black penguin inside an interior cell.
+			var stranded: PackedInt32Array = deal.positions.duplicate()
+			var trap := 33
+			while stranded.has(trap):
+				trap += 1
+			stranded[4] = trap
+			var sealed := Board.new()
+			sealed.walls = sampled.walls.duplicate()
+			sealed.mirrors = sampled.mirrors.duplicate()
+			for dir in 4:
+				sealed.add_wall(trap, dir)
+			expect(not gen.all_pieces_reach_edges(sealed, stranded), "reject deal with a trapped penguin")
 		elbow_counts[check_wall_shapes(sampled)] = true
 		check_mirrors(sampled)
 	expect(elbow_counts.size() == 3, "sampled all three full-board corner counts")
