@@ -234,6 +234,40 @@ func _is_edge(cell: int) -> bool:
 	return cell < 16 or cell >= 240 or cell % 16 == 0 or cell % 16 == 15
 
 
+func check_no_crossing(board: Board) -> void:
+	var pawns := PackedInt32Array([-1, -1, -1, -1, -1])
+	var crossed := false
+	for piece in pawns.size():
+		for start in 256:
+			if not _is_edge(start):
+				continue
+			pawns[piece] = start
+			for dir in 4:
+				for cell in board.trace(pawns, piece, dir):
+					if absi(cell % 16 - start % 16) == 15 or absi((cell >> 4) - (start >> 4)) == 15:
+						crossed = true
+		pawns[piece] = -1
+	expect(not crossed, "no piece reaches the opposite edge during a slide")
+
+
+func check_crossing_fixtures(gen: Generator) -> void:
+	var board := Board.new()
+	board.walls.fill(15)
+	# Carve a bent corridor from the left edge to the right edge.
+	var cell := 64
+	for dir: int in [1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]:
+		board.walls[cell] &= ~(1 << dir)
+		cell += int(Board.STEPS[dir])
+		board.walls[cell] &= ~(1 << ((dir + 2) % 4))
+	expect(not gen.has_edge_crossing(board), "bends without reflectors block a one-slide crossing")
+	board.mirrors[68] = 1
+	board.mirrors[116] = 3
+	expect(gen.has_edge_crossing(board), "two turns can cross the board in one slide")
+	board.add_wall(121, 1)
+	expect(not gen.has_edge_crossing(board), "permanent wall stops the reflected crossing")
+	expect(gen.has_edge_crossing(Board.new()), "reject unobstructed straight crossings")
+
+
 func _initialize() -> void:
 	var board := snake()
 	var solver := Solver.new()
@@ -253,6 +287,7 @@ func _initialize() -> void:
 	expect(solver.solve(board, start, 7, 0).status == "no_solution_within_limit", "unreachable goal")
 	expect(solver.solve(board, start, 16, 0, 0).status == "budget", "budget distinct from unsolvable")
 	var gen := Generator.new()
+	check_crossing_fixtures(gen)
 	var pocket := Board.new()
 	pocket.add_wall(2, 1)
 	for cell in 3:
@@ -265,6 +300,7 @@ func _initialize() -> void:
 		rng.seed = layout_seed
 		var deal := gen.make_board(rng)
 		var sampled: Board = deal.board
+		check_no_crossing(sampled)
 		check_edge_access(sampled, deal.positions)
 		if layout_seed == 0:
 			# Seal only the black penguin inside an interior cell.

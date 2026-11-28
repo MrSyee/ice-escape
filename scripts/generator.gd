@@ -74,6 +74,8 @@ func _random_layout(rng: RandomNumberGenerator) -> Board:
 	for i in rng.randi_range(0, 2):
 		extra_quadrants.append(quadrants.pop_at(rng.randi_range(0, quadrants.size() - 1)))
 	var corners: Array[Vector2i] = []
+	var covered_rows := {7: true, 8: true}
+	var covered_columns := {7: true, 8: true}
 	# Reserve lattice vertices, including the edge and corners of the central block.
 	var reserved: Dictionary[Vector2i, bool] = {}
 	for y in range(7, 10):
@@ -89,9 +91,11 @@ func _random_layout(rng: RandomNumberGenerator) -> Board:
 		var directions: Array[int] = [0, 1, 2, 3]
 		var corner_count := 5 if quadrant in extra_quadrants else 4
 		for i in corner_count:
-			var cell := _pick_corner(sites, reserved, rng)
+			var cell := _pick_corner(sites, reserved, covered_rows, covered_columns, rng)
 			if cell < 0:
 				return null
+			covered_rows[cell >> 4] = true
+			covered_columns[cell % 16] = true
 			var dir := rng.randi_range(0, 3)
 			if not directions.is_empty():
 				dir = directions.pop_at(rng.randi_range(0, directions.size() - 1))
@@ -111,9 +115,28 @@ func _random_layout(rng: RandomNumberGenerator) -> Board:
 				break
 		if not near_neighbor:
 			return null
-	if not _place_mirrors(board, rng):
+	if not _place_mirrors(board, rng) or has_edge_crossing(board):
 		return null
 	return board
+
+
+# Other penguins can only shorten a slide. Test the longest possible slide
+# for each color, including bends, with all four helpers off the board.
+func has_edge_crossing(board: Board) -> bool:
+	var positions := PackedInt32Array([-1, -1, -1, -1, -1])
+	for piece in positions.size():
+		for offset in Board.SIZE:
+			var starts := [240 + offset, offset * 16, offset, offset * 16 + 15]
+			for dir in 4:
+				positions[piece] = starts[dir]
+				var dest := board.stop(positions, piece, dir)
+				if dest < 0:
+					continue
+				if (dir == 0 and dest < 16) or (dir == 1 and dest % 16 == 15) \
+						or (dir == 2 and dest >= 240) or (dir == 3 and dest % 16 == 0):
+					return true
+		positions[piece] = -1
+	return false
 
 
 func _place_mirrors(board: Board, rng: RandomNumberGenerator) -> bool:
@@ -157,17 +180,28 @@ func _place_edge_walls(board: Board, origin: Vector2i, reserved: Dictionary[Vect
 
 
 func _pick_corner(sites: Array[int], reserved: Dictionary[Vector2i, bool],
-		rng: RandomNumberGenerator) -> int:
-	while not sites.is_empty():
-		var cell: int = sites.pop_at(rng.randi_range(0, sites.size() - 1))
-		var top_left := Vector2i(cell % 16, cell >> 4)
-		var vertices := [top_left, top_left + Vector2i.RIGHT, top_left + Vector2i.DOWN, top_left + Vector2i.ONE]
-		if vertices.any(func(v: Vector2i) -> bool: return reserved.has(v)):
+		covered_rows: Dictionary, covered_columns: Dictionary, rng: RandomNumberGenerator) -> int:
+	var best_score := -1
+	var best_cells: Array[int] = []
+	for cell in sites:
+		var pos := Vector2i(cell % 16, cell >> 4)
+		if reserved.has(pos) or reserved.has(pos + Vector2i.RIGHT) \
+				or reserved.has(pos + Vector2i.DOWN) or reserved.has(pos + Vector2i.ONE):
 			continue
-		for vertex: Vector2i in vertices:
-			reserved[vertex] = true
-		return cell
-	return -1
+		var score := int(not covered_rows.has(pos.y)) + int(not covered_columns.has(pos.x))
+		if score > best_score:
+			best_score = score
+			best_cells.clear()
+		if score == best_score:
+			best_cells.append(cell)
+	if best_cells.is_empty():
+		return -1
+	var chosen := best_cells[rng.randi_range(0, best_cells.size() - 1)]
+	var corner := Vector2i(chosen % 16, chosen >> 4)
+	for vertex: Vector2i in [corner, corner + Vector2i.RIGHT, corner + Vector2i.DOWN, corner + Vector2i.ONE]:
+		reserved[vertex] = true
+	return chosen
+
 
 
 # On a mirror-free ray an empty first cell guarantees a legal stop, regardless
