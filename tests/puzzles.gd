@@ -56,7 +56,7 @@ func reference(board: Board, start: PackedInt32Array, goal: int, target: int, li
 	return -1
 
 
-func replay(board: Board, start: PackedInt32Array, puzzle: Dictionary) -> void:
+func replay(board: Board, start: PackedInt32Array, puzzle: Dictionary) -> PackedInt32Array:
 	var state := start.duplicate()
 	expect(puzzle.minimum == puzzle.solution.size(), "solution length")
 	for action in puzzle.solution:
@@ -64,9 +64,30 @@ func replay(board: Board, start: PackedInt32Array, puzzle: Dictionary) -> void:
 		var dest := board.stop(state, piece, action % 4)
 		expect(dest >= 0, "illegal action in solution")
 		if dest < 0:
-			return
+			return state
 		state[piece] = dest
 	expect(board.wins(state, puzzle.goal_cell, puzzle.goal_piece), "solution must reach exit")
+	return state
+
+
+func check_target_layout(board: Board, pieces: PackedInt32Array) -> void:
+	var colors := PackedInt32Array()
+	colors.resize(16)
+	var common := 0
+	expect(board.targets.size() == 17, "17 fixed targets")
+	for cell in board.targets:
+		var x := cell % 16
+		var y := cell >> 4
+		expect(x > 0 and x < 15 and y > 0 and y < 15 and not Board.CENTER.has(cell), "interior exit")
+		expect(board.walls[cell] in [3, 6, 12, 9], "two perpendicular walls at every exit")
+		expect(not pieces.has(cell) and not board.mirrors.has(cell), "exit free of starting pieces and mirrors")
+		var piece := board.targets[cell]
+		if piece == -1:
+			common += 1
+		else:
+			var quadrant := (x >> 3) + (y >> 3) * 2
+			colors[quadrant * 4 + piece] += 1
+	expect(common == 1 and colors.count(1) == 16, "one common exit and one of each color per quadrant")
 
 
 func _initialize() -> void:
@@ -103,14 +124,32 @@ func _initialize() -> void:
 		wall_sets[generated.walls] = true
 		expect(gen.guarantees_mobility(generated), "every successor position remains playable")
 		var pieces: PackedInt32Array = deal.positions
-		var puzzle := gen.make_puzzle(generated, pieces, rng)
-		expect(not pieces.has(puzzle.goal_cell), "no occupied exit")
-		replay(generated, pieces, puzzle)
-		if puzzle.minimum <= 3:
-			expect(reference(generated, pieces, puzzle.goal_cell, puzzle.goal_piece, puzzle.minimum) == puzzle.minimum, "generated BFS")
-		var fallback := gen.make_puzzle(generated, pieces, rng, 0)
-		expect(fallback.minimum == 1, "budget fallback")
-		replay(generated, pieces, fallback)
+		check_target_layout(generated, pieces)
+		var original_targets := generated.targets.duplicate()
+		var used := PackedInt32Array()
+		for round_idx in 5:
+			var puzzle := gen.make_puzzle(generated, pieces, rng, 2400, used)
+			expect(not puzzle.is_empty(), "drawable fixed exit at round %d" % round_idx)
+			if puzzle.is_empty():
+				break
+			expect(generated.targets.get(puzzle.goal_cell, -2) == puzzle.goal_piece, "cell keeps its fixed target color")
+			expect(not pieces.has(puzzle.goal_cell) and not used.has(puzzle.goal_cell), "only vacant, unused exits drawn")
+			used.append(puzzle.goal_cell)
+			if puzzle.minimum <= 3:
+				expect(reference(generated, pieces, puzzle.goal_cell, puzzle.goal_piece, puzzle.minimum) == puzzle.minimum, "generated BFS")
+			pieces = replay(generated, pieces, puzzle)
+		expect(original_targets == generated.targets, "same targets throughout five rounds")
+		expect(gen.make_puzzle(generated, pieces, rng, 0).is_empty(), "budget expiry does not promote an arbitrary square")
+		expect(gen.make_puzzle(generated, pieces, rng, 2400, PackedInt32Array(generated.targets.keys())).is_empty(), "used targets stay exhausted")
+	var common := Board.new()
+	common.add_wall(17, 0)
+	common.add_wall(17, 3)
+	common.targets[17] = -1
+	var near := PackedInt32Array([0, 4, 8, 12, 18])
+	var common_puzzle := gen.make_puzzle(common, near, rng)
+	expect(common_puzzle.minimum == 1 and common_puzzle.solution[0] >> 2 == 4, "black piece can solve the common target")
+	near[4] = 17
+	expect(gen.make_puzzle(common, near, rng).is_empty(), "occupied target cannot be drawn")
 	expect(wall_sets.size() == 6, "distinct layouts")
 	print("Puzzle tests: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

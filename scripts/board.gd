@@ -4,6 +4,8 @@ const SIZE := 16
 const STEPS := [-16, 1, 16, -1]
 const CENTER := [119, 120, 135, 136]
 
+# Immutable after generation: target cell -> required piece (-1 for the common exit).
+var targets: Dictionary[int, int] = {}
 var walls := PackedInt32Array()
 # color * 2 + orientation: 0 is /, 1 is backslash.
 var mirrors: Dictionary[int, int] = {}
