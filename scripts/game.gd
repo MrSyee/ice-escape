@@ -1,10 +1,16 @@
 extends Control
 
 const Generator = preload("res://scripts/generator.gd")
+const Solver = preload("res://scripts/solver.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 
 @onready var view = %Board
 @onready var restart: Button = %Restart
+@onready var hint: Button = %Hint
+var initial_solution := PackedInt32Array()
+var remaining_solution := PackedInt32Array()
+var hint_cancel: Semaphore
+var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
 var round_number := 1
@@ -18,6 +24,7 @@ func _ready() -> void:
 	rng.randomize()
 	view.piece_pressed.connect(_select)
 	view.route_pressed.connect(_move)
+	hint.pressed.connect(_hint_pressed)
 	restart.pressed.connect(_restart_round)
 	_prepare(true)
 
@@ -26,6 +33,7 @@ func _prepare(new_board: bool) -> void:
 	view.locked = true
 	view.selected = -1
 	restart.disabled = true
+	hint.disabled = true
 	%Minimum.text = "…"
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi()))
 	set_process(true)
@@ -47,7 +55,22 @@ func _process(_delta: float) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var result: Dictionary = worker.wait_to_finish()
 		set_process(false)
-		_open_round(result)
+		if hint_cancel != null:
+			var cancelled := hint.disabled
+			hint_cancel = null
+			view.locked = false
+			restart.disabled = false
+			hint.disabled = false
+			hint.text = "힌트"
+			if cancelled:
+				return
+			if result.status == "solved":
+				remaining_solution = result.solution
+				_play_hint()
+			elif result.status != "cancelled":
+				hint.text = "경로 없음"
+		else:
+			_open_round(result)
 
 
 func _open_round(result: Dictionary) -> void:
@@ -62,6 +85,9 @@ func _open_round(result: Dictionary) -> void:
 	view.goal_cell = puzzle.goal_cell
 	view.goal_piece = puzzle.goal_piece
 	minimum = puzzle.minimum
+	initial_solution = puzzle.solution.duplicate()
+	remaining_solution = initial_solution.duplicate()
+	hint.text = "힌트"
 	start_positions = view.positions.duplicate()
 	moves = 0
 	%Round.text = "%d / 5" % round_number
@@ -75,6 +101,34 @@ func _open_round(result: Dictionary) -> void:
 		await view.drop_board()
 	view.locked = false
 	restart.disabled = false
+	hint.disabled = false
+
+
+func _hint_pressed() -> void:
+	if hint_cancel != null:
+		hint_cancel.post()
+		hint.disabled = true
+		return
+	if view.locked:
+		return
+	if not remaining_solution.is_empty():
+		_play_hint()
+		return
+	view.locked = true
+	restart.disabled = true
+	hint.text = "취소"
+	hint_cancel = Semaphore.new()
+	worker.start(hint_solver.solve.bind(view.board, view.positions.duplicate(), view.goal_cell,
+			view.goal_piece, 2400, hint_cancel))
+	set_process(true)
+
+
+func _play_hint() -> void:
+	if remaining_solution.is_empty():
+		return
+	var action := remaining_solution[0]
+	_select(action >> 2)
+	_move(action % 4)
 
 
 func _select(piece: int) -> void:
@@ -92,6 +146,13 @@ func _move(direction: int) -> void:
 		return
 	view.locked = true
 	restart.disabled = true
+	hint.disabled = true
+	var action := piece * 4 + direction
+	if not remaining_solution.is_empty() and remaining_solution[0] == action:
+		remaining_solution = remaining_solution.slice(1)
+	else:
+		remaining_solution.clear()
+	hint.text = "힌트"
 	await view.animate_move(piece, route)
 	view.positions[piece] = route[-1]
 	moves += 1
@@ -104,12 +165,15 @@ func _move(direction: int) -> void:
 	else:
 		view.locked = false
 		restart.disabled = false
+		hint.disabled = false
 
 
 func _restart_round() -> void:
 	if view.locked:
 		return
 	view.positions = start_positions.duplicate()
+	remaining_solution = initial_solution.duplicate()
+	hint.text = "힌트"
 	view.selected = -1
 	moves = 0
 	%Moves.text = "0"
@@ -117,5 +181,7 @@ func _restart_round() -> void:
 
 
 func _exit_tree() -> void:
+	if hint_cancel != null:
+		hint_cancel.post()
 	if worker.is_started():
 		worker.wait_to_finish()

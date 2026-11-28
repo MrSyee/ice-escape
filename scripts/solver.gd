@@ -2,6 +2,7 @@ extends RefCounted
 
 const Board = preload("res://scripts/board.gd")
 const MAX_MOVES := 30
+const UNREACHABLE := 1 << 28
 const STEPS := [-16, 1, 16, -1]
 
 var _board: Board
@@ -10,11 +11,15 @@ var _piece: int
 var _distances: Array[PackedInt32Array] = []
 var _visits: Dictionary = {}
 var _remaining_nodes: int
+var _cancel: Semaphore
+var _cutoff := false
 var _route := PackedInt32Array()
 
 
 # Each iteration exhausts every route that could improve the next move count.
-func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_budget := 2400) -> Dictionary:
+func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_budget := 2400,
+		cancel: Semaphore = null) -> Dictionary:
+	_cancel = cancel
 	_board = board
 	_goal = goal
 	_piece = piece
@@ -27,19 +32,26 @@ func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_bu
 		else:
 			_distances.append(PackedInt32Array())
 	var positions := start.duplicate()
-	for depth in range(_lower_bound(positions), MAX_MOVES + 1):
+	var depth := _lower_bound(positions)
+	# Generated problems have a 30-move cap. A player can take a detour that
+	# leaves a longer shortest path, so interactive hints use cancellation.
+	while depth < UNREACHABLE and (_cancel != null or depth <= MAX_MOVES):
+		_cutoff = false
 		_visits.clear()
 		if _search(positions, depth):
 			return {"status": "solved", "minimum": _route.size(), "solution": _route.duplicate()}
 		if _remaining_nodes <= 0:
-			return {"status": "budget"}
+			return {"status": "cancelled" if _cancel != null else "budget"}
+		if not _cutoff:
+			break
+		depth += 1
 	return {"status": "no_solution_within_limit"}
 
 
 func _lower_bound(positions: PackedInt32Array) -> int:
 	if _piece >= 0:
 		return _distances[_piece][positions[_piece]]
-	var best := MAX_MOVES + 1
+	var best := UNREACHABLE
 	for i in positions.size():
 		best = mini(best, _distances[i][positions[i]])
 	return best
@@ -71,7 +83,7 @@ func _relaxed_distances(piece: int) -> PackedInt32Array:
 					before[cell].append(origin)
 	var distance := PackedInt32Array()
 	distance.resize(256)
-	distance.fill(MAX_MOVES + 1)
+	distance.fill(UNREACHABLE)
 	distance[_goal] = 0
 	var queue := PackedInt32Array([_goal])
 	var cursor := 0
@@ -88,7 +100,10 @@ func _relaxed_distances(piece: int) -> PackedInt32Array:
 func _search(positions: PackedInt32Array, left: int) -> bool:
 	if _board.wins(positions, _goal, _piece):
 		return true
-	if left == 0 or _remaining_nodes <= 0 or _lower_bound(positions) > left:
+	if _remaining_nodes <= 0:
+		return false
+	if _cancel != null and _cancel.try_wait():
+		_remaining_nodes = 0
 		return false
 	var state := 0
 	for pos in positions:
@@ -96,11 +111,19 @@ func _search(positions: PackedInt32Array, left: int) -> bool:
 	if int(_visits.get(state, -1)) >= left:
 		return false
 	_visits[state] = left
-	_remaining_nodes -= 1
+	var bound := _lower_bound(positions)
+	if bound == UNREACHABLE:
+		return false
+	if left == 0 or bound > left:
+		_cutoff = true
+		return false
+	if _cancel == null:
+		_remaining_nodes -= 1
 	for offset in positions.size():
 		var piece := (maxi(_piece, 0) + offset) % positions.size()
 		# A helper move cannot reduce this lower bound for a colored target.
-		if _piece >= 0 and piece != _piece and _lower_bound(positions) == left:
+		if _piece >= 0 and piece != _piece and bound == left:
+			_cutoff = true
 			continue
 		var origin := positions[piece]
 		for dir in 4:

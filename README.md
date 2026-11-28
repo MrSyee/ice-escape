@@ -4,7 +4,7 @@
 
 펭귄을 누르면 갈 수 있는 경로가 나타나요. 경로나 끝 칸을 누르면 그 끝까지 이동해요. 출구와 같은 기호의 펭귄이 출구 위에 멈추면 성공이에요. 여러 색이 모인 출구에는 어느 펭귄이든 들어갈 수 있어요.
 
-반사판과 색이 같은 펭귄은 직진하고 다른 펭귄은 꺾여요. 여러 번 반사돼도 한 번 출발하면 1회예요. 하단의 **최소**는 이번 라운드 시작 위치에서 가능한 최단 횟수예요. 더 많이 움직여도 성공할 수 있어요. ↺ 버튼을 누르면 이번 라운드의 시작 위치로 돌아가요.
+반사판과 색이 같은 펭귄은 직진하고 다른 펭귄은 꺾여요. 여러 번 반사돼도 한 번 출발하면 1회예요. 하단의 **최소**는 이번 라운드 시작 위치에서 가능한 최단 횟수예요. 더 많이 움직여도 성공할 수 있어요. **힌트**를 누르면 지금 위치에서 최단 경로의 첫 수를 자동으로 둬요. 한 번 누를 때마다 펭귄 한 마리가 끝 칸까지 이동해요. ↺ 버튼을 누르면 이번 라운드의 시작 위치로 돌아가요.
 
 5라운드 동안 같은 판을 사용하고, 앞 라운드를 끝낸 위치에서 다음 문제를 풀어요. 다섯 번째 출구에 도착하면 새 얼음판이 내려와요.
 
@@ -24,6 +24,7 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --script tests/movement.gd
 "$GODOT" --headless --path . --script tests/puzzles.gd
 "$GODOT" --headless --path . --script tests/rounds.gd
+"$GODOT" --headless --path . --script tests/hints.gd
 for model in 11 13 air-11 air-13; do
     "$GODOT" --path . --script tests/tablet.gd -- "$model"
 done
