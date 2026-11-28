@@ -96,6 +96,7 @@ func _open_round(result: Dictionary) -> void:
 		restart.disabled = false
 		hint.disabled = false
 		_undo_move()
+		view.start_goal_beacon()
 		%Minimum.text = str(minimum)
 		%NoNextGoal.popup_centered()
 		return
@@ -127,6 +128,7 @@ func _open_round(result: Dictionary) -> void:
 	view.queue_redraw()
 	if result.new:
 		await view.drop_board()
+	view.start_goal_beacon()
 	view.locked = false
 	restart.disabled = false
 	hint.disabled = false

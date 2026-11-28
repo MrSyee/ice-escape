@@ -30,6 +30,8 @@ var locked := false:
 var ice_tile: ImageTexture
 var drop_progress := 1.0
 var clear_progress := -1.0
+var beacon_progress := 1.0
+var beacon_tween: Tween
 var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
@@ -159,7 +161,9 @@ func _draw() -> void:
 	var exit_cell := 38 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:
-		_draw_goal(_cell_center(exit_cell, s), s, exit_piece)
+		var exit_center := _cell_center(exit_cell, s)
+		_draw_goal(exit_center, s, exit_piece)
+		_draw_beacon(exit_center, s)
 	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
 	for piece in pieces.size():
 		var p := _cell_center(pieces[piece], s)
@@ -167,6 +171,8 @@ func _draw() -> void:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
 			var next := mini(idx + 1, motion_path.size() - 1)
 			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
+		if exit_piece < 0 or piece == exit_piece:
+			_draw_beacon(p, s)
 		_draw_piece(p, s, piece)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
@@ -275,6 +281,53 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 		_mark(p, s*0.21, piece, PAPER)
 
 
+# The same clock and tint pair the active exit with its eligible penguin(s).
+func start_goal_beacon() -> void:
+	stop_goal_beacon()
+	beacon_tween = create_tween().set_loops()
+	beacon_tween.tween_method(_set_beacon_progress, 0.0, 1.0, 1.3)
+	beacon_tween.tween_interval(2.5)
+
+
+func stop_goal_beacon() -> void:
+	if beacon_tween:
+		beacon_tween.kill()
+		beacon_tween = null
+	_set_beacon_progress(1.0)
+
+
+func _set_beacon_progress(value: float) -> void:
+	beacon_progress = value
+	queue_redraw()
+
+
+func _draw_beacon(p: Vector2, s: float) -> void:
+	if beacon_progress >= 1.0:
+		return
+	var t := beacon_progress
+	var strength := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.62, 1.0, t))
+	var tint: Color = Color("#9567cb") if goal_piece < 0 else COLORS[goal_piece]
+	var light := tint.lightened(0.60)
+	var lift := (0.50 + 0.85 * t) * s
+	var foot := p + Vector2.DOWN * 0.26 * s
+	var crown := foot + Vector2.UP * lift
+	draw_polygon(PackedVector2Array([
+		foot + Vector2.LEFT * 0.42 * s, foot + Vector2.RIGHT * 0.42 * s,
+		crown + Vector2.RIGHT * 0.24 * s, crown + Vector2.LEFT * 0.24 * s,
+	]), PackedColorArray([
+		Color(tint, 0.65 * strength), Color(tint, 0.65 * strength),
+		Color(light, 0.0), Color(light, 0.0),
+	]))
+	var radius := (0.43 + 0.18 * t) * s
+	draw_arc(p, radius, 0, TAU, 32, Color(tint, strength * 0.84), s * 0.065, true)
+	draw_arc(p, radius - s * 0.038, 0, TAU, 32, Color(PAPER, strength * 0.95), s * 0.028, true)
+	for i in 3:
+		var fleck := crown + Vector2((i - 1) * 0.23, abs(i - 1) * 0.14) * s
+		var r := s * (0.09 if i == 1 else 0.067)
+		_mark(fleck, r * 1.45, 0, Color(tint, 0.88 * strength))
+		_mark(fleck, r, 0, Color(PAPER, strength))
+
+
 func _draw_burst(p: Vector2, s: float) -> void:
 	var t := clear_progress
 	var color := Color(PAPER, 1.0 - t)
@@ -365,6 +418,7 @@ func animate_move(piece: int, route: PackedInt32Array) -> void:
 
 
 func celebrate() -> void:
+	stop_goal_beacon()
 	clear_progress = 0.0
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_method(_set_clear_progress, 0.0, 1.0, 0.54)
