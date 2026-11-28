@@ -1,0 +1,7 @@
+.godot/
+build/
+tmp
+
+# Local playtest media
+/captures/*/
+.DS_Store
