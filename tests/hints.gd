@@ -7,6 +7,8 @@ static func reported_board() -> Dictionary:
 		board.add_wall(cell, 1)
 	for cell in [10, 18, 37, 41, 44, 51, 54, 60, 142, 153, 162, 177, 185, 190, 212, 214]:
 		board.add_wall(cell, 2)
+	# Also supply fixed corner targets for the round that follows this legacy puzzle.
+	board.targets.assign({26: 2, 34: 0, 53: 1, 57: 3, 76: -1})
 	board.mirrors.assign({43: 2, 97: 2, 99: 0, 109: 4, 148: 7, 157: 7, 166: 5, 204: 1})
 	var positions := PackedInt32Array([122, 147, 255, 96, 153])
 	var puzzle := Solver.new().solve(board, positions, 128, 1)
@@ -29,10 +31,12 @@ func run() -> void:
 	direct[1] = layout.board.stop(direct, 1, 3)
 	check(direct[1] == 144 and layout.board.stop(direct, 1, 0) == 112, "two slides overshoot exit 128")
 	await game._open_round(layout)
+	check(game.undo.disabled, "empty history disables undo")
 	if not await move(0, 1):
 		finish()
 		return
 	check(game.remaining_solution.is_empty(), "manual detour invalidates plan")
+	var detour: PackedInt32Array = view.positions.duplicate()
 	var exact := Solver.new().solve(view.board, view.positions, 128, 1, 100000)
 	click_at(game.hint.get_global_rect().get_center())
 	click_at(game.hint.get_global_rect().get_center())
@@ -42,7 +46,17 @@ func run() -> void:
 	await idle()
 	var after := Solver.new().solve(view.board, view.positions, 128, 1, 100000)
 	check(game.moves == 2 and after.minimum == exact.minimum - 1, "hint after detour is optimal from current state")
+	click_at(game.undo.get_global_rect().get_center())
+	check(view.positions == detour and game.moves == 1 and game.get_node("%Moves").text == "1", "undo hint restores manual endpoint and counter")
+	click_at(game.undo.get_global_rect().get_center())
+	check(view.positions == game.start_positions and game.moves == 0 and game.undo.disabled, "undo manual move restores start")
+	click_at(game.hint.get_global_rect().get_center())
+	check(game.undo.disabled, "undo is locked during animation")
+	click_at(game.undo.get_global_rect().get_center())
+	await idle()
+	check(game.moves == 1 and game.remaining_solution.size() == 3, "hint after undo uses restored position")
 	click_at(game.restart.get_global_rect().get_center())
+	check(game.undo.disabled and game.move_history.is_empty(), "restart clears undo history")
 	for step in 4:
 		click_at(game.hint.get_global_rect().get_center())
 		if step == 0:
@@ -51,4 +65,5 @@ func run() -> void:
 		if step < 3:
 			check(game.moves == step + 1 and game.round_number == 1, "one hint advances one move")
 	check(game.round_number == 2, "four hints clear reported puzzle")
+	check(game.undo.disabled and game.move_history.is_empty(), "round boundary clears undo history")
 	finish()

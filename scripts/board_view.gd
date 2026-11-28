@@ -111,6 +111,16 @@ func _draw() -> void:
 	if drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
+	if not preview:
+		for cell: int in board.targets:
+			if cell == goal_cell:
+				continue
+			var piece: int = board.targets[cell]
+			var center := _cell_center(cell, s)
+			if piece >= 0:
+				_mark(center, s * 0.16, piece, Color(COLORS[piece], 0.45))
+			else:
+				draw_arc(center, s * 0.15, 0, TAU, 16, Color(INK, 0.48), s * 0.065, true)
 	var routes := _routes()
 	for dir in routes:
 		_draw_route(routes[dir], s)
@@ -146,7 +156,7 @@ func _draw() -> void:
 			draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
 			draw_line(edge - tangent, edge + tangent, INK, maxf(2, s * 0.12))
 			draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
-	var exit_cell := 44 if preview else goal_cell
+	var exit_cell := 38 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:
 		_draw_goal(_cell_center(exit_cell, s), s, exit_piece)

@@ -87,6 +87,11 @@ func run() -> void:
 	var fixture := Board.new()
 	fixture.mirrors[37] = 3
 	fixture.mirrors[66] = 3
+	# Fixed corner targets for subsequent rounds of the input fixture.
+	for cell in [106, 110, 155, 189, 201, 219]:
+		fixture.add_wall(cell, 1)
+		fixture.add_wall(cell, 2)
+		fixture.targets[cell] = -1
 	view.board = fixture
 	view.positions = PackedInt32Array([34, 12, 16, 160, 224])
 	game.start_positions = view.positions.duplicate()
@@ -124,6 +129,8 @@ func run() -> void:
 
 	for round_id in range(2, 6):
 		var board = view.board
+		check(board.targets.has(view.goal_cell) and game.used_targets.count(view.goal_cell) == 1,
+				"round uses a fresh fixed target")
 		var result := Solver.new().solve(board, view.positions, view.goal_cell, view.goal_piece)
 		check(result.status == "solved" and result.get("minimum") == game.minimum, "round minimum")
 		if result.status != "solved":

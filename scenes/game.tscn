@@ -131,6 +131,19 @@ theme_override_colors/font_color = Color(0.76, 0.94, 0.94, 1)
 theme_override_font_sizes/font_size = 20
 text = "1 / 5"
 
+[node name="Undo" type="Button" parent="Layout/TopPlate/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+theme_override_styles/normal = SubResource("Key")
+theme_override_styles/hover = SubResource("Key")
+theme_override_styles/pressed = SubResource("Pressed")
+theme_override_styles/hover_pressed = SubResource("Pressed")
+theme_override_styles/disabled = SubResource("Badge")
+theme_override_font_sizes/font_size = 30
+disabled = true
+tooltip_text = "한 수 되돌리기"
+text = "↶"
+
 [node name="Board" type="Control" parent="Layout"]
 unique_name_in_owner = true
 size_flags_vertical = 3
@@ -197,3 +210,9 @@ theme_override_styles/disabled = SubResource("Badge")
 theme_override_font_sizes/font_size = 30
 tooltip_text = "이번 라운드 다시 시작"
 text = "↺"
+
+[node name="NoNextGoal" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "다음 출구"
+dialog_text = "현재 배치에서 다음 출구의 해답을 확인하지 못했어요.
+마지막 수를 되돌렸어요. 다른 배치로 도착해 보세요."
