@@ -88,6 +88,12 @@ func _initialize() -> void:
 	expect(solver.solve(board, start, 7, 0).status == "no_solution_within_limit", "unreachable goal")
 	expect(solver.solve(board, start, 16, 0, 0).status == "budget", "budget distinct from unsolvable")
 	var gen := Generator.new()
+	var pocket := Board.new()
+	pocket.add_wall(2, 1)
+	for cell in 3:
+		pocket.add_wall(cell, 2)
+	expect(not gen.guarantees_mobility(pocket), "reject isolated three-cell pocket")
+	expect(gen.guarantees_mobility(Board.new()), "open board guarantees mobility")
 	var rng := RandomNumberGenerator.new()
 	var wall_sets: Dictionary = {}
 	for seed_value in [2, 5, 8, 23, 36, 41]:
@@ -95,6 +101,7 @@ func _initialize() -> void:
 		var deal := gen.make_board(rng)
 		var generated: Board = deal.board
 		wall_sets[generated.walls] = true
+		expect(gen.guarantees_mobility(generated), "every successor position remains playable")
 		var pieces: PackedInt32Array = deal.positions
 		var puzzle := gen.make_puzzle(generated, pieces, rng)
 		expect(not pieces.has(puzzle.goal_cell), "no occupied exit")

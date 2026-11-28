@@ -5,6 +5,18 @@ const Solver = preload("res://scripts/solver.gd")
 
 
 func make_board(rng: RandomNumberGenerator) -> Dictionary:
+	var board := _random_layout(rng)
+	while not guarantees_mobility(board):
+		board = _random_layout(rng)
+	var pieces := PackedInt32Array()
+	while pieces.size() < 5:
+		var cell := rng.randi_range(0, 255)
+		if board.walls[cell] != 15 and not pieces.has(cell) and not board.mirrors.has(cell):
+			pieces.append(cell)
+	return {"board": board, "positions": pieces}
+
+
+func _random_layout(rng: RandomNumberGenerator) -> Board:
 	var board := Board.new()
 	for quadrant in 4:
 		var used: Array[int] = []
@@ -30,12 +42,39 @@ func make_board(rng: RandomNumberGenerator) -> Dictionary:
 				if board.walls[cell] == 0 and not board.mirrors.has(cell):
 					break
 			board.mirrors[cell] = ((quadrant + i) % 4) * 2 + rng.randi_range(0, 1)
-	var pieces := PackedInt32Array()
-	while pieces.size() < 5:
-		var cell := rng.randi_range(0, 255)
-		if board.walls[cell] != 15 and not pieces.has(cell) and not board.mirrors.has(cell):
-			pieces.append(cell)
-	return {"board": board, "positions": pieces}
+	return board
+
+
+# On a mirror-free ray an empty first cell guarantees a legal stop, regardless
+# of all other pieces. If all pieces were immobile, every such neighbor of an
+# occupied cell would also be occupied. Six reachable cells require six pieces.
+func guarantees_mobility(board: Board) -> bool:
+	var neighbors: Array[PackedInt32Array] = []
+	neighbors.resize(256)
+	for origin in 256:
+		if board.mirrors.has(origin) or board.walls[origin] == 15:
+			continue
+		for dir in 4:
+			var cell := origin
+			while not (board.walls[cell] & (1 << dir)):
+				cell += int(Board.STEPS[dir])
+				if board.mirrors.has(cell):
+					break
+			if cell != origin and not board.mirrors.has(cell):
+				neighbors[origin].append(origin + int(Board.STEPS[dir]))
+	for origin in 256:
+		if board.mirrors.has(origin) or board.walls[origin] == 15:
+			continue
+		var reachable := PackedInt32Array([origin])
+		var cursor := 0
+		while cursor < reachable.size() and reachable.size() <= 5:
+			for neighbor in neighbors[reachable[cursor]]:
+				if not reachable.has(neighbor):
+					reachable.append(neighbor)
+			cursor += 1
+		if reachable.size() <= 5:
+			return false
+	return true
 
 
 # A legal walk proposes a reachable exit. Only an exact search admits it.
