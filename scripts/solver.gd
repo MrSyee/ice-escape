@@ -1,0 +1,118 @@
+extends RefCounted
+
+const Board = preload("res://scripts/board.gd")
+const MAX_MOVES := 30
+const STEPS := [-16, 1, 16, -1]
+
+var _board: Board
+var _goal: int
+var _piece: int
+var _distances: Array[PackedInt32Array] = []
+var _visits: Dictionary = {}
+var _remaining_nodes: int
+var _route := PackedInt32Array()
+
+
+# Each iteration exhausts every route that could improve the next move count.
+func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_budget := 2400) -> Dictionary:
+	_board = board
+	_goal = goal
+	_piece = piece
+	_remaining_nodes = node_budget
+	_distances.clear()
+	_route.clear()
+	for i in start.size():
+		if i == piece or piece < 0:
+			_distances.append(_relaxed_distances(i))
+		else:
+			_distances.append(PackedInt32Array())
+	var positions := start.duplicate()
+	for depth in range(_lower_bound(positions), MAX_MOVES + 1):
+		_visits.clear()
+		if _search(positions, depth):
+			return {"status": "solved", "minimum": _route.size(), "solution": _route.duplicate()}
+		if _remaining_nodes <= 0:
+			return {"status": "budget"}
+	return {"status": "no_solution_within_limit"}
+
+
+func _lower_bound(positions: PackedInt32Array) -> int:
+	if _piece >= 0:
+		return _distances[_piece][positions[_piece]]
+	var best := MAX_MOVES + 1
+	for i in positions.size():
+		best = mini(best, _distances[i][positions[i]])
+	return best
+
+
+# Relax the rules by allowing a stop at any traversed non-mirror cell.
+# This includes every real move, even those shortened by another piece.
+func _relaxed_distances(piece: int) -> PackedInt32Array:
+	var before: Array[PackedInt32Array] = []
+	before.resize(256)
+	for origin in 256:
+		if _board.mirrors.has(origin):
+			continue
+		for initial in 4:
+			var cell := origin
+			var dir := initial
+			var visited_mirrors: Dictionary = {}
+			while (_board.walls[cell] & (1 << dir)) == 0:
+				cell += int(STEPS[dir])
+				if _board.mirrors.has(cell):
+					var key := cell * 4 + dir
+					if visited_mirrors.has(key):
+						break
+					visited_mirrors[key] = true
+					var mirror: int = _board.mirrors[cell]
+					if mirror >> 1 != piece:
+						dir ^= 1 if (mirror & 1) == 0 else 3
+				else:
+					before[cell].append(origin)
+	var distance := PackedInt32Array()
+	distance.resize(256)
+	distance.fill(MAX_MOVES + 1)
+	distance[_goal] = 0
+	var queue := PackedInt32Array([_goal])
+	var cursor := 0
+	while cursor < queue.size():
+		var dest := queue[cursor]
+		cursor += 1
+		for origin in before[dest]:
+			if distance[origin] > distance[dest] + 1:
+				distance[origin] = distance[dest] + 1
+				queue.append(origin)
+	return distance
+
+
+func _search(positions: PackedInt32Array, left: int) -> bool:
+	if _board.wins(positions, _goal, _piece):
+		return true
+	if left == 0 or _remaining_nodes <= 0 or _lower_bound(positions) > left:
+		return false
+	var state := 0
+	for pos in positions:
+		state = (state << 8) | pos
+	if int(_visits.get(state, -1)) >= left:
+		return false
+	_visits[state] = left
+	_remaining_nodes -= 1
+	for offset in positions.size():
+		var piece := (maxi(_piece, 0) + offset) % positions.size()
+		# A helper move cannot reduce this lower bound for a colored target.
+		if _piece >= 0 and piece != _piece and _lower_bound(positions) == left:
+			continue
+		var origin := positions[piece]
+		for dir in 4:
+			var dest := _board.stop(positions, piece, dir)
+			if dest < 0 or dest == origin:
+				continue
+			positions[piece] = dest
+			_route.append(piece * 4 + dir)
+			if _search(positions, left - 1):
+				return true
+			_route.resize(_route.size() - 1)
+			positions[piece] = origin
+			if _remaining_nodes <= 0:
+				return false
+	return false
