@@ -1,0 +1,72 @@
+extends RefCounted
+
+const SIZE := 16
+const STEPS := [-16, 1, 16, -1]
+const CENTER := [119, 120, 135, 136]
+
+var walls := PackedInt32Array()
+# color * 2 + orientation: 0 is /, 1 is backslash.
+var mirrors: Dictionary[int, int] = {}
+
+
+func _init() -> void:
+	walls.resize(SIZE * SIZE)
+	for i in SIZE:
+		walls[i] |= 1
+		walls[i * SIZE + SIZE - 1] |= 2
+		walls[(SIZE - 1) * SIZE + i] |= 4
+		walls[i * SIZE] |= 8
+	for cell: int in CENTER:
+		for direction in 4:
+			add_wall(cell, direction)
+
+
+func add_wall(cell: int, direction: int) -> void:
+	if walls[cell] & (1 << direction):
+		return
+	walls[cell] |= 1 << direction
+	var neighbor: int = cell + STEPS[direction]
+	walls[neighbor] |= 1 << ((direction + 2) % 4)
+
+
+func wins(positions: PackedInt32Array, goal_cell: int, goal_piece: int) -> bool:
+	if goal_piece < 0:
+		return positions.has(goal_cell)
+	return positions[goal_piece] == goal_cell
+
+
+func trace(positions: PackedInt32Array, piece: int, direction: int) -> PackedInt32Array:
+	var path := PackedInt32Array()
+	if _slide(positions, piece, direction, path, true) < 0:
+		path.clear()
+	return path
+
+
+func stop(positions: PackedInt32Array, piece: int, direction: int) -> int:
+	return _slide(positions, piece, direction, PackedInt32Array(), false)
+
+
+func _slide(positions: PackedInt32Array, piece: int, direction: int,
+		path: PackedInt32Array, record: bool) -> int:
+	var start := positions[piece]
+	var cell := start
+	var turns := {}
+	while not (walls[cell] & (1 << direction)):
+		var neighbor: int = cell + STEPS[direction]
+		if neighbor != start and positions.has(neighbor):
+			break
+		cell = neighbor
+		if record:
+			path.append(cell)
+		var mirror: int = mirrors.get(cell, -1)
+		if mirror < 0 or (mirror >> 1) == piece:
+			continue
+		var turn_key := cell * 4 + direction
+		if turns.has(turn_key):
+			return -1
+		turns[turn_key] = true
+		# Up/right/down/left map to right/up/left/down on a slash.
+		direction ^= 1 if (mirror & 1) == 0 else 3
+	if cell == start or mirrors.has(cell):
+		return -1
+	return cell
