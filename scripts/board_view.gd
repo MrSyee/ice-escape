@@ -1,0 +1,300 @@
+@tool
+extends Control
+
+signal piece_pressed(piece: int)
+signal route_pressed(dir: int)
+
+const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
+const INK := Color("#244756")
+const PAPER := Color("#f4ffff")
+const FLOOR := [Color("#d6edf0"), Color("#daeff2"), Color("#d8edf0"), Color("#def2f2")]
+const PREVIEW_POS := [37, 91, 171, 210, 54]
+const PREVIEW_MIRRORS := {49: 0, 83: 3, 186: 4, 141: 7}
+const DIRS := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+
+var board: RefCounted
+var positions := PackedInt32Array()
+var goal_cell := -1
+var goal_piece := -1
+var selected := -1:
+	set(value):
+		selected = value
+		choices.clear()
+		queue_redraw()
+var locked := false:
+	set(value):
+		locked = value
+		choices.clear()
+		queue_redraw()
+
+var drop_progress := 1.0
+var clear_progress := -1.0
+var moving_piece := -1
+var motion_path := PackedInt32Array()
+var motion_progress := 0.0
+var choices := PackedInt32Array()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	resized.connect(queue_redraw)
+
+
+func _board_rect() -> Rect2:
+	var side := maxf(0.0, minf(size.x, size.y) - 8.0)
+	return Rect2((size - Vector2.ONE * side) / 2.0, Vector2.ONE * side)
+
+
+func _grid(cell: int) -> Vector2:
+	return Vector2(cell % 16, cell >> 4)
+
+
+func _cell_center(cell: int, side: float) -> Vector2:
+	var grid := _grid(cell)
+	var delay := (grid.x + grid.y) / 30.0 * 0.40
+	var t := clampf((drop_progress - delay) / 0.60, 0.0, 1.0)
+	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
+	return (grid + Vector2(0.5, 0.5)) * side + Vector2(0, offset)
+
+
+func _draw() -> void:
+	var rect := _board_rect()
+	var s := rect.size.x / 16.0
+	if s < 1:
+		return
+	draw_set_transform(rect.position)
+	draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#143b49"))
+	draw_rect(Rect2(Vector2(-2, -2), rect.size + Vector2(4, 4)), Color("#54838d"))
+	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#91b7bf"))
+	if board == null and not Engine.is_editor_hint():
+		return
+	var preview := board == null
+	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
+	for cell in 256:
+		var p := _cell_center(cell, s)
+		var tile := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.48)
+		var block := cell in [119, 120, 135, 136]
+		draw_rect(tile, INK if block else FLOOR[(cell * 7 + (cell >> 4) * 3) % 4])
+		if not block and cell % 17 == 2:
+			draw_line(p + Vector2(-0.30, 0.31) * s, p + Vector2(-0.12, 0.13) * s, Color("#edf8f8"), s * 0.052, true)
+	if drop_progress >= 1.0:
+		_draw_ice_crystal(Vector2.ONE * s * 8, s)
+	var routes := _routes()
+	for dir in routes:
+		_draw_route(routes[dir], s)
+	for cell in 256:
+		var p := _cell_center(cell, s)
+		if cell in mirrors:
+			var code: int = mirrors[cell]
+			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
+			draw_line(p - delta, p + delta, INK, s * 0.18, true)
+			draw_line(p - delta, p + delta, COLORS[code >> 1].lightened(0.22), s * 0.10, true)
+		var bits: int = 0 if preview else board.walls[cell]
+		if preview and cell % 31 == 7:
+			bits = 3
+		for dir in 4:
+			if bits & (1 << dir):
+				var normal: Vector2 = DIRS[dir]
+				var edge := p + normal * s * 0.48
+				var tangent := normal.orthogonal() * s * 0.5
+				draw_line(edge - tangent, edge + tangent, INK, maxf(2, s * 0.12))
+	var exit_cell := 44 if preview else goal_cell
+	var exit_piece := 1 if preview else goal_piece
+	if exit_cell >= 0:
+		_draw_goal(_cell_center(exit_cell, s), s, exit_piece)
+	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
+	for piece in pieces.size():
+		var p := _cell_center(pieces[piece], s)
+		if piece == moving_piece:
+			var idx := mini(floori(motion_progress), motion_path.size() - 1)
+			var next := mini(idx + 1, motion_path.size() - 1)
+			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
+		_draw_piece(p, s, piece)
+	if clear_progress >= 0.0 and goal_cell >= 0:
+		_draw_burst(_cell_center(goal_cell, s), s)
+	if not choices.is_empty():
+		_draw_choices(rect.size)
+
+
+func _draw_ice_crystal(p: Vector2, s: float) -> void:
+	var etching := Color("#729eab")
+	for arm in 6:
+		var outward := Vector2.UP.rotated(arm * TAU / 6)
+		var tip := p + outward * s * 0.64
+		var fork := p + outward * s * 0.32
+		draw_line(p, tip, etching, s * 0.065, true)
+		for sign_value in [-1.0, 1.0]:
+			var branch := fork + outward.rotated(sign_value * PI / 3) * s * 0.23
+			draw_line(fork, branch, etching, s * 0.055, true)
+
+
+func _routes() -> Dictionary:
+	var paths := {}
+	if board == null or locked or selected < 0 or selected >= positions.size():
+		return paths
+	for dir in 4:
+		var path: PackedInt32Array = board.trace(positions, selected, dir)
+		if not path.is_empty():
+			paths[dir] = path
+	return paths
+
+
+func _draw_route(path: PackedInt32Array, s: float) -> void:
+	var tint: Color = COLORS[selected]
+	var prev := _cell_center(positions[selected], s)
+	for cell in path:
+		var p := _cell_center(cell, s)
+		draw_rect(Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.7), Color(tint, 0.26))
+		draw_line(prev, p, Color(tint, 0.60), maxf(1.2, s * 0.07), true)
+		prev = p
+	draw_circle(prev, s * 0.22, tint, true, -1.0, true)
+	draw_circle(prev, s * 0.10, PAPER, true, -1.0, true)
+
+
+func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
+	match piece:
+		0:
+			draw_colored_polygon(PackedVector2Array([p + Vector2.UP*r, p + Vector2.RIGHT*r, p + Vector2.DOWN*r, p + Vector2.LEFT*r]), color)
+		1:
+			draw_colored_polygon(PackedVector2Array([p + Vector2.UP*r, p + Vector2(0.94, 0.72)*r, p + Vector2(-0.94, 0.72)*r]), color)
+		2:
+			draw_circle(p, r*0.80, color, true, -1.0, true)
+		3:
+			draw_rect(Rect2(p - Vector2.ONE*r*0.75, Vector2.ONE*r*1.5), color)
+		4:
+			draw_line(p - Vector2.RIGHT*r, p + Vector2.RIGHT*r, color, r*0.62, true)
+			draw_line(p - Vector2.DOWN*r, p + Vector2.DOWN*r, color, r*0.62, true)
+
+
+func _draw_piece(p: Vector2, s: float, piece: int) -> void:
+	var radius := s * 0.39
+	if selected == piece and not locked:
+		draw_arc(p, s * 0.47, 0, TAU, 32, COLORS[piece], maxf(1.5, s * 0.09), true)
+	draw_circle(p + Vector2.DOWN * s * 0.055, radius, INK, true, -1.0, true)
+	draw_circle(p, radius, COLORS[piece], true, -1.0, true)
+	draw_arc(p, radius * 0.83, PI * 1.11, PI * 1.77, 12, Color(PAPER, 0.62), maxf(1.0,s*0.045), true)
+	_mark(p, s * 0.17, piece, PAPER)
+
+
+func _draw_goal(p: Vector2, s: float, piece: int) -> void:
+	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
+	draw_rect(Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88), tint.darkened(0.26))
+	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
+	if piece < 0:
+		for i in 4:
+			draw_arc(p, s*0.19, PI/2*i, PI/2*(i+1), 8, COLORS[i].lightened(0.32), s*0.1, true)
+	else:
+		_mark(p, s*0.21, piece, PAPER)
+
+
+func _draw_burst(p: Vector2, s: float) -> void:
+	var t := clear_progress
+	var color := Color(PAPER, 1.0 - t)
+	draw_arc(p, s * (0.45 + 1.65*t), 0, TAU, 48, color, maxf(1.0, s * (1.0-t)*0.15), true)
+	for i in 12:
+		var unit := Vector2.RIGHT.rotated(TAU*i/12.0)
+		var dot := p + unit * s * (0.6 + t*(1.5 + 0.2*(i%3)))
+		_mark(dot, s*(0.19 - t*0.14), 0, color)
+
+
+func _choice_rect(index: int, extent: Vector2) -> Rect2:
+	var width := minf(54.0, extent.x / 5.0)
+	return Rect2(extent * 0.5 + Vector2((index - choices.size()*0.5)*width, -width*0.5), Vector2.ONE*width)
+
+
+func _draw_choices(extent: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, extent), Color(INK, 0.28))
+	for index in choices.size():
+		var rect := _choice_rect(index, extent)
+		var dir: int = choices[index]
+		draw_rect(rect.grow(-1), INK)
+		var unit: Vector2 = DIRS[dir]
+		var stem := rect.get_center() - unit * rect.size.x * 0.17
+		var tip := rect.get_center() + unit * rect.size.x * 0.18
+		draw_line(stem, tip, PAPER, 2.5, true)
+		draw_circle(tip, 4.5, COLORS[selected].lightened(0.2), true, -1, true)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if locked or board == null or not event is InputEventMouseButton:
+		return
+	var click := event as InputEventMouseButton
+	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var rect := _board_rect()
+	var local := click.position - rect.position
+	if not choices.is_empty():
+		for i in choices.size():
+			if _choice_rect(i, rect.size).has_point(local):
+				var dir := choices[i]
+				choices.clear()
+				route_pressed.emit(dir)
+				break
+		choices.clear()
+		queue_redraw()
+		accept_event()
+		return
+	if not rect.has_point(click.position):
+		return
+	var tile := Vector2i((local / (rect.size.x / 16)).floor())
+	var cell := tile.y * 16 + tile.x
+	var piece := positions.find(cell)
+	if piece >= 0:
+		piece_pressed.emit(piece)
+	else:
+		var paths := _routes()
+		for dir in paths:
+			if paths[dir].has(cell):
+				choices.append(dir)
+		if choices.size() == 1:
+			var dir := choices[0]
+			choices.clear()
+			route_pressed.emit(dir)
+		queue_redraw()
+	accept_event()
+
+
+func drop_board() -> void:
+	drop_progress = 0
+	queue_redraw()
+	var tween := create_tween()
+	tween.tween_method(_set_drop_progress, 0.0, 1.0, 0.58)
+	await tween.finished
+
+
+func animate_move(piece: int, route: PackedInt32Array) -> void:
+	if route.is_empty():
+		return
+	moving_piece = piece
+	motion_path = PackedInt32Array([positions[piece]])
+	motion_path.append_array(route)
+	motion_progress = 0
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(_set_motion_progress, 0.0, float(route.size()), clampf(route.size()*0.032, 0.14, 0.48))
+	await tween.finished
+	moving_piece = -1
+	queue_redraw()
+
+
+func celebrate() -> void:
+	clear_progress = 0.0
+	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_method(_set_clear_progress, 0.0, 1.0, 0.54)
+	await tween.finished
+	clear_progress = -1.0
+	queue_redraw()
+
+
+func _set_drop_progress(value: float) -> void:
+	drop_progress = value
+	queue_redraw()
+
+
+func _set_motion_progress(value: float) -> void:
+	motion_progress = value
+	queue_redraw()
+
+
+func _set_clear_progress(value: float) -> void:
+	clear_progress = value
+	queue_redraw()

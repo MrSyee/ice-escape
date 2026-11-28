@@ -1,0 +1,162 @@
+extends SceneTree
+
+const Game := preload("res://scenes/game.tscn")
+const Board := preload("res://scripts/board.gd")
+const Solver := preload("res://scripts/solver.gd")
+
+var game
+var view
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(condition: bool, label: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error(label)
+
+
+func idle() -> bool:
+	var deadline := Time.get_ticks_msec() + 15000
+	while (view.locked or game.board_number == 0) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(not view.locked, "round or animation did not finish within 15s")
+	return not view.locked
+
+
+func click_at(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		root.push_input(event, true)
+
+
+func click_cell(cell: int) -> void:
+	var area: Rect2 = view._board_rect()
+	var local: Vector2 = area.position + view._cell_center(cell, area.size.x / 16.0)
+	click_at(view.get_global_transform_with_canvas() * local)
+
+
+func choose_direction(dir: int) -> void:
+	var index: int = view.choices.find(dir)
+	check(index >= 0, "expected direction absent in route picker")
+	if index < 0:
+		return
+	var area: Rect2 = view._board_rect()
+	var button: Rect2 = view._choice_rect(index, area.size)
+	click_at(view.get_global_transform_with_canvas() * (area.position + button.get_center()))
+
+
+func move(piece: int, dir: int) -> bool:
+	var path: PackedInt32Array = view.board.trace(view.positions, piece, dir)
+	check(not path.is_empty(), "solution proposed an invalid move")
+	if path.is_empty():
+		return false
+	click_cell(view.positions[piece])
+	check(view.selected == piece, "piece selection did not reach Control")
+	click_cell(path[-1])
+	if not view.choices.is_empty():
+		choose_direction(dir)
+	check(view.locked, "accepted route did not lock animation")
+	return await idle()
+
+
+func run() -> void:
+	root.size = Vector2i(480, 800)
+	game = Game.instantiate()
+	root.add_child(game)
+	view = game.view
+	if not await idle():
+		finish()
+		return
+	game.rng.seed = 81473
+
+	# Both routes cross cell 69. Right turns south, down turns east.
+	var fixture := Board.new()
+	fixture.mirrors[37] = 3
+	fixture.mirrors[66] = 3
+	view.board = fixture
+	view.positions = PackedInt32Array([34, 12, 16, 160, 224])
+	game.start_positions = view.positions.duplicate()
+	view.goal_cell = 0
+	view.goal_piece = 0
+	for dir in [1, 2]:
+		click_cell(34)
+		click_cell(69)
+		check(view.choices.size() == 2 and not view.locked and game.moves == 0,
+				"crossing routes need an explicit choice")
+		choose_direction(dir)
+		check(view.locked, "choosing a route must start animation")
+		click_cell(69)
+		if not await idle():
+			finish()
+			return
+		check(view.positions[0] == (245 if dir == 1 else 79), "chosen route endpoint")
+		check(game.moves == 1, "double tap counted during animation")
+		click_at(game.restart.get_global_rect().get_center())
+		check(game.moves == 0 and view.positions == game.start_positions, "restart restored round")
+
+	# One helper move before the one-move exit proves that minimum is not a cap.
+	view.goal_cell = 245
+	game.minimum = 1
+	if not await move(1, 2):
+		finish()
+		return
+	var expected: PackedInt32Array = view.positions.duplicate()
+	expected[0] = 245
+	if not await move(0, 1):
+		finish()
+		return
+	check(game.round_number == 2 and game.board_number == 1, "round advances above minimum")
+	check(view.positions == expected, "nonoptimal helper endpoint carried to next round")
+
+	for round_id in range(2, 6):
+		var board = view.board
+		var result := Solver.new().solve(board, view.positions, view.goal_cell, view.goal_piece)
+		check(result.status == "solved" and result.get("minimum") == game.minimum, "round minimum")
+		if result.status != "solved":
+			finish()
+			return
+		for action: int in result.solution:
+			var piece := action >> 2
+			var dir := action % 4
+			expected = view.positions.duplicate()
+			expected[piece] = board.stop(expected, piece, dir)
+			if not await move(piece, dir):
+				finish()
+				return
+		if round_id < 5:
+			check(game.round_number == round_id + 1 and view.board == board, "same board until fifth clear")
+			check(view.positions == expected and game.moves == 0, "actual final positions start next round")
+		else:
+			check(game.board_number == 2 and game.round_number == 1 and view.board != board, "fifth clear starts a new board")
+			check(game.moves == 0 and game.minimum > 0 and game.minimum <= 30, "new board counters")
+
+	for piece in view.positions.size():
+		for dir in 4:
+			var dest: int = view.board.stop(view.positions, piece, dir)
+			if dest >= 0 and dest != view.goal_cell:
+				await move(piece, dir)
+				check(game.moves == 1 and view.positions[piece] == dest, "first move on the new board")
+				finish()
+				return
+	check(false, "no playable first move on the new board")
+	finish()
+
+
+func finish() -> void:
+	print("rounds: %d checks, %d failed" % [checks, failures])
+	game.queue_free()
+	quit(1 if failures else 0)
