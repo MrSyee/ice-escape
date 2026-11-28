@@ -167,13 +167,34 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 
 
 func _draw_piece(p: Vector2, s: float, piece: int) -> void:
-	var radius := s * 0.39
+	var coat: Color = COLORS[piece]
+	var shadow := coat.darkened(0.36)
+	var orange := Color("#ffab40")
+	var origin := _board_rect().position
+	draw_set_transform(origin + p)
 	if selected == piece and not locked:
-		draw_arc(p, s * 0.47, 0, TAU, 32, COLORS[piece], maxf(1.5, s * 0.09), true)
-	draw_circle(p + Vector2.DOWN * s * 0.055, radius, INK, true, -1.0, true)
-	draw_circle(p, radius, COLORS[piece], true, -1.0, true)
-	draw_arc(p, radius * 0.83, PI * 1.11, PI * 1.77, 12, Color(PAPER, 0.62), maxf(1.0,s*0.045), true)
-	_mark(p, s * 0.17, piece, PAPER)
+		draw_arc(Vector2.ZERO, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
+	for sign_x: float in [-1.0, 1.0]:
+		var wing := PackedVector2Array([
+			Vector2(sign_x * 0.20, -0.12) * s, Vector2(sign_x * 0.35, 0.01) * s,
+			Vector2(sign_x * 0.42, 0.23) * s, Vector2(sign_x * 0.33, 0.19) * s,
+			Vector2(sign_x * 0.19, 0.10) * s,
+		])
+		draw_colored_polygon(wing, shadow)
+		var foot := Vector2(sign_x * 0.15, 0.31) * s
+		draw_line(foot, foot + Vector2(sign_x * 0.07, 0.04) * s, orange, s * 0.095, true)
+	draw_circle(Vector2(0, 0.07) * s, s * 0.30, coat, true, -1.0, true)
+	draw_circle(Vector2(0, -0.14) * s, s * 0.25, coat, true, -1.0, true)
+	draw_circle(Vector2(0, 0.12) * s, s * 0.205, PAPER, true, -1.0, true)
+	for sign_x: float in [-1.0, 1.0]:
+		draw_circle(Vector2(sign_x * 0.078, -0.11) * s, s * 0.122, PAPER, true, -1.0, true)
+		draw_circle(Vector2(sign_x * 0.092, -0.15) * s, s * 0.035, INK, true, -1.0, true)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-0.076, -0.10) * s, Vector2(0.076, -0.10) * s, Vector2(0, -0.015) * s,
+	]), orange)
+	_mark(Vector2(0, 0.15) * s, s * 0.13, piece, shadow)
+	draw_set_transform(origin)
+
 
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
