@@ -52,14 +52,14 @@ func run() -> void:
 			quit(1)
 			return
 		await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()
 	check_layout(requested)
 	var start: PackedInt32Array = view.positions.duplicate()
 	var portrait := requested
 	requested = Vector2i(portrait.y, portrait.x)
 	resize_tablet(requested)
 	await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()
 	check_layout(requested)
 	check(view.positions == start and game.moves == 0, "rotation changed the round state")
 
@@ -75,7 +75,7 @@ func run() -> void:
 	check(view.selected == piece, "screen touch failed to select piece")
 	if view.selected == piece:
 		check(view._routes().get(dir) == route, "highlight preview differs from legal route")
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()
 	var img := canvas.get_texture().get_image()
 	check(img.get_size() == requested, "render size %s differs from %s" % [img.get_size(), requested])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tmp"))
@@ -87,14 +87,14 @@ func run() -> void:
 	check(game.moves == 1 and view.positions[piece] == route[-1], "touch endpoint or move counter mismatch")
 	resize_tablet(portrait)
 	await process_frame
-	await RenderingServer.frame_post_draw
+	await process_frame
 	check_layout(portrait)
 	check(game.moves == 1 and view.positions[piece] == route[-1], "return to portrait changed the move")
 	var play_options: Button = game.get_node("%PlayOptions")
 	play_options.pressed.emit()
 	await process_frame
 	check(game.get_node("%Options").visible, "game options did not open")
-	await RenderingServer.frame_post_draw
+	await process_frame
 	var guide: CheckButton = game.get_node("%Guide")
 	var toggle_rect := guide.get_global_rect()
 	game._apply_guide(false)
@@ -111,7 +111,7 @@ func run() -> void:
 	check(game.moves == 1 and view.positions[piece] == route[-1],
 			"tapping past the arrow must follow the whole route with guide hidden")
 	game._apply_guide(true)
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()
 	check(canvas.get_texture().get_image().save_png("res://tmp/ipad-%s.png" % model) == OK,
 			"portrait capture write failed")
 	print("iPad %s: portrait/landscape layout and touch, failures=%d" % [model, failures])
