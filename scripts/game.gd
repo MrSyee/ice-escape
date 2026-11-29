@@ -8,6 +8,11 @@ const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 @onready var restart: Button = %Restart
 @onready var hint: Button = %Hint
 @onready var undo: Button = %Undo
+@onready var clear_result: Control = %ClearResult
+@onready var clear_panel: PanelContainer = %ClearPanel
+@onready var retry: Button = %Retry
+@onready var next_round: Button = %NextRound
+var clear_tween: Tween
 var move_history: Array[PackedInt32Array] = []
 var initial_solution := PackedInt32Array()
 var remaining_solution := PackedInt32Array()
@@ -30,6 +35,9 @@ func _ready() -> void:
 	hint.pressed.connect(_hint_pressed)
 	restart.pressed.connect(_restart_round)
 	undo.pressed.connect(_undo_move)
+	retry.pressed.connect(_retry_cleared_round)
+	next_round.pressed.connect(_advance_round)
+	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	_prepare(true)
 
 
@@ -39,7 +47,6 @@ func _prepare(new_board: bool) -> void:
 	restart.disabled = true
 	undo.disabled = true
 	hint.disabled = true
-	%Minimum.text = "…"
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
 			PackedInt32Array() if new_board else used_targets.duplicate()))
 	set_process(true)
@@ -97,7 +104,6 @@ func _open_round(result: Dictionary) -> void:
 		hint.disabled = false
 		_undo_move()
 		view.start_goal_beacon()
-		%Minimum.text = str(minimum)
 		%NoNextGoal.popup_centered()
 		return
 	if result.new:
@@ -120,7 +126,6 @@ func _open_round(result: Dictionary) -> void:
 	start_positions = view.positions.duplicate()
 	moves = 0
 	%Round.text = "%d / 5" % round_number
-	%Minimum.text = str(minimum)
 	%Moves.text = "0"
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
@@ -194,12 +199,62 @@ func _move(direction: int) -> void:
 	if view.board.wins(view.positions, view.goal_cell, view.goal_piece):
 		view.selected = -1
 		await view.celebrate()
-		_prepare(round_number == 5)
+		_show_clear_result()
 	else:
 		view.locked = false
 		restart.disabled = false
 		hint.disabled = false
 		undo.disabled = false
+
+
+func _show_clear_result() -> void:
+	var stars := 1
+	if moves <= minimum:
+		stars = 3
+	elif moves <= minimum + 5:
+		stars = 2
+	%ClearCounts.text = "클리어 횟수: %d\n최소 클리어 횟수: %d" % [moves, minimum]
+	clear_result.self_modulate.a = 0.0
+	clear_panel.modulate.a = 0.0
+	clear_result.show()
+	next_round.grab_focus()
+	clear_tween = create_tween().set_parallel()
+	clear_tween.tween_property(clear_result, "self_modulate:a", 1.0, 0.22)
+	clear_tween.tween_property(clear_panel, "modulate:a", 1.0, 0.18)
+	clear_tween.tween_property(clear_panel, "scale", Vector2.ONE, 0.28) \
+			.from(Vector2.ONE * 0.92).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var star_slots: Array[Node] = %Stars.get_children()
+	for i in star_slots.size():
+		var star := star_slots[i] as Label
+		var earned := i < stars
+		star.text = "★" if earned else "☆"
+		star.modulate.a = 0.0 if earned else 0.48
+		star.scale = Vector2.ONE
+		if earned:
+			star.pivot_offset = star.size * 0.5
+			var delay := 0.14 + i * 0.12
+			clear_tween.tween_property(star, "modulate:a", 1.0, 0.12).set_delay(delay)
+			clear_tween.tween_property(star, "scale", Vector2.ONE, 0.30).set_delay(delay) \
+					.from(Vector2.ONE * 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _hide_clear_result() -> void:
+	clear_tween.kill()
+	clear_result.hide()
+
+
+func _retry_cleared_round() -> void:
+	_hide_clear_result()
+	view.locked = false
+	restart.disabled = false
+	hint.disabled = false
+	_restart_round()
+	view.start_goal_beacon()
+
+
+func _advance_round() -> void:
+	_hide_clear_result()
+	_prepare(round_number == 5)
 
 
 func _undo_move() -> void:

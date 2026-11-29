@@ -167,16 +167,6 @@ theme_override_fonts/font = SubResource("Strong")
 theme_override_font_sizes/font_size = 26
 text = "◆"
 
-[node name="BestCaption" type="Label" parent="Layout/Stats/Row"]
-text = "최소"
-
-[node name="Minimum" type="Label" parent="Layout/Stats/Row"]
-unique_name_in_owner = true
-size_flags_horizontal = 3
-theme_override_fonts/font = SubResource("Strong")
-theme_override_font_sizes/font_size = 26
-text = "…"
-
 [node name="MovesCaption" type="Label" parent="Layout/Stats/Row"]
 text = "현재"
 
@@ -210,6 +200,103 @@ theme_override_styles/disabled = SubResource("Badge")
 theme_override_font_sizes/font_size = 30
 tooltip_text = "이번 라운드 다시 시작"
 text = "↺"
+
+[node name="ClearResult" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03, 0.09, 0.15, 0.78)
+
+[node name="Center" type="CenterContainer" parent="ClearResult"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ClearPanel" type="PanelContainer" parent="ClearResult/Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Padding" type="MarginContainer" parent="ClearResult/Center/ClearPanel"]
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 14
+
+[node name="Content" type="VBoxContainer" parent="ClearResult/Center/ClearPanel/Padding"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+theme_override_fonts/font = SubResource("Strong")
+theme_override_font_sizes/font_size = 28
+text = "탈출 성공!"
+horizontal_alignment = 1
+
+[node name="Stars" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Star1" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
+custom_minimum_size = Vector2(46, 0)
+theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+theme_override_font_sizes/font_size = 46
+text = "★"
+horizontal_alignment = 1
+
+[node name="Star2" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
+custom_minimum_size = Vector2(46, 0)
+theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+theme_override_font_sizes/font_size = 46
+text = "★"
+horizontal_alignment = 1
+
+[node name="Star3" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
+custom_minimum_size = Vector2(46, 0)
+theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+theme_override_font_sizes/font_size = 46
+text = "★"
+horizontal_alignment = 1
+
+[node name="ClearCounts" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+unique_name_in_owner = true
+theme_override_colors/font_color = Color(0.85, 0.95, 0.96, 1)
+theme_override_constants/line_spacing = 4
+theme_override_font_sizes/font_size = 18
+text = "클리어 횟수: 0
+최소 클리어 횟수: 0"
+horizontal_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+theme_override_constants/separation = 10
+
+[node name="Retry" type="Button" parent="ClearResult/Center/ClearPanel/Padding/Content/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../NextRound")
+focus_neighbor_right = NodePath("../NextRound")
+focus_next = NodePath("../NextRound")
+focus_previous = NodePath("../NextRound")
+theme_override_styles/normal = SubResource("Badge")
+theme_override_styles/hover = SubResource("Key")
+theme_override_styles/pressed = SubResource("Pressed")
+theme_override_font_sizes/font_size = 20
+text = "다시 시도"
+
+[node name="NextRound" type="Button" parent="ClearResult/Center/ClearPanel/Padding/Content/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+focus_neighbor_left = NodePath("../Retry")
+focus_neighbor_right = NodePath("../Retry")
+focus_next = NodePath("../Retry")
+focus_previous = NodePath("../Retry")
+theme_override_styles/normal = SubResource("Key")
+theme_override_styles/hover = SubResource("Key")
+theme_override_styles/pressed = SubResource("Pressed")
+theme_override_font_sizes/font_size = 20
+text = "다음"
 
 [node name="NoNextGoal" type="AcceptDialog" parent="."]
 unique_name_in_owner = true

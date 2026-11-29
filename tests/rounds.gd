@@ -21,12 +21,14 @@ func check(condition: bool, label: String) -> void:
 		push_error(label)
 
 
-func idle() -> bool:
+func idle(allow_clear := false) -> bool:
 	var deadline := Time.get_ticks_msec() + 15000
-	while (view.locked or game.board_number == 0) and Time.get_ticks_msec() < deadline:
+	while Time.get_ticks_msec() < deadline:
+		if game.board_number > 0 and (not view.locked or (allow_clear and game.clear_result.visible)):
+			return true
 		await process_frame
-	check(not view.locked, "round or animation did not finish within 15s")
-	return not view.locked
+	check(false, "round or animation did not finish within 15s")
+	return false
 
 
 func click_at(point: Vector2) -> void:
@@ -70,7 +72,7 @@ func move(piece: int, dir: int) -> bool:
 	if not view.choices.is_empty():
 		choose_direction(dir)
 	check(view.locked, "accepted route did not lock animation")
-	return await idle()
+	return await idle(true)
 
 
 func run() -> void:
@@ -113,15 +115,39 @@ func run() -> void:
 		click_at(game.restart.get_global_rect().get_center())
 		check(game.moves == 0 and view.positions == game.start_positions, "restart restored round")
 
-	# One helper move before the one-move exit proves that minimum is not a cap.
 	view.goal_cell = 245
 	game.minimum = 1
-	if not await move(1, 2):
-		finish()
-		return
+	check(not game.has_node("%Minimum") and not game.clear_result.visible, "minimum and clear result are hidden during play")
+	for extra_moves in [0, 6, 5]:
+		for step in extra_moves:
+			if not await move(1, 2 if step % 2 == 0 else 0):
+				finish()
+				return
+		if not await move(0, 1):
+			finish()
+			return
+		var expected_stars: String = {0: "★★★", 5: "★★☆", 6: "★☆☆"}[extra_moves]
+		var displayed_stars := ""
+		for star: Label in game.get_node("%Stars").get_children():
+			displayed_stars += star.text
+		check(game.clear_result.visible and displayed_stars == expected_stars,
+				"displayed stars for %d extra moves" % extra_moves)
+		check(game.get_node("%ClearCounts").text == "클리어 횟수: %d\n최소 클리어 횟수: 1" % (extra_moves + 1),
+				"clear result shows actual and minimum moves separately")
+		check(game.clear_tween.is_running(), "clear animation starts on every win")
+		check(game.moves == extra_moves + 1 and game.round_number == 1 and view.locked,
+				"clear waits for the player's choice")
+		check(game.retry.is_visible_in_tree() and game.next_round.is_visible_in_tree(),
+				"both clear result buttons are visible")
+		if extra_moves != 5:
+			click_at(game.retry.get_global_rect().get_center())
+			check(not game.clear_result.visible and not view.locked and game.round_number == 1,
+					"retry reopens the same round")
+			check(game.moves == 0 and game.move_history.is_empty() and view.positions == game.start_positions,
+					"retry restores starting positions and counters")
 	var expected: PackedInt32Array = view.positions.duplicate()
-	expected[0] = 245
-	if not await move(0, 1):
+	click_at(game.next_round.get_global_rect().get_center())
+	if not await idle():
 		finish()
 		return
 	check(game.round_number == 2 and game.board_number == 1, "round advances above minimum")
@@ -144,6 +170,11 @@ func run() -> void:
 			if not await move(piece, dir):
 				finish()
 				return
+		check(game.clear_result.visible and game.round_number == round_id, "clear holds the current round")
+		click_at(game.next_round.get_global_rect().get_center())
+		if not await idle():
+			finish()
+			return
 		if round_id < 5:
 			check(game.round_number == round_id + 1 and view.board == board, "same board until fifth clear")
 			check(view.positions == expected and game.moves == 0, "actual final positions start next round")

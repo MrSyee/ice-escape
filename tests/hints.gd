@@ -61,9 +61,12 @@ func run() -> void:
 		click_at(game.hint.get_global_rect().get_center())
 		if step == 0:
 			click_at(game.hint.get_global_rect().get_center())
-		await idle()
+		await idle(true)
 		if step < 3:
 			check(game.moves == step + 1 and game.round_number == 1, "one hint advances one move")
-	check(game.round_number == 2, "four hints clear reported puzzle")
+	check(game.clear_result.visible and game.moves == 4, "four hints clear reported puzzle")
+	click_at(game.next_round.get_global_rect().get_center())
+	await idle()
+	check(game.round_number == 2, "next advances after hint clear")
 	check(game.undo.disabled and game.move_history.is_empty(), "round boundary clears undo history")
 	finish()
