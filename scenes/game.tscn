@@ -91,6 +91,8 @@ corner_radius_top_right = 15
 corner_radius_bottom_left = 15
 corner_radius_bottom_right = 15
 
+[sub_resource type="StyleBoxEmpty" id="MenuFocus"]
+
 [sub_resource type="Theme" id="GameTheme"]
 default_font = ExtResource("jua")
 default_font_size = 18
@@ -141,6 +143,8 @@ unique_name_in_owner = true
 theme_override_constants/separation = 8
 
 [node name="Menu" type="Button" parent="Layout/Header"]
+theme_override_styles/focus = SubResource("MenuFocus")
+theme_override_colors/font_focus_color = Color(0.06, 0.34, 0.35, 1)
 unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 48)
 size_flags_horizontal = 0
