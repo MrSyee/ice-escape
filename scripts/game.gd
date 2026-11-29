@@ -6,11 +6,13 @@ const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 const SETTINGS_PATH := "user://options.cfg"
+const HUD_TOP_SPACE := 18.0
 
 @export_group("Round flag")
 @export var flag_size := Vector2(159, 88)
 @export var flag_right_inset := 8.0
 @export var flag_card_overlap := 10.0
+@export_range(0.6, 1.5, 0.01) var flag_pennant_scale := 1.0
 
 @onready var view = %Board
 @onready var restart: Button = %Restart
@@ -85,20 +87,32 @@ func _layout_game() -> void:
 	var header_height := header.get_combined_minimum_size().y
 	var stats_height := stats.get_combined_minimum_size().y
 	var actions_height := actions.get_combined_minimum_size().y
-	var flag_overhang := maxf(0.0, flag_size.y - flag_card_overlap - header_height - gap)
-	var controls_height := header_height + stats_height + actions_height + gap * 2 + flag_overhang
+	var controls_height := header_height + stats_height + actions_height + gap * 2 + HUD_TOP_SPACE
 	var width := minf(area.size.x, 640.0)
 	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
 	var x := area.get_center().x - width * 0.5
-	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + flag_overhang
+	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + HUD_TOP_SPACE
 	_place(header, Rect2(x, y, width, header_height))
 	var card_top := y + header_height + gap
 	_place(stats, Rect2(x, card_top, width, stats_height))
 	var flag_position := Vector2(x + width - flag_size.x - flag_right_inset,
 			card_top - flag_size.y + flag_card_overlap)
 	_place(%Flag, Rect2(flag_position, flag_size))
+	_layout_pennant()
 	_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
 	_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
+
+
+func _layout_pennant() -> void:
+	var pennant: TextureRect = %Pennant
+	var texture_size := pennant.texture.get_size()
+	var fit := minf(flag_size.x / texture_size.x, flag_size.y / texture_size.y)
+	var image_origin := (flag_size - texture_size * fit) * 0.5
+	var knot := Vector2(49, 37)
+	pennant.pivot_offset = image_origin + knot * fit
+	pennant.scale = Vector2.ONE * flag_pennant_scale
+	# Keep the number centered on the fabric while retaining its chosen font size.
+	%RoundLayer.position = (Vector2(118, 56) - knot) * fit * (flag_pennant_scale - 1.0)
 
 
 func _place(control: Control, bounds: Rect2) -> void:

@@ -147,7 +147,7 @@ func check_layout(requested: Vector2i) -> void:
 	for region in [header, stats, actions]:
 		check(absf(region.get_center().x - board_pixels.get_center().x) <= 3.0,
 				"HUD and board must share a horizontal center")
-	var flag_node: TextureRect = game.get_node("%Flag")
+	var flag_node: Control = game.get_node("%Flag")
 	check(flag_node.get_index() < game.get_node("%Stats").get_index(),
 			"the card must draw over the flag")
 	var flag: Rect2 = scale_to_pixels * flag_node.get_global_rect()

@@ -9,7 +9,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
 [ext_resource type="Texture2D" path="res://assets/ui/restart.png" id="restart"]
 [ext_resource type="Texture2D" path="res://assets/ui/gear.png" id="gear"]
-[ext_resource type="Texture2D" path="res://assets/ui/round-flag.png" id="round-flag"]
+[ext_resource type="Texture2D" path="res://assets/ui/round-pennant.png" id="round-pennant"]
+[ext_resource type="Texture2D" path="res://assets/ui/round-pole.png" id="round-pole"]
 
 [sub_resource type="StyleBoxFlat" id="Paper"]
 content_margin_left = 10.0
@@ -138,14 +139,34 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Flag" type="TextureRect" parent="Layout"]
+[node name="Flag" type="Control" parent="Layout"]
 unique_name_in_owner = true
-texture = ExtResource("round-flag")
+mouse_filter = 2
+
+[node name="Pennant" type="TextureRect" parent="Layout/Flag"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("round-pennant")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
 
-[node name="Round" type="Label" parent="Layout/Flag"]
+[node name="Pole" type="TextureRect" parent="Layout/Flag"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("round-pole")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="RoundLayer" type="Control" parent="Layout/Flag"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Round" type="Label" parent="Layout/Flag/RoundLayer"]
 theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
 text = "1 / 5"

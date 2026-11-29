@@ -1,7 +1,7 @@
 extends SceneTree
 
 const GameScene := preload("res://scenes/game.tscn")
-const PANEL_SIZE := Vector2i(330, 380)
+const PANEL_SIZE := Vector2i(330, 418)
 
 var game: Control
 var round_label: Label
@@ -28,7 +28,7 @@ func _open() -> void:
 	default_right_inset = game.flag_right_inset
 	defaults = PackedInt32Array([game.flag_size.x, game.flag_size.y,
 			0, game.flag_card_overlap, 0, 0,
-			round_label.get_theme_font_size("font_size")])
+			round_label.get_theme_font_size("font_size"), roundi(game.flag_pennant_scale * 100.0)])
 	game.get_node("%Start").pressed.emit()
 	game.get_node("Music").stop()
 
@@ -54,13 +54,14 @@ func _open() -> void:
 	table.add_theme_constant_override("h_separation", 10)
 	table.add_theme_constant_override("v_separation", 5)
 	content.add_child(table)
-	_field(table, "깃발 너비", 110, 260)
-	_field(table, "깃발 높이", 44, 130)
+	_field(table, "깃발 전체 너비", 110, 260)
+	_field(table, "깃발 전체 높이", 44, 130)
 	_field(table, "깃발 좌우 이동", -90, 48)
 	_field(table, "카드에 꽂히는 깊이", -24, 50)
 	_field(table, "숫자 좌우 이동", -35, 35)
 	_field(table, "숫자 상하 이동", -26, 26)
 	_field(table, "숫자 글꼴 크기", 12, 40)
+	_field(table, "깃발 천 크기 (%)", 60, 150)
 
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_END
@@ -105,6 +106,7 @@ func _apply() -> void:
 	round_label.offset_top = label_bounds.position.y + y
 	round_label.offset_bottom = label_bounds.end.y + y
 	round_label.add_theme_font_size_override("font_size", int(fields[6].value))
+	game.flag_pennant_scale = fields[7].value / 100.0
 	game._layout_game()
 
 
@@ -116,10 +118,10 @@ func _reset() -> void:
 
 func _copy_values() -> void:
 	DisplayServer.clipboard_set((
-			"flag_size = Vector2(%d, %d)\nflag_right_inset = %d\nflag_card_overlap = %d\n\n"
+			"flag_size = Vector2(%d, %d)\nflag_right_inset = %d\nflag_card_overlap = %d\nflag_pennant_scale = %.2f\n\n"
 			+ "Round\noffset_left = %d\noffset_right = %d\noffset_top = %d\noffset_bottom = %d\n"
 			+ "theme_override_font_sizes/font_size = %d"
-	) % [game.flag_size.x, game.flag_size.y, game.flag_right_inset, game.flag_card_overlap,
+	) % [game.flag_size.x, game.flag_size.y, game.flag_right_inset, game.flag_card_overlap, game.flag_pennant_scale,
 			round_label.offset_left, round_label.offset_right, round_label.offset_top,
 			round_label.offset_bottom, round_label.get_theme_font_size("font_size")])
 
