@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="빙판 탈출"
-config/version="0.1.3"
+config/version="0.1.4"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/game.tscn"
 

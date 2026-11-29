@@ -81,25 +81,14 @@ func _layout_game() -> void:
 	var stats_height := stats.get_combined_minimum_size().y
 	var actions_height := actions.get_combined_minimum_size().y
 	var controls_height := header_height + stats_height + actions_height + gap * 2
-	if area.size.x > area.size.y:
-		var panel_width := maxf(320.0, actions.get_combined_minimum_size().x)
-		var side := maxf(0.0, minf(area.size.y, area.size.x - panel_width - gap * 2))
-		var left := area.get_center().x - (side + panel_width + gap * 2) * 0.5
-		var x := left + side + gap * 2
-		var y := area.get_center().y - controls_height * 0.5
-		_place(view, Rect2(left, area.get_center().y - side * 0.5, side, side))
-		_place(header, Rect2(x, y, panel_width, header_height))
-		_place(stats, Rect2(x, y + header_height + gap, panel_width, stats_height))
-		_place(actions, Rect2(x, y + header_height + stats_height + gap * 2, panel_width, actions_height))
-	else:
-		var width := minf(area.size.x, 640.0)
-		var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
-		var x := area.get_center().x - width * 0.5
-		var y := area.get_center().y - (controls_height + gap + side) * 0.5
-		_place(header, Rect2(x, y, width, header_height))
-		_place(stats, Rect2(x, y + header_height + gap, width, stats_height))
-		_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
-		_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
+	var width := minf(area.size.x, 640.0)
+	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
+	var x := area.get_center().x - width * 0.5
+	var y := area.get_center().y - (controls_height + gap + side) * 0.5
+	_place(header, Rect2(x, y, width, header_height))
+	_place(stats, Rect2(x, y + header_height + gap, width, stats_height))
+	_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
+	_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
 
 
 func _place(control: Control, bounds: Rect2) -> void:

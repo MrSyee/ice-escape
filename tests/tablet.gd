@@ -131,6 +131,14 @@ func check_layout(requested: Vector2i) -> void:
 	check(canvas.size == requested, "viewport size %s differs from %s" % [canvas.size, requested])
 	check(absf(board_pixels.size.x - board_pixels.size.y) < 2.0, "board edges must be equal")
 	check(Rect2(Vector2.ZERO, Vector2(requested)).encloses(board_pixels), "board out of bounds")
+	var header: Rect2 = scale_to_pixels * game.get_node("%Header").get_global_rect()
+	var stats: Rect2 = scale_to_pixels * game.get_node("%Stats").get_global_rect()
+	var actions: Rect2 = scale_to_pixels * game.get_node("%Actions").get_global_rect()
+	check(header.end.y < stats.position.y and stats.end.y < board_pixels.position.y
+			and board_pixels.end.y < actions.position.y, "HUD must stay above and below the board")
+	for region in [header, stats, actions]:
+		check(absf(region.get_center().x - board_pixels.get_center().x) <= 3.0,
+				"HUD and board must share a horizontal center")
 	for item in game.find_children("*", "Control", true, false):
 		var control := item as Control
 		if control.is_visible_in_tree():
