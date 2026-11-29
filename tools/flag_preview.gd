@@ -9,6 +9,7 @@ var panel := Window.new()
 var fields: Array[SpinBox] = []
 var defaults := PackedInt32Array()
 var label_bounds: Rect2
+var default_right_inset: float
 
 
 func _initialize() -> void:
@@ -24,8 +25,9 @@ func _open() -> void:
 			round_label.offset_left, round_label.offset_top,
 			round_label.offset_right - round_label.offset_left,
 			round_label.offset_bottom - round_label.offset_top)
+	default_right_inset = game.flag_right_inset
 	defaults = PackedInt32Array([game.flag_size.x, game.flag_size.y,
-			game.flag_right_inset, game.flag_card_overlap, 0, 0,
+			0, game.flag_card_overlap, 0, 0,
 			round_label.get_theme_font_size("font_size")])
 	game.get_node("%Start").pressed.emit()
 	game.get_node("Music").stop()
@@ -54,7 +56,7 @@ func _open() -> void:
 	content.add_child(table)
 	_field(table, "깃발 너비", 110, 260)
 	_field(table, "깃발 높이", 44, 130)
-	_field(table, "오른쪽 여백", -40, 100)
+	_field(table, "깃발 좌우 이동", -90, 48)
 	_field(table, "카드에 꽂히는 깊이", -24, 50)
 	_field(table, "숫자 좌우 이동", -35, 35)
 	_field(table, "숫자 상하 이동", -26, 26)
@@ -94,7 +96,7 @@ func _field(table: GridContainer, caption: String, low: int, high: int) -> void:
 
 func _apply() -> void:
 	game.flag_size = Vector2(fields[0].value, fields[1].value)
-	game.flag_right_inset = fields[2].value
+	game.flag_right_inset = default_right_inset - fields[2].value
 	game.flag_card_overlap = fields[3].value
 	var x := fields[4].value
 	var y := fields[5].value

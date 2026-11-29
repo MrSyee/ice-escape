@@ -8,9 +8,9 @@ const CLEAR := preload("res://assets/audio/clear.wav")
 const SETTINGS_PATH := "user://options.cfg"
 
 @export_group("Round flag")
-@export var flag_size := Vector2(156, 72)
+@export var flag_size := Vector2(159, 88)
 @export var flag_right_inset := 8.0
-@export var flag_card_overlap := 11.0
+@export var flag_card_overlap := 10.0
 
 @onready var view = %Board
 @onready var restart: Button = %Restart
@@ -85,11 +85,12 @@ func _layout_game() -> void:
 	var header_height := header.get_combined_minimum_size().y
 	var stats_height := stats.get_combined_minimum_size().y
 	var actions_height := actions.get_combined_minimum_size().y
-	var controls_height := header_height + stats_height + actions_height + gap * 2
+	var flag_overhang := maxf(0.0, flag_size.y - flag_card_overlap - header_height - gap)
+	var controls_height := header_height + stats_height + actions_height + gap * 2 + flag_overhang
 	var width := minf(area.size.x, 640.0)
 	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
 	var x := area.get_center().x - width * 0.5
-	var y := area.get_center().y - (controls_height + gap + side) * 0.5
+	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + flag_overhang
 	_place(header, Rect2(x, y, width, header_height))
 	var card_top := y + header_height + gap
 	_place(stats, Rect2(x, card_top, width, stats_height))
