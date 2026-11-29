@@ -10,9 +10,9 @@ const HUD_TOP_SPACE := 18.0
 
 @export_group("Round flag")
 @export var flag_size := Vector2(159, 88)
-@export var flag_right_inset := 8.0
-@export var flag_card_overlap := 10.0
-@export_range(0.6, 1.5, 0.01) var flag_pennant_scale := 1.0
+@export var flag_right_inset := 10.0
+@export var flag_card_overlap := 12.0
+@export_range(0.6, 1.5, 0.01) var flag_pennant_scale := 1.11
 
 @onready var view = %Board
 @onready var restart: Button = %Restart

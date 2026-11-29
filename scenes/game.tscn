@@ -167,7 +167,7 @@ anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="Round" type="Label" parent="Layout/Flag/RoundLayer"]
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 text = "1 / 5"
 unique_name_in_owner = true
@@ -175,8 +175,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-offset_left = 46.0
-offset_right = -56.0
+offset_left = 52.0
+offset_right = -50.0
 offset_top = 2.0
 offset_bottom = -4.0
 vertical_alignment = 1

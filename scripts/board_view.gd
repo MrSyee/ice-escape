@@ -5,6 +5,7 @@ signal piece_pressed(piece: int)
 signal route_pressed(dir: int)
 
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
+const YELLOW_EXIT := Color("#f4bc45")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
 const ICE_TINTS := [Color.WHITE, Color("#f7fcff"), Color("#f2fafb"), Color("#f6fffd")]
@@ -300,10 +301,12 @@ func _set_bounce_scale(value: float) -> void:
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
+	if piece == 3:
+		tint = YELLOW_EXIT
 	var lip := Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88)
 	draw_rect(Rect2(lip.position + Vector2(0.03, 0.07) * s, lip.size), Color("#30526083"))
 	draw_rect(lip, tint.darkened(0.08))
-	draw_rect(lip.grow(-s * 0.10), tint.darkened(0.34))
+	draw_rect(lip.grow(-s * 0.10), tint.darkened(0.24 if piece == 3 else 0.34))
 	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
 	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
 	if piece < 0:
