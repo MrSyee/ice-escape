@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="빙판 탈출"
-config/version="0.1.1"
+config/version="0.1.2"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/game.tscn"
 
@@ -11,7 +11,7 @@ window/size/viewport_width=480
 window/size/viewport_height=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
+window/handheld/orientation=6
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

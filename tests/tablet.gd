@@ -36,19 +36,11 @@ func run() -> void:
 	# A real macOS window cannot exceed the monitor height. Render the tablet
 	# at native resolution and shrink only its presentation on the host.
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	root.size = Vector2i(Vector2(requested) * 0.25)
 	root.add_child(display)
-	display.scale = Vector2(root.size) / Vector2(requested)
 	display.stretch = false
 	display.add_child(canvas)
-	canvas.size = requested
 	canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	# Match the project’s canvas_items / expand policy at this aspect ratio.
-	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"),
-			ProjectSettings.get_setting("display/window/size/viewport_height"))
-	var zoom := minf(requested.x / base.x, requested.y / base.y)
-	canvas.size_2d_override = Vector2i((Vector2(requested) / zoom).round())
-	canvas.size_2d_override_stretch = true
+	resize_tablet(requested)
 	game = Game.instantiate()
 	canvas.add_child(game)
 	view = game.view
@@ -60,20 +52,15 @@ func run() -> void:
 			return
 		await process_frame
 	await RenderingServer.frame_post_draw
-
-	var scale_to_pixels := canvas.get_stretch_transform()
-	var board_local: Rect2 = view._board_rect()
-	var board_pixels: Rect2 = scale_to_pixels * view.get_global_transform_with_canvas() * board_local
-	check(canvas.size == requested, "viewport size %s differs from %s" % [canvas.size, requested])
-	check(absf(board_pixels.size.x - board_pixels.size.y) < 2.0, "board edges must be equal")
-	check(Rect2(Vector2.ZERO, Vector2(requested)).encloses(board_pixels), "board out of bounds")
-	for item in game.find_children("*", "Control", true, false):
-		var control := item as Control
-		if control.is_visible_in_tree():
-			var bounds: Rect2 = scale_to_pixels * control.get_global_rect()
-			check(bounds.position.x >= -1 and bounds.position.y >= -1
-					and bounds.end.x <= requested.x + 1 and bounds.end.y <= requested.y + 1,
-					"clipped control %s" % control.name)
+	check_layout(requested)
+	var start: PackedInt32Array = view.positions.duplicate()
+	var portrait := requested
+	requested = Vector2i(portrait.y, portrait.x)
+	resize_tablet(requested)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check_layout(requested)
+	check(view.positions == start and game.moves == 0, "rotation changed the round state")
 
 	var action := unique_move()
 	if action < 0:
@@ -91,16 +78,50 @@ func run() -> void:
 	var img := canvas.get_texture().get_image()
 	check(img.get_size() == requested, "render size %s differs from %s" % [img.get_size(), requested])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://tmp"))
-	check(img.save_png("res://tmp/ipad-%s.png" % model) == OK, "capture write failed")
+	check(img.save_png("res://tmp/ipad-%s-landscape.png" % model) == OK, "capture write failed")
 	await tap_cell(route[-1])
 	deadline = Time.get_ticks_msec() + 3000
 	while view.locked and Time.get_ticks_msec() < deadline:
 		await process_frame
 	check(game.moves == 1 and view.positions[piece] == route[-1], "touch endpoint or move counter mismatch")
-	print("iPad %s: render=%s board=%s piece=%d dest=%d failures=%d" % [
-			model, img.get_size(), board_pixels, piece, route[-1], failures])
+	resize_tablet(portrait)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	check_layout(portrait)
+	check(game.moves == 1 and view.positions[piece] == route[-1], "return to portrait changed the move")
+	check(canvas.get_texture().get_image().save_png("res://tmp/ipad-%s.png" % model) == OK,
+			"portrait capture write failed")
+	print("iPad %s: portrait/landscape layout and touch, failures=%d" % [model, failures])
 	game.queue_free()
 	quit(1 if failures else 0)
+
+
+func resize_tablet(requested: Vector2i) -> void:
+	root.size = Vector2i(Vector2(requested) * 0.25)
+	display.scale = Vector2(root.size) / Vector2(requested)
+	canvas.size = requested
+	# Match the project's canvas_items / expand policy at this aspect ratio.
+	var base := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"),
+			ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var zoom := minf(requested.x / base.x, requested.y / base.y)
+	canvas.size_2d_override = Vector2i((Vector2(requested) / zoom).round())
+	canvas.size_2d_override_stretch = true
+
+
+func check_layout(requested: Vector2i) -> void:
+	var scale_to_pixels := canvas.get_stretch_transform()
+	var board_local: Rect2 = view._board_rect()
+	var board_pixels: Rect2 = scale_to_pixels * view.get_global_transform_with_canvas() * board_local
+	check(canvas.size == requested, "viewport size %s differs from %s" % [canvas.size, requested])
+	check(absf(board_pixels.size.x - board_pixels.size.y) < 2.0, "board edges must be equal")
+	check(Rect2(Vector2.ZERO, Vector2(requested)).encloses(board_pixels), "board out of bounds")
+	for item in game.find_children("*", "Control", true, false):
+		var control := item as Control
+		if control.is_visible_in_tree():
+			var bounds: Rect2 = scale_to_pixels * control.get_global_rect()
+			check(bounds.position.x >= -1 and bounds.position.y >= -1
+					and bounds.end.x <= requested.x + 1 and bounds.end.y <= requested.y + 1,
+					"clipped control %s" % control.name)
 
 
 func tap_cell(cell: int) -> void:
