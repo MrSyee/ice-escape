@@ -92,8 +92,8 @@ corner_radius_bottom_left = 15
 corner_radius_bottom_right = 15
 
 [sub_resource type="Theme" id="GameTheme"]
+default_font = ExtResource("jua")
 default_font_size = 18
-Button/fonts/font = ExtResource("jua")
 Button/constants/icon_max_width = 28
 Button/constants/h_separation = 5
 Button/styles/normal = SubResource("Ivory")
@@ -167,7 +167,6 @@ stretch_mode = 5
 mouse_filter = 2
 
 [node name="Round" type="Label" parent="Layout/Header/Flag"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 23
 horizontal_alignment = 0
 text = "1 / 5"
@@ -176,8 +175,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-offset_left = 19.0
-offset_bottom = -1.0
+offset_left = 34.0
+offset_bottom = -2.0
 vertical_alignment = 1
 theme_override_colors/font_color = Color(1.0, 0.9686, 0.8706, 1)
 
@@ -212,7 +211,6 @@ horizontal_alignment = 0
 text = "이동"
 
 [node name="Moves" type="Label" parent="Layout/Stats/Ticket"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 text = "0"
@@ -292,7 +290,6 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Title" type="Label" parent="MainMenu/Center/Content"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 52
 horizontal_alignment = 1
 text = "빙판 탈출"
@@ -349,7 +346,6 @@ theme_override_constants/margin_bottom = 6
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 text = "탈출 성공!"
@@ -436,7 +432,6 @@ theme_override_constants/margin_bottom = 6
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="ReturnDialog/Center/Card/Inset/Content"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 27
 horizontal_alignment = 1
 text = "메인 메뉴로 돌아갈까요?"
@@ -486,7 +481,6 @@ theme_override_constants/margin_bottom = 6
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Options/Center/Card/Inset/Content"]
-theme_override_fonts/font = ExtResource("jua")
 theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 text = "옵션"

@@ -418,7 +418,7 @@ func _gui_input(event: InputEvent) -> void:
 		var paths := _routes()
 		for dir in paths:
 			var path: PackedInt32Array = paths[dir]
-			if (path.has(cell) if show_guide else path[0] == cell):
+			if path.has(cell):
 				choices.append(dir)
 		if choices.size() == 1:
 			var dir := choices[0]

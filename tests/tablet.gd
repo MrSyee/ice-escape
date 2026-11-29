@@ -102,6 +102,14 @@ func run() -> void:
 	check(guide.get_global_rect().is_equal_approx(toggle_rect), "guide status moved the switch: %s → %s" % [toggle_rect, guide.get_global_rect()])
 	game.get_node("%CloseOptions").pressed.emit()
 	check(game.moves == 1 and view.positions[piece] == route[-1], "options changed the move")
+	game.get_node("%Undo").pressed.emit()
+	await tap_cell(view.positions[piece])
+	await tap_cell(route[1])
+	deadline = Time.get_ticks_msec() + 3000
+	while view.locked and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(game.moves == 1 and view.positions[piece] == route[-1],
+			"tapping past the arrow must follow the whole route with guide hidden")
 	game._apply_guide(true)
 	await RenderingServer.frame_post_draw
 	check(canvas.get_texture().get_image().save_png("res://tmp/ipad-%s.png" % model) == OK,
@@ -165,7 +173,7 @@ func tap_cell(cell: int) -> void:
 
 func unique_move() -> int:
 	var best := -1
-	var longest := 0
+	var longest := 1
 	for piece in view.positions.size():
 		var routes: Array[PackedInt32Array] = []
 		for dir in 4:
@@ -176,7 +184,7 @@ func unique_move() -> int:
 				continue
 			var unique := true
 			for other in 4:
-				if other != dir and routes[other].has(path[-1]):
+				if other != dir and (routes[other].has(path[-1]) or routes[other].has(path[1])):
 					unique = false
 			if unique:
 				longest = path.size()
