@@ -147,6 +147,16 @@ func check_layout(requested: Vector2i) -> void:
 	for region in [header, stats, actions]:
 		check(absf(region.get_center().x - board_pixels.get_center().x) <= 3.0,
 				"HUD and board must share a horizontal center")
+	var flag: Rect2 = scale_to_pixels * game.get_node("%Flag").get_global_rect()
+	check(flag.end.x < stats.end.x and flag.position.y < stats.position.y
+			and flag.end.y > stats.position.y, "round flag must sit inside the card's right edge")
+	var round_label: Label = game.get_node("%Round")
+	var round_font := round_label.get_theme_font("font")
+	var round_size := round_label.get_theme_font_size("font_size")
+	for round_index in range(1, 6):
+		var number_width := round_font.get_string_size("%d / 5" % round_index,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, round_size).x
+		check(number_width + 6.0 <= round_label.size.x, "round number needs room inside the flag")
 	for item in game.find_children("*", "Control", true, false):
 		var control := item as Control
 		if control.is_visible_in_tree():

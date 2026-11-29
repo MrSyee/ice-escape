@@ -86,7 +86,10 @@ func _layout_game() -> void:
 	var x := area.get_center().x - width * 0.5
 	var y := area.get_center().y - (controls_height + gap + side) * 0.5
 	_place(header, Rect2(x, y, width, header_height))
-	_place(stats, Rect2(x, y + header_height + gap, width, stats_height))
+	var card_top := y + header_height + gap
+	_place(stats, Rect2(x, card_top, width, stats_height))
+	var flag_size := Vector2(156, 72)
+	_place(%Flag, Rect2(Vector2(x + width - flag_size.x - 8.0, card_top - flag_size.y + 11.0), flag_size))
 	_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
 	_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
 
