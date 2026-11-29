@@ -1,305 +1,571 @@
 [gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/game.gd" id="game"]
+[ext_resource type="Script" path="res://scripts/board_view.gd" id="board"]
+[ext_resource type="FontFile" path="res://assets/fonts/Jua-Regular.ttf" id="jua"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/snowy-ridge.jpg" id="snow"]
+[ext_resource type="Texture2D" path="res://assets/characters/penguin-red.png" id="penguin"]
+[ext_resource type="AudioStream" path="res://assets/audio/snow-loop.wav" id="music"]
+[ext_resource type="Texture2D" path="res://assets/ui/undo.png" id="undo"]
+[ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
+[ext_resource type="Texture2D" path="res://assets/ui/restart.png" id="restart"]
+[ext_resource type="Texture2D" path="res://assets/ui/gear.png" id="gear"]
+[ext_resource type="Texture2D" path="res://assets/ui/round-flag.png" id="round-flag"]
 
-[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/board_view.gd" id="2"]
-
-[ext_resource type="Shader" path="res://scripts/polar_sky.gdshader" id="3"]
-[ext_resource type="Shader" path="res://scripts/panel_finish.gdshader" id="4"]
-
-[sub_resource type="ShaderMaterial" id="SkyMaterial"]
-shader = ExtResource("3")
-
-[sub_resource type="ShaderMaterial" id="IceMaterial"]
-shader = ExtResource("4")
-
-[sub_resource type="SystemFont" id="Strong"]
-font_names = PackedStringArray("Apple SD Gothic Neo", "Noto Sans CJK KR", "sans-serif")
-font_weight = 750
-
-[sub_resource type="StyleBoxFlat" id="Panel"]
-content_margin_left = 15.0
-content_margin_top = 7.0
-content_margin_right = 15.0
-content_margin_bottom = 7.0
-bg_color = Color(0.12, 0.28, 0.32, 1)
-shadow_color = Color(0.013, 0.055, 0.08, 0.65)
-shadow_size = 3
-shadow_offset = Vector2(1, 4)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 3
-border_color = Color(0.28, 0.48, 0.52, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_left = 12
-corner_radius_bottom_right = 12
-
-[sub_resource type="StyleBoxFlat" id="Key"]
-bg_color = Color(0.16, 0.38, 0.42, 1)
-border_width_top = 1
+[sub_resource type="StyleBoxFlat" id="Paper"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(1.0, 0.9569, 0.851, 1)
+border_color = Color(0.7843, 0.6627, 0.4784, 1)
 border_width_left = 1
 border_width_right = 1
+border_width_top = 1
 border_width_bottom = 4
-border_color = Color(0.40, 0.62, 0.62, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_left = 10
-corner_radius_bottom_right = 10
-shadow_color = Color(0.02, 0.06, 0.09, 0.7)
-shadow_size = 2
-shadow_offset = Vector2(0, 2)
-content_margin_left = 12.0
-content_margin_right = 12.0
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
+
+[sub_resource type="StyleBoxFlat" id="Ivory"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(1.0, 0.9412, 0.8157, 1)
+border_color = Color(0.7216, 0.6275, 0.4824, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 5
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
+
+[sub_resource type="StyleBoxFlat" id="Gold"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(1.0, 0.7922, 0.3765, 1)
+border_color = Color(0.7098, 0.5294, 0.2314, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 5
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
 
 [sub_resource type="StyleBoxFlat" id="Pressed"]
-bg_color = Color(0.07, 0.20, 0.24, 1)
-border_width_top = 1
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.9451, 0.8431, 0.6471, 1)
+border_color = Color(0.6745, 0.5373, 0.3333, 1)
 border_width_left = 1
 border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.22, 0.4, 0.44, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_left = 10
-corner_radius_bottom_right = 10
-shadow_color = Color(0.02, 0.06, 0.09, 0.7)
-shadow_size = 0
-shadow_offset = Vector2(0, 2)
-content_margin_left = 12.0
-content_margin_right = 12.0
-
-[sub_resource type="StyleBoxFlat" id="Badge"]
-bg_color = Color(0.08, 0.20, 0.25, 1)
 border_width_top = 1
-border_width_left = 1
-border_width_right = 1
 border_width_bottom = 2
-border_color = Color(0.20, 0.37, 0.42, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_left = 10
-corner_radius_bottom_right = 10
-shadow_color = Color(0.02, 0.06, 0.09, 0.7)
-shadow_size = 0
-shadow_offset = Vector2(0, 2)
-content_margin_left = 12.0
-content_margin_right = 12.0
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
+
+[sub_resource type="StyleBoxFlat" id="Disabled"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.9333, 0.8941, 0.7804, 1)
+border_color = Color(0.7647, 0.7333, 0.6392, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 4
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
+
+[sub_resource type="Theme" id="GameTheme"]
+default_font_size = 18
+Button/fonts/font = ExtResource("jua")
+Button/constants/icon_max_width = 28
+Button/constants/h_separation = 5
+Button/styles/normal = SubResource("Ivory")
+Button/styles/hover = SubResource("Ivory")
+Button/styles/pressed = SubResource("Pressed")
+Button/styles/disabled = SubResource("Disabled")
+Button/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
+Button/colors/font_hover_color = Color(0.0784, 0.2471, 0.2627, 1)
+Button/colors/font_pressed_color = Color(0.0784, 0.2471, 0.2627, 1)
+Button/colors/font_focus_color = Color(0.0784, 0.2471, 0.2627, 1)
+Button/colors/font_disabled_color = Color(0.3255, 0.4235, 0.4039, 1)
+Label/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
+CheckButton/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
+PanelContainer/styles/panel = SubResource("Paper")
 
 [node name="Game" type="Control"]
-layout_mode = 3
-anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1")
+theme = SubResource("GameTheme")
+script = ExtResource("game")
 
-[node name="Sky" type="ColorRect" parent="."]
+[node name="Sky" type="TextureRect" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("snow")
+expand_mode = 1
+stretch_mode = 6
 mouse_filter = 2
-material = SubResource("SkyMaterial")
 
-[node name="Layout" type="VBoxContainer" parent="."]
-anchor_left = 0.035
-anchor_right = 0.965
-anchor_top = 0.075
-anchor_bottom = 0.925
-theme_override_constants/separation = 12
-
-[node name="TopPlate" type="PanelContainer" parent="Layout"]
-material = SubResource("IceMaterial")
-theme_override_styles/panel = SubResource("Panel")
-
-[node name="Header" type="HBoxContainer" parent="Layout/TopPlate"]
-custom_minimum_size = Vector2(0, 46)
-
-[node name="Title" type="Label" parent="Layout/TopPlate/Header"]
-size_flags_horizontal = 3
-theme_override_fonts/font = SubResource("Strong")
-theme_override_font_sizes/font_size = 30
-theme_override_colors/font_shadow_color = Color(0.02, 0.09, 0.13, 0.8)
-theme_override_constants/shadow_offset_y = 2
-text = "빙판 탈출"
-
-[node name="Round" type="Label" parent="Layout/TopPlate/Header"]
+[node name="Layout" type="Control" parent="."]
 unique_name_in_owner = true
-size_flags_vertical = 4
-theme_override_styles/normal = SubResource("Badge")
-theme_override_colors/font_color = Color(0.76, 0.94, 0.94, 1)
-theme_override_font_sizes/font_size = 20
-text = "1 / 5"
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Undo" type="Button" parent="Layout/TopPlate/Header"]
+[node name="Header" type="HBoxContainer" parent="Layout"]
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="Menu" type="Button" parent="Layout/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 48)
+size_flags_horizontal = 0
+text = "메뉴"
+
+[node name="PlayOptions" type="Button" parent="Layout/Header"]
+tooltip_text = "옵션"
+accessibility_name = "옵션"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(48, 48)
-theme_override_styles/normal = SubResource("Key")
-theme_override_styles/hover = SubResource("Key")
-theme_override_styles/pressed = SubResource("Pressed")
-theme_override_styles/hover_pressed = SubResource("Pressed")
-theme_override_styles/disabled = SubResource("Badge")
-theme_override_font_sizes/font_size = 30
-disabled = true
-tooltip_text = "한 수 되돌리기"
-text = "↶"
+size_flags_horizontal = 0
+text = ""
+icon = ExtResource("gear")
+
+[node name="Spacer" type="Control" parent="Layout/Header"]
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Flag" type="TextureRect" parent="Layout/Header"]
+custom_minimum_size = Vector2(117, 50)
+texture = ExtResource("round-flag")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Round" type="Label" parent="Layout/Header/Flag"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 0
+text = "1 / 5"
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_left = 19.0
+offset_bottom = -1.0
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1.0, 0.9686, 0.8706, 1)
+
+[node name="Stats" type="PanelContainer" parent="Layout"]
+unique_name_in_owner = true
+
+[node name="Ticket" type="HBoxContainer" parent="Layout/Stats"]
+theme_override_constants/separation = 8
+
+[node name="Portrait" type="TextureRect" parent="Layout/Stats/Ticket"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 43)
+expand_mode = 1
+stretch_mode = 5
+texture = ExtResource("penguin")
+
+[node name="Goal" type="Label" parent="Layout/Stats/Ticket"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 0
+text = "이번 출구"
+
+[node name="GoalMark" type="Label" parent="Layout/Stats/Ticket"]
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 0
+text = "◆"
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="MoveCaption" type="Label" parent="Layout/Stats/Ticket"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 0
+text = "이동"
+
+[node name="Moves" type="Label" parent="Layout/Stats/Ticket"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+text = "0"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+
+[node name="Unit" type="Label" parent="Layout/Stats/Ticket"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 0
+text = "회"
 
 [node name="Board" type="Control" parent="Layout"]
 unique_name_in_owner = true
-size_flags_vertical = 3
 mouse_default_cursor_shape = 2
-script = ExtResource("2")
+script = ExtResource("board")
 
-[node name="Stats" type="PanelContainer" parent="Layout"]
-material = SubResource("IceMaterial")
-theme_override_styles/panel = SubResource("Panel")
-
-[node name="Row" type="HBoxContainer" parent="Layout/Stats"]
-theme_override_constants/separation = 8
-
-[node name="Goal" type="Label" parent="Layout/Stats/Row"]
-text = "출구"
-
-[node name="GoalMark" type="Label" parent="Layout/Stats/Row"]
+[node name="Actions" type="HBoxContainer" parent="Layout"]
 unique_name_in_owner = true
+theme_override_constants/separation = 7
+
+[node name="Undo" type="Button" parent="Layout/Actions"]
+alignment = 0
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
-theme_override_fonts/font = SubResource("Strong")
-theme_override_font_sizes/font_size = 26
-text = "◆"
+text = "되돌리기"
+icon = ExtResource("undo")
 
-[node name="MovesCaption" type="Label" parent="Layout/Stats/Row"]
-text = "현재"
-
-[node name="Moves" type="Label" parent="Layout/Stats/Row"]
+[node name="Hint" type="Button" parent="Layout/Actions"]
+alignment = 0
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
-theme_override_fonts/font = SubResource("Strong")
-theme_override_font_sizes/font_size = 26
-text = "0"
-
-[node name="Hint" type="Button" parent="Layout/Stats/Row"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 48)
-theme_override_styles/normal = SubResource("Key")
-theme_override_styles/hover = SubResource("Key")
-theme_override_styles/pressed = SubResource("Pressed")
-theme_override_styles/hover_pressed = SubResource("Pressed")
-theme_override_styles/disabled = SubResource("Badge")
-theme_override_font_sizes/font_size = 17
-tooltip_text = "현재 위치에서 최단 경로로 한 번 이동"
 text = "힌트"
+icon = ExtResource("hint")
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
 
-[node name="Restart" type="Button" parent="Layout/Stats/Row"]
+[node name="Restart" type="Button" parent="Layout/Actions"]
+alignment = 0
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 48)
-theme_override_styles/normal = SubResource("Key")
-theme_override_styles/hover = SubResource("Key")
-theme_override_styles/pressed = SubResource("Pressed")
-theme_override_styles/hover_pressed = SubResource("Pressed")
-theme_override_styles/disabled = SubResource("Badge")
-theme_override_font_sizes/font_size = 30
-tooltip_text = "이번 라운드 다시 시작"
-text = "↺"
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "처음부터"
+icon = ExtResource("restart")
+
+[node name="MainMenu" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.9529, 0.9255, 0.8588, 1)
+
+[node name="BackgroundArt" type="TextureRect" parent="MainMenu"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Center" type="CenterContainer" parent="MainMenu"]
+anchor_right = 1.0
+anchor_top = 0.10
+anchor_bottom = 0.50
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="MainMenu/Center"]
+custom_minimum_size = Vector2(210, 0)
+theme_override_constants/separation = 14
+
+[node name="Mascot" type="TextureRect" parent="MainMenu/Center/Content"]
+custom_minimum_size = Vector2(0, 96)
+texture = ExtResource("penguin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="MainMenu/Center/Content"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 52
+horizontal_alignment = 1
+text = "빙판 탈출"
+
+[node name="Actions" type="CenterContainer" parent="MainMenu"]
+anchor_top = 0.55
+anchor_right = 1.0
+anchor_bottom = 0.92
+
+[node name="Buttons" type="VBoxContainer" parent="MainMenu/Actions"]
+custom_minimum_size = Vector2(210, 0)
+theme_override_constants/separation = 14
+
+[node name="Start" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "게임 시작"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "옵션"
 
 [node name="ClearResult" type="ColorRect" parent="."]
 unique_name_in_owner = true
 visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.03, 0.09, 0.15, 0.78)
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.20, 0.25, 0.5)
 
 [node name="Center" type="CenterContainer" parent="ClearResult"]
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="ClearPanel" type="PanelContainer" parent="ClearResult/Center"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 0)
-theme_override_styles/panel = SubResource("Panel")
+custom_minimum_size = Vector2(330, 0)
 
-[node name="Padding" type="MarginContainer" parent="ClearResult/Center/ClearPanel"]
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 14
+[node name="Inset" type="MarginContainer" parent="ClearResult/Center/ClearPanel"]
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
 
-[node name="Content" type="VBoxContainer" parent="ClearResult/Center/ClearPanel/Padding"]
+[node name="Content" type="VBoxContainer" parent="ClearResult/Center/ClearPanel/Inset"]
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content"]
-theme_override_fonts/font = SubResource("Strong")
-theme_override_font_sizes/font_size = 28
-text = "탈출 성공!"
+[node name="Title" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
+text = "탈출 성공!"
 
-[node name="Stars" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+[node name="Stars" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Inset/Content"]
 unique_name_in_owner = true
-theme_override_constants/separation = 6
 alignment = 1
 
-[node name="Star1" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
-custom_minimum_size = Vector2(46, 0)
-theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+[node name="Star1" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content/Stars"]
 theme_override_font_sizes/font_size = 46
-text = "★"
 horizontal_alignment = 1
+text = "★"
+custom_minimum_size = Vector2(47, 0)
+theme_override_colors/font_color = Color(0.9137, 0.6667, 0.2039, 1)
+theme_override_colors/font_outline_color = Color(0.6588, 0.4549, 0.1294, 1)
+theme_override_constants/outline_size = 2
 
-[node name="Star2" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
-custom_minimum_size = Vector2(46, 0)
-theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+[node name="Star2" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content/Stars"]
 theme_override_font_sizes/font_size = 46
-text = "★"
 horizontal_alignment = 1
+text = "★"
+custom_minimum_size = Vector2(47, 0)
+theme_override_colors/font_color = Color(0.9137, 0.6667, 0.2039, 1)
+theme_override_colors/font_outline_color = Color(0.6588, 0.4549, 0.1294, 1)
+theme_override_constants/outline_size = 2
 
-[node name="Star3" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content/Stars"]
-custom_minimum_size = Vector2(46, 0)
-theme_override_colors/font_color = Color(1, 0.82, 0.39, 1)
+[node name="Star3" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content/Stars"]
 theme_override_font_sizes/font_size = 46
-text = "★"
 horizontal_alignment = 1
+text = "★"
+custom_minimum_size = Vector2(47, 0)
+theme_override_colors/font_color = Color(0.9137, 0.6667, 0.2039, 1)
+theme_override_colors/font_outline_color = Color(0.6588, 0.4549, 0.1294, 1)
+theme_override_constants/outline_size = 2
 
-[node name="ClearCounts" type="Label" parent="ClearResult/Center/ClearPanel/Padding/Content"]
+[node name="ClearCounts" type="Label" parent="ClearResult/Center/ClearPanel/Inset/Content"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+text = "내 이동 0회   최소 0회"
 unique_name_in_owner = true
-theme_override_colors/font_color = Color(0.85, 0.95, 0.96, 1)
-theme_override_constants/line_spacing = 4
-theme_override_font_sizes/font_size = 18
-text = "클리어 횟수: 0
-최소 클리어 횟수: 0"
-horizontal_alignment = 1
 
-[node name="Actions" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Padding/Content"]
-theme_override_constants/separation = 10
+[node name="Actions" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Inset/Content"]
+theme_override_constants/separation = 8
 
-[node name="Retry" type="Button" parent="ClearResult/Center/ClearPanel/Padding/Content/Actions"]
+[node name="Retry" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
-focus_neighbor_left = NodePath("../NextRound")
-focus_neighbor_right = NodePath("../NextRound")
-focus_next = NodePath("../NextRound")
-focus_previous = NodePath("../NextRound")
-theme_override_styles/normal = SubResource("Badge")
-theme_override_styles/hover = SubResource("Key")
-theme_override_styles/pressed = SubResource("Pressed")
-theme_override_font_sizes/font_size = 20
 text = "다시 시도"
 
-[node name="NextRound" type="Button" parent="ClearResult/Center/ClearPanel/Padding/Content/Actions"]
+[node name="NextRound" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
-focus_neighbor_left = NodePath("../Retry")
-focus_neighbor_right = NodePath("../Retry")
-focus_next = NodePath("../Retry")
-focus_previous = NodePath("../Retry")
-theme_override_styles/normal = SubResource("Key")
-theme_override_styles/hover = SubResource("Key")
-theme_override_styles/pressed = SubResource("Pressed")
-theme_override_font_sizes/font_size = 20
-text = "다음"
+text = "다음 ▸"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="ReturnDialog" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.20, 0.25, 0.5)
+
+[node name="Center" type="CenterContainer" parent="ReturnDialog"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="ReturnDialog/Center"]
+custom_minimum_size = Vector2(330, 0)
+
+[node name="Inset" type="MarginContainer" parent="ReturnDialog/Center/Card"]
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="Content" type="VBoxContainer" parent="ReturnDialog/Center/Card/Inset"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="ReturnDialog/Center/Card/Inset/Content"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 27
+horizontal_alignment = 1
+text = "메인 메뉴로 돌아갈까요?"
+
+[node name="Choices" type="HBoxContainer" parent="ReturnDialog/Center/Card/Inset/Content"]
+theme_override_constants/separation = 8
+
+[node name="Stay" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "아니"
+
+[node name="Leave" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "그래"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="Options" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.20, 0.25, 0.5)
+
+[node name="Center" type="CenterContainer" parent="Options"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Options/Center"]
+custom_minimum_size = Vector2(330, 0)
+
+[node name="Inset" type="MarginContainer" parent="Options/Center/Card"]
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="Content" type="VBoxContainer" parent="Options/Center/Card/Inset"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Options/Center/Card/Inset/Content"]
+theme_override_fonts/font = ExtResource("jua")
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
+text = "옵션"
+
+[node name="GuideRow" type="HBoxContainer" parent="Options/Center/Card/Inset/Content"]
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Caption" type="Label" parent="Options/Center/Card/Inset/Content/GuideRow"]
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 0
+text = "가이드선"
+size_flags_horizontal = 3
+
+[node name="Guide" type="CheckButton" parent="Options/Center/Card/Inset/Content/GuideRow"]
+unique_name_in_owner = true
+button_pressed = true
+tooltip_text = "가이드선"
+
+[node name="GuideStatus" type="Label" parent="Options/Center/Card/Inset/Content/GuideRow"]
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 1
+text = "보이기"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 0)
+
+[node name="SfxRow" type="HBoxContainer" parent="Options/Center/Card/Inset/Content"]
+
+[node name="Caption" type="Label" parent="Options/Center/Card/Inset/Content/SfxRow"]
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 0
+text = "효과음"
+size_flags_horizontal = 3
+
+[node name="SfxValue" type="Label" parent="Options/Center/Card/Inset/Content/SfxRow"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 2
+text = "65%"
+unique_name_in_owner = true
+
+[node name="SfxVolume" type="HSlider" parent="Options/Center/Card/Inset/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+value = 65.0
+
+[node name="MusicRow" type="HBoxContainer" parent="Options/Center/Card/Inset/Content"]
+
+[node name="Caption" type="Label" parent="Options/Center/Card/Inset/Content/MusicRow"]
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 0
+text = "배경음악"
+size_flags_horizontal = 3
+
+[node name="MusicValue" type="Label" parent="Options/Center/Card/Inset/Content/MusicRow"]
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 2
+text = "35%"
+unique_name_in_owner = true
+
+[node name="MusicVolume" type="HSlider" parent="Options/Center/Card/Inset/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+value = 35.0
+
+[node name="CloseOptions" type="Button" parent="Options/Center/Card/Inset/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "완료"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+bus = &"Music"
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
 
 [node name="NoNextGoal" type="AcceptDialog" parent="."]
 unique_name_in_owner = true
 title = "다음 출구"
-dialog_text = "현재 배치에서 다음 출구의 해답을 확인하지 못했어요.
-마지막 수를 되돌렸어요. 다른 배치로 도착해 보세요."
+dialog_text = "현재 배치에서 다음 출구의 해답을 확인하지 못했어요.\n마지막 수를 되돌렸어요. 다른 배치로 도착해 보세요."

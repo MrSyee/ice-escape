@@ -3,6 +3,9 @@ extends Control
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
+const SLIDE := preload("res://assets/audio/slide.wav")
+const CLEAR := preload("res://assets/audio/clear.wav")
+const SETTINGS_PATH := "user://options.cfg"
 
 @onready var view = %Board
 @onready var restart: Button = %Restart
@@ -26,6 +29,9 @@ var moves := 0
 var minimum := 0
 var used_targets := PackedInt32Array()
 var start_positions := PackedInt32Array()
+var settings := ConfigFile.new()
+var overlay: Control
+var options_opener: Control
 
 
 func _ready() -> void:
@@ -38,7 +44,163 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
-	_prepare(true)
+	%Start.pressed.connect(_start_game)
+	%Menu.pressed.connect(func() -> void: _show_overlay(%ReturnDialog, %Stay))
+	%Stay.pressed.connect(_close_overlay)
+	%Leave.pressed.connect(_return_to_menu)
+	%MainOptions.pressed.connect(_open_options.bind(%MainOptions))
+	%PlayOptions.pressed.connect(_open_options.bind(%PlayOptions))
+	%CloseOptions.pressed.connect(_close_overlay)
+	%Guide.toggled.connect(_set_guide)
+	%SfxVolume.value_changed.connect(_set_volume.bind("SFX", %SfxValue))
+	%MusicVolume.value_changed.connect(_set_volume.bind("Music", %MusicValue))
+	settings.load(SETTINGS_PATH)
+	%Guide.set_pressed_no_signal(settings.get_value("play", "guide", true))
+	_apply_guide(%Guide.button_pressed)
+	for entry in [[%SfxVolume, "SFX", %SfxValue, 65], [%MusicVolume, "Music", %MusicValue, 35]]:
+		var slider: HSlider = entry[0]
+		slider.set_value_no_signal(settings.get_value("sound", entry[1], entry[3]))
+		_apply_volume(slider.value, entry[1], entry[2])
+	resized.connect(_layout_game)
+	_layout_game()
+	%Start.grab_focus()
+
+
+func _layout_game() -> void:
+	var safe := Rect2(Vector2.ZERO, size)
+	if OS.has_feature("mobile"):
+		var display_safe := Rect2(DisplayServer.get_display_safe_area())
+		if display_safe.has_area():
+			safe = safe.intersection(get_viewport().get_stretch_transform().affine_inverse() * display_safe)
+	var area := safe.grow(-16)
+	var header: Control = %Header
+	var stats: Control = %Stats
+	var actions: Control = %Actions
+	var gap := 12.0
+	var header_height := header.get_combined_minimum_size().y
+	var stats_height := stats.get_combined_minimum_size().y
+	var actions_height := actions.get_combined_minimum_size().y
+	var controls_height := header_height + stats_height + actions_height + gap * 2
+	if area.size.x > area.size.y:
+		var panel_width := maxf(320.0, actions.get_combined_minimum_size().x)
+		var side := maxf(0.0, minf(area.size.y, area.size.x - panel_width - gap * 2))
+		var left := area.get_center().x - (side + panel_width + gap * 2) * 0.5
+		var x := left + side + gap * 2
+		var y := area.get_center().y - controls_height * 0.5
+		_place(view, Rect2(left, area.get_center().y - side * 0.5, side, side))
+		_place(header, Rect2(x, y, panel_width, header_height))
+		_place(stats, Rect2(x, y + header_height + gap, panel_width, stats_height))
+		_place(actions, Rect2(x, y + header_height + stats_height + gap * 2, panel_width, actions_height))
+	else:
+		var width := minf(area.size.x, 640.0)
+		var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
+		var x := area.get_center().x - width * 0.5
+		var y := area.get_center().y - (controls_height + gap + side) * 0.5
+		_place(header, Rect2(x, y, width, header_height))
+		_place(stats, Rect2(x, y + header_height + gap, width, stats_height))
+		_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
+		_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
+
+
+func _place(control: Control, bounds: Rect2) -> void:
+	control.position = bounds.position.round()
+	control.size = bounds.size.round()
+
+
+func _start_game() -> void:
+	%MainMenu.hide()
+	%Layout.show()
+	%Menu.grab_focus()
+	_start_music()
+	if board_number == 0:
+		_prepare(true)
+
+
+func _start_music() -> void:
+	if DisplayServer.get_name() != "headless" and not $Music.playing:
+		$Music.play()
+
+
+func _show_overlay(panel: Control, focus: Control) -> void:
+	if overlay != null or (%Layout.visible and (view.locked or clear_result.visible)):
+		return
+	overlay = panel
+	panel.show()
+	focus.grab_focus()
+
+
+func _open_options(opener: Control) -> void:
+	_show_overlay(%Options, %Guide)
+	if overlay == %Options:
+		options_opener = opener
+		_start_music()
+
+
+func _close_overlay() -> void:
+	var focus: Control = options_opener if overlay == %Options else %Menu
+	if overlay != null:
+		overlay.hide()
+	overlay = null
+	if focus != null:
+		focus.grab_focus()
+
+
+func _return_to_menu() -> void:
+	_close_overlay()
+	%Layout.hide()
+	%MainMenu.show()
+	%Start.text = "이어서 하기"
+	%Start.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if overlay != null and event.is_action_pressed("ui_cancel"):
+		_close_overlay()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev"):
+		var modal: Control = overlay if overlay != null else (clear_result if clear_result.visible else null)
+		if modal == null:
+			return
+		var controls: Array[Node] = modal.find_children("*", "BaseButton", true, false)
+		if modal == %Options:
+			controls = [%Guide, %SfxVolume, %MusicVolume, %CloseOptions]
+		var current := controls.find(get_viewport().gui_get_focus_owner())
+		var direction := -1 if event.is_action_pressed("ui_focus_prev") else 1
+		(controls[posmod(current + direction, controls.size())] as Control).grab_focus()
+		get_viewport().set_input_as_handled()
+
+
+func _apply_guide(visible_paths: bool) -> void:
+	view.show_guide = visible_paths
+	%GuideStatus.text = "보이기" if visible_paths else "안 보이기"
+
+
+func _set_guide(visible_paths: bool) -> void:
+	_apply_guide(visible_paths)
+	settings.set_value("play", "guide", visible_paths)
+	settings.save(SETTINGS_PATH)
+
+
+func _apply_volume(value: float, bus: String, label: Label) -> void:
+	var index := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_mute(index, value == 0)
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value / 100.0, 0.0001)))
+	label.text = "%d%%" % value
+
+
+func _set_volume(value: float, bus: String, label: Label) -> void:
+	_apply_volume(value, bus, label)
+	settings.set_value("sound", bus, value)
+	settings.save(SETTINGS_PATH)
+	if bus == "SFX":
+		_play_sound(SLIDE)
+
+
+func _play_sound(sound: AudioStream) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	$Sound.stream = sound
+	$Sound.play()
 
 
 func _prepare(new_board: bool) -> void:
@@ -129,10 +291,15 @@ func _open_round(result: Dictionary) -> void:
 	%Moves.text = "0"
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
-	%GoalMark.modulate = view.COLORS[target] if target >= 0 else Color.WHITE
+	%GoalMark.modulate = view.COLORS[target] if target >= 0 else Color("#655284")
+	%Portrait.texture = view.PENGUINS[target] if target >= 0 else null
 	view.queue_redraw()
 	if result.new:
 		await view.drop_board()
+	else:
+		var ticket: Control = %Stats
+		var transition := create_tween().set_parallel()
+		transition.tween_property(ticket, "modulate:a", 1.0, 0.24).from(0.45)
 	view.start_goal_beacon()
 	view.locked = false
 	restart.disabled = false
@@ -140,6 +307,8 @@ func _open_round(result: Dictionary) -> void:
 
 
 func _hint_pressed() -> void:
+	if overlay != null:
+		return
 	if hint_cancel != null:
 		hint_cancel.post()
 		hint.disabled = true
@@ -168,13 +337,13 @@ func _play_hint() -> void:
 
 
 func _select(piece: int) -> void:
-	if not view.locked:
+	if not view.locked and overlay == null:
 		view.selected = piece
-		view.queue_redraw()
+		view.bounce_piece(piece)
 
 
 func _move(direction: int) -> void:
-	if view.locked or view.selected < 0:
+	if view.locked or overlay != null or view.selected < 0:
 		return
 	var piece: int = view.selected
 	var route: PackedInt32Array = view.board.trace(view.positions, piece, direction)
@@ -190,14 +359,17 @@ func _move(direction: int) -> void:
 	else:
 		remaining_solution.clear()
 	hint.text = "힌트"
+	_play_sound(SLIDE)
 	await view.animate_move(piece, route)
 	move_history.append(view.positions.duplicate())
 	view.positions[piece] = route[-1]
 	moves += 1
 	%Moves.text = str(moves)
+	view.bounce_piece(piece)
 	view.queue_redraw()
 	if view.board.wins(view.positions, view.goal_cell, view.goal_piece):
 		view.selected = -1
+		_play_sound(CLEAR)
 		await view.celebrate()
 		_show_clear_result()
 	else:
@@ -213,7 +385,7 @@ func _show_clear_result() -> void:
 		stars = 3
 	elif moves <= minimum + 5:
 		stars = 2
-	%ClearCounts.text = "클리어 횟수: %d\n최소 클리어 횟수: %d" % [moves, minimum]
+	%ClearCounts.text = "내 이동 %d회   최소 %d회" % [moves, minimum]
 	clear_result.self_modulate.a = 0.0
 	clear_panel.modulate.a = 0.0
 	clear_result.show()
@@ -235,7 +407,7 @@ func _show_clear_result() -> void:
 			var delay := 0.14 + i * 0.12
 			clear_tween.tween_property(star, "modulate:a", 1.0, 0.12).set_delay(delay)
 			clear_tween.tween_property(star, "scale", Vector2.ONE, 0.30).set_delay(delay) \
-					.from(Vector2.ONE * 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					.from(Vector2.ONE * 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _hide_clear_result() -> void:
@@ -258,7 +430,7 @@ func _advance_round() -> void:
 
 
 func _undo_move() -> void:
-	if view.locked or move_history.is_empty():
+	if view.locked or overlay != null or move_history.is_empty():
 		return
 	view.positions = move_history.pop_back()
 	view.selected = -1
@@ -271,7 +443,7 @@ func _undo_move() -> void:
 
 
 func _restart_round() -> void:
-	if view.locked:
+	if view.locked or overlay != null:
 		return
 	move_history.clear()
 	undo.disabled = true
@@ -285,6 +457,8 @@ func _restart_round() -> void:
 
 
 func _exit_tree() -> void:
+	$Music.stop()
+	$Sound.stop()
 	if hint_cancel != null:
 		hint_cancel.post()
 	if worker.is_started():

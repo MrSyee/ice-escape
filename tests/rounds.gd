@@ -79,6 +79,7 @@ func run() -> void:
 	root.size = Vector2i(480, 800)
 	game = Game.instantiate()
 	root.add_child(game)
+	game.get_node("%Start").pressed.emit()
 	view = game.view
 	if not await idle():
 		finish()
@@ -132,7 +133,7 @@ func run() -> void:
 			displayed_stars += star.text
 		check(game.clear_result.visible and displayed_stars == expected_stars,
 				"displayed stars for %d extra moves" % extra_moves)
-		check(game.get_node("%ClearCounts").text == "클리어 횟수: %d\n최소 클리어 횟수: 1" % (extra_moves + 1),
+		check(game.get_node("%ClearCounts").text == "내 이동 %d회   최소 1회" % (extra_moves + 1),
 				"clear result shows actual and minimum moves separately")
 		check(game.clear_tween.is_running(), "clear animation starts on every win")
 		check(game.moves == extra_moves + 1 and game.round_number == 1 and view.locked,

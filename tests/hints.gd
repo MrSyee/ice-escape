@@ -21,6 +21,7 @@ func run() -> void:
 	root.size = Vector2i(480, 800)
 	game = Game.instantiate()
 	root.add_child(game)
+	game.get_node("%Start").pressed.emit()
 	view = game.view
 	if not await idle():
 		finish()

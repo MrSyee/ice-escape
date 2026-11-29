@@ -43,6 +43,7 @@ func run() -> void:
 	resize_tablet(requested)
 	game = Game.instantiate()
 	canvas.add_child(game)
+	game.get_node("%Start").pressed.emit()
 	view = game.view
 	var deadline := Time.get_ticks_msec() + 20000
 	while game.board_number == 0 or view.locked:
@@ -89,10 +90,25 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	check_layout(portrait)
 	check(game.moves == 1 and view.positions[piece] == route[-1], "return to portrait changed the move")
+	var play_options: Button = game.get_node("%PlayOptions")
+	play_options.pressed.emit()
+	await process_frame
+	check(game.get_node("%Options").visible, "game options did not open")
+	await RenderingServer.frame_post_draw
+	var guide: CheckButton = game.get_node("%Guide")
+	var toggle_rect := guide.get_global_rect()
+	game._apply_guide(false)
+	await process_frame
+	check(guide.get_global_rect().is_equal_approx(toggle_rect), "guide status moved the switch: %s → %s" % [toggle_rect, guide.get_global_rect()])
+	game.get_node("%CloseOptions").pressed.emit()
+	check(game.moves == 1 and view.positions[piece] == route[-1], "options changed the move")
+	game._apply_guide(true)
+	await RenderingServer.frame_post_draw
 	check(canvas.get_texture().get_image().save_png("res://tmp/ipad-%s.png" % model) == OK,
 			"portrait capture write failed")
 	print("iPad %s: portrait/landscape layout and touch, failures=%d" % [model, failures])
 	game.queue_free()
+	await create_timer(0.10).timeout
 	quit(1 if failures else 0)
 
 

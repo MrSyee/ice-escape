@@ -11,6 +11,13 @@ const ICE_TINTS := [Color.WHITE, Color("#f7fcff"), Color("#f2fafb"), Color("#f6f
 const PREVIEW_POS := [37, 91, 171, 210, 54]
 const PREVIEW_MIRRORS := {66: 0, 188: 5}
 const DIRS := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+const PENGUINS := [
+	preload("res://assets/characters/penguin-red.png"),
+	preload("res://assets/characters/penguin-green.png"),
+	preload("res://assets/characters/penguin-blue.png"),
+	preload("res://assets/characters/penguin-yellow.png"),
+	preload("res://assets/characters/penguin-black.png"),
+]
 
 var board: RefCounted
 var positions := PackedInt32Array()
@@ -36,6 +43,14 @@ var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
 var choices := PackedInt32Array()
+var show_guide := true:
+	set(value):
+		show_guide = value
+		choices.clear()
+		queue_redraw()
+var bounce_tween: Tween
+var bouncing_piece := -1
+var bounce_scale := 1.0
 
 
 func _ready() -> void:
@@ -89,9 +104,9 @@ func _draw() -> void:
 	if s < 1:
 		return
 	draw_set_transform(rect.position)
-	draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#143b49"))
-	draw_rect(Rect2(Vector2(-2, -2), rect.size + Vector2(4, 4)), Color("#54838d"))
-	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#749ca8"))
+	draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#769fa5"))
+	draw_rect(Rect2(Vector2(-3, -3), rect.size + Vector2(6, 6)), Color("#ecfaf4"))
+	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#99c3c7"))
 	if board == null and not Engine.is_editor_hint():
 		return
 	var preview := board == null
@@ -124,8 +139,9 @@ func _draw() -> void:
 			else:
 				draw_arc(center, s * 0.15, 0, TAU, 16, Color(INK, 0.48), s * 0.065, true)
 	var routes := _routes()
-	for dir in routes:
-		_draw_route(routes[dir], s)
+	if show_guide:
+		for dir in routes:
+			_draw_route(routes[dir], s)
 	for cell in 256:
 		var p := _cell_center(cell, s)
 		if cell in mirrors:
@@ -156,7 +172,10 @@ func _draw() -> void:
 			var tangent := normal.orthogonal() * s * 0.5
 			var shift := Vector2(0.025, 0.035) * s
 			draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
-			draw_line(edge - tangent, edge + tangent, INK, maxf(2, s * 0.12))
+			var width := maxf(2, s * 0.12)
+			draw_line(edge - tangent, edge + tangent, INK, width, true)
+			draw_circle(edge - tangent, width * 0.5, INK, true, -1.0, true)
+			draw_circle(edge + tangent, width * 0.5, INK, true, -1.0, true)
 			draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
 	var exit_cell := 38 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
@@ -164,6 +183,9 @@ func _draw() -> void:
 		var exit_center := _cell_center(exit_cell, s)
 		_draw_goal(exit_center, s, exit_piece)
 		_draw_beacon(exit_center, s)
+	if not show_guide:
+		for dir: int in routes:
+			_draw_direction(_cell_center(routes[dir][0], s), dir, s)
 	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
 	for piece in pieces.size():
 		var p := _cell_center(pieces[piece], s)
@@ -171,11 +193,22 @@ func _draw() -> void:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
 			var next := mini(idx + 1, motion_path.size() - 1)
 			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
+			if idx != next:
+				var travel := (_cell_center(motion_path[next], s) - _cell_center(motion_path[idx], s)).normalized()
+				draw_line(p - travel * s * 0.58, p, Color("#ffffffb0"), s * 0.10, true)
+			if idx > 0 and idx < next and motion_path[idx] - motion_path[idx - 1] != motion_path[next] - motion_path[idx]:
+				_mark(_cell_center(motion_path[idx], s), s * 0.21, 0, Color("#ffe08c"))
 		if exit_piece < 0 or piece == exit_piece:
 			_draw_beacon(p, s)
 		_draw_piece(p, s, piece)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
+	if drop_progress > 0.68 and drop_progress < 1.0:
+		var progress := (drop_progress - 0.68) / 0.32
+		for flake in 24:
+			var y := (16.0 - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
+			draw_circle(Vector2((flake * 19 % 73) * rect.size.x / 73.0, y), s * 0.08,
+					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
 
@@ -215,6 +248,17 @@ func _draw_route(path: PackedInt32Array, s: float) -> void:
 	draw_circle(prev, s * 0.10, PAPER, true, -1.0, true)
 
 
+func _draw_direction(point: Vector2, dir: int, side: float) -> void:
+	draw_circle(point, side * 0.35, PAPER, true, -1.0, true)
+	var arrowhead := PackedVector2Array([
+		Vector2(0, -0.27), Vector2(0.22, -0.01), Vector2(0.09, -0.01),
+		Vector2(0.09, 0.22), Vector2(-0.09, 0.22), Vector2(-0.09, -0.01), Vector2(-0.22, -0.01),
+	])
+	for i in arrowhead.size():
+		arrowhead[i] = point + arrowhead[i].rotated(dir * PI / 2.0) * side
+	draw_colored_polygon(arrowhead, COLORS[selected].darkened(0.12))
+
+
 func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 	match piece:
 		0:
@@ -232,38 +276,26 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 
 func _draw_piece(p: Vector2, s: float, piece: int) -> void:
 	var coat: Color = COLORS[piece]
-	var shadow := coat.darkened(0.36)
-	var orange := Color("#ffab40")
-	var origin := _board_rect().position
-	draw_set_transform(origin + p)
-	draw_circle(Vector2(0.08, 0.15) * s, s * 0.31, Color("#31536238"), true, -1.0, true)
+	draw_circle(p + Vector2(0.07, 0.14) * s, s * 0.32, Color("#31536240"), true, -1.0, true)
 	if selected == piece and not locked:
-		draw_arc(Vector2.ZERO, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
-	for sign_x: float in [-1.0, 1.0]:
-		var wing := PackedVector2Array([
-			Vector2(sign_x * 0.20, -0.12) * s, Vector2(sign_x * 0.35, 0.01) * s,
-			Vector2(sign_x * 0.42, 0.23) * s, Vector2(sign_x * 0.33, 0.19) * s,
-			Vector2(sign_x * 0.19, 0.10) * s,
-		])
-		draw_colored_polygon(wing, shadow)
-		var foot := Vector2(sign_x * 0.15, 0.31) * s
-		draw_line(foot, foot + Vector2(sign_x * 0.07, 0.04) * s, orange, s * 0.095, true)
-	draw_circle(Vector2(0, 0.07) * s, s * 0.30, shadow, true, -1.0, true)
-	draw_circle(Vector2(-0.02, 0.045) * s, s * 0.28, coat, true, -1.0, true)
-	draw_circle(Vector2(0.008, -0.13) * s, s * 0.25, shadow, true, -1.0, true)
-	draw_circle(Vector2(-0.012, -0.15) * s, s * 0.24, coat, true, -1.0, true)
-	draw_arc(Vector2(-0.012, -0.15) * s, s * 0.208, PI * 1.16, PI * 1.65, 10,
-		coat.lightened(0.52), maxf(0.85, s * 0.04), true)
-	draw_circle(Vector2(0, 0.12) * s, s * 0.205, PAPER, true, -1.0, true)
-	for sign_x: float in [-1.0, 1.0]:
-		draw_circle(Vector2(sign_x * 0.078, -0.11) * s, s * 0.122, PAPER, true, -1.0, true)
-		draw_circle(Vector2(sign_x * 0.092, -0.15) * s, s * 0.035, INK, true, -1.0, true)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-0.076, -0.10) * s, Vector2(0.076, -0.10) * s, Vector2(0, -0.015) * s,
-	]), orange)
-	_mark(Vector2(0, 0.15) * s, s * 0.13, piece, shadow)
-	draw_set_transform(origin)
+		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
+	var height := bounce_scale if piece == bouncing_piece else 1.0
+	var extent := Vector2(s * 0.89, s * 0.94 * height)
+	draw_texture_rect(PENGUINS[piece], Rect2(p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22), extent), false)
 
+
+func bounce_piece(piece: int) -> void:
+	if bounce_tween and bounce_tween.is_valid():
+		bounce_tween.kill()
+	bouncing_piece = piece
+	bounce_tween = create_tween()
+	bounce_tween.tween_method(_set_bounce_scale, 0.80, 1.05, 0.085).set_ease(Tween.EASE_OUT)
+	bounce_tween.tween_method(_set_bounce_scale, 1.05, 1.0, 0.075)
+
+
+func _set_bounce_scale(value: float) -> void:
+	bounce_scale = value
+	queue_redraw()
 
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
@@ -385,7 +417,8 @@ func _gui_input(event: InputEvent) -> void:
 	else:
 		var paths := _routes()
 		for dir in paths:
-			if paths[dir].has(cell):
+			var path: PackedInt32Array = paths[dir]
+			if (path.has(cell) if show_guide else path[0] == cell):
 				choices.append(dir)
 		if choices.size() == 1:
 			var dir := choices[0]

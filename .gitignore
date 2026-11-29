@@ -5,3 +5,6 @@ tmp
 # Local playtest media
 /captures/*/
 .DS_Store
+
+# Local source art and designer handoff
+/art-kit/
