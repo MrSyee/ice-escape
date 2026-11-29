@@ -7,6 +7,11 @@ const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 const SETTINGS_PATH := "user://options.cfg"
 
+@export_group("Round flag")
+@export var flag_size := Vector2(156, 72)
+@export var flag_right_inset := 8.0
+@export var flag_card_overlap := 11.0
+
 @onready var view = %Board
 @onready var restart: Button = %Restart
 @onready var hint: Button = %Hint
@@ -88,8 +93,9 @@ func _layout_game() -> void:
 	_place(header, Rect2(x, y, width, header_height))
 	var card_top := y + header_height + gap
 	_place(stats, Rect2(x, card_top, width, stats_height))
-	var flag_size := Vector2(156, 72)
-	_place(%Flag, Rect2(Vector2(x + width - flag_size.x - 8.0, card_top - flag_size.y + 11.0), flag_size))
+	var flag_position := Vector2(x + width - flag_size.x - flag_right_inset,
+			card_top - flag_size.y + flag_card_overlap)
+	_place(%Flag, Rect2(flag_position, flag_size))
 	_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
 	_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
 
