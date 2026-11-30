@@ -92,7 +92,12 @@ corner_radius_top_right = 15
 corner_radius_bottom_left = 15
 corner_radius_bottom_right = 15
 
-[sub_resource type="StyleBoxEmpty" id="MenuFocus"]
+[sub_resource type="StyleBoxFlat" id="ButtonFocus"]
+bg_color = Color(0.06, 0.34, 0.35, 0.11)
+corner_radius_top_left = 15
+corner_radius_top_right = 15
+corner_radius_bottom_left = 15
+corner_radius_bottom_right = 15
 
 [sub_resource type="Theme" id="GameTheme"]
 default_font = ExtResource("jua")
@@ -103,10 +108,12 @@ Button/styles/normal = SubResource("Ivory")
 Button/styles/hover = SubResource("Ivory")
 Button/styles/pressed = SubResource("Pressed")
 Button/styles/disabled = SubResource("Disabled")
+Button/styles/focus = SubResource("ButtonFocus")
+CheckButton/styles/focus = SubResource("ButtonFocus")
 Button/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
 Button/colors/font_hover_color = Color(0.0784, 0.2471, 0.2627, 1)
 Button/colors/font_pressed_color = Color(0.0784, 0.2471, 0.2627, 1)
-Button/colors/font_focus_color = Color(0.0784, 0.2471, 0.2627, 1)
+Button/colors/font_focus_color = Color(0.06, 0.34, 0.35, 1)
 Button/colors/font_disabled_color = Color(0.3255, 0.4235, 0.4039, 1)
 Label/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
 CheckButton/colors/font_color = Color(0.0784, 0.2471, 0.2627, 1)
@@ -188,8 +195,6 @@ unique_name_in_owner = true
 theme_override_constants/separation = 8
 
 [node name="Menu" type="Button" parent="Layout/Header"]
-theme_override_styles/focus = SubResource("MenuFocus")
-theme_override_colors/font_focus_color = Color(0.06, 0.34, 0.35, 1)
 unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 48)
 size_flags_horizontal = 0
@@ -328,8 +333,6 @@ custom_minimum_size = Vector2(210, 0)
 theme_override_constants/separation = 14
 
 [node name="Start" type="Button" parent="MainMenu/Actions/Buttons"]
-theme_override_styles/focus = SubResource("MenuFocus")
-theme_override_colors/font_focus_color = Color(0.06, 0.34, 0.35, 1)
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
