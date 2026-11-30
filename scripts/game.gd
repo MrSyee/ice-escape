@@ -51,7 +51,10 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
+	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
+	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
+	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
 	%Menu.pressed.connect(func() -> void: _show_overlay(%ReturnDialog, %Stay))
 	%Stay.pressed.connect(_close_overlay)
 	%Leave.pressed.connect(_return_to_menu)
@@ -70,7 +73,7 @@ func _ready() -> void:
 		_apply_volume(slider.value, entry[1], entry[2])
 	resized.connect(_layout_game)
 	_layout_game()
-	%Start.grab_focus()
+	%ClassicMode.grab_focus()
 
 
 func _layout_game() -> void:
@@ -120,13 +123,48 @@ func _place(control: Control, bounds: Rect2) -> void:
 	control.size = bounds.size.round()
 
 
-func _start_game() -> void:
+func _show_classic_menu(open: bool) -> void:
+	%Title.text = "클래식 모드" if open else "빙판 탈출"
+	%ClassicMode.visible = not open
+	%MainOptions.visible = not open
+	%Continue.visible = open
+	%Start.visible = open
+	%ModeBack.visible = open
+	%Continue.disabled = board_number == 0
+	if not open:
+		%ClassicMode.grab_focus()
+	elif %Continue.disabled:
+		%Start.grab_focus()
+	else:
+		%Continue.grab_focus()
+
+
+func _show_game() -> void:
 	%MainMenu.hide()
 	%Layout.show()
 	%Menu.grab_focus()
 	_start_music()
-	if board_number == 0:
-		_prepare(true)
+
+
+func _continue_game() -> void:
+	if board_number > 0:
+		_show_game()
+
+
+func _start_game() -> void:
+	if worker.is_started():
+		return
+	view.stop_goal_beacon()
+	view.board = null
+	view.positions.clear()
+	view.goal_cell = -1
+	board_number = 0
+	%Round.text = "1 / 5"
+	%Moves.text = "0"
+	%GoalMark.text = ""
+	%Portrait.texture = null
+	_prepare(true)
+	_show_game()
 
 
 func _start_music() -> void:
@@ -162,13 +200,17 @@ func _return_to_menu() -> void:
 	_close_overlay()
 	%Layout.hide()
 	%MainMenu.show()
-	%Start.text = "이어서 하기"
-	%Start.grab_focus()
+	_show_classic_menu(false)
 
 
 func _input(event: InputEvent) -> void:
-	if overlay != null and event.is_action_pressed("ui_cancel"):
-		_close_overlay()
+	if event.is_action_pressed("ui_cancel"):
+		if overlay != null:
+			_close_overlay()
+		elif %MainMenu.visible and %ModeBack.visible:
+			_show_classic_menu(false)
+		else:
+			return
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev"):
 		var modal: Control = overlay if overlay != null else (clear_result if clear_result.visible else null)

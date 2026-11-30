@@ -319,6 +319,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="Title" type="Label" parent="MainMenu/Center/Content"]
+unique_name_in_owner = true
 theme_override_font_sizes/font_size = 52
 horizontal_alignment = 1
 text = "빙판 탈출"
@@ -332,11 +333,11 @@ anchor_bottom = 0.92
 custom_minimum_size = Vector2(210, 0)
 theme_override_constants/separation = 14
 
-[node name="Start" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="ClassicMode" type="Button" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
-text = "게임 시작"
+text = "클래식 모드"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
@@ -345,6 +346,32 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "옵션"
+
+[node name="Continue" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+disabled = true
+text = "이어서 하기"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="Start" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "새로 하기"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="ModeBack" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "뒤로"
 
 [node name="ClearResult" type="ColorRect" parent="."]
 unique_name_in_owner = true
