@@ -351,6 +351,23 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 text = "피버 모드"
 
+[node name="Course" type="OptionButton" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(240, 48)
+tooltip_text = "플레이할 코스나 모양을 골라요"
+
+[node name="CourseSize" type="OptionButton" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(240, 48)
+
+[node name="PlayCourse" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(240, 48)
+text = "시작"
+
 [node name="FeverInfo" type="Label" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true
 visible = false

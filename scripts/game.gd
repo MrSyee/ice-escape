@@ -41,6 +41,8 @@ var settings := ConfigFile.new()
 var overlay: Control
 var options_opener: Control
 var original := false
+var course_index := 0
+var course_span := 6
 var classic_session: Dictionary = {}
 
 
@@ -55,7 +57,15 @@ func _ready() -> void:
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
-	%OriginalMode.pressed.connect(_start_original)
+	%OriginalMode.pressed.connect(_show_original_menu)
+	%Course.add_item("추천 코스 · 8판")
+	%Course.add_item("기본 코스 · 12판")
+	for shape: Dictionary in OriginalRounds.Atlas.SHAPES:
+		%Course.add_item(shape.name + " · 10판")
+	for span: int in OriginalRounds.SPANS:
+		%CourseSize.add_item("긴 변 %d칸" % span, span)
+	%Course.item_selected.connect(_select_course)
+	%PlayCourse.pressed.connect(_start_original)
 	%FeverMode.pressed.connect(_show_fever_menu)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
@@ -131,6 +141,9 @@ func _place(control: Control, bounds: Rect2) -> void:
 func _show_classic_menu(open: bool) -> void:
 	%Title.text = "클래식 모드" if open else "빙판 탈출"
 	%FeverInfo.hide()
+	%Course.hide()
+	%CourseSize.hide()
+	%PlayCourse.hide()
 	%OriginalMode.visible = not open
 	%FeverMode.visible = not open
 	%ClassicMode.visible = not open
@@ -156,6 +169,21 @@ func _show_fever_menu() -> void:
 	%ModeBack.grab_focus()
 
 
+func _show_original_menu() -> void:
+	_show_classic_menu(true)
+	%Title.text = "오리지널 모드"
+	%Start.hide()
+	%Continue.hide()
+	%Course.show()
+	%PlayCourse.show()
+	_select_course(%Course.selected)
+	%Course.grab_focus()
+
+
+func _select_course(index: int) -> void:
+	%CourseSize.visible = index >= 2
+
+
 func _start_original() -> void:
 	if worker.is_started():
 		return
@@ -167,11 +195,13 @@ func _start_original() -> void:
 			"minimum": minimum, "start": start_positions, "initial": initial_solution,
 			"remaining": remaining_solution, "history": move_history.duplicate(),
 		}
+	course_index = %Course.selected
+	course_span = %CourseSize.get_selected_id()
 	original = true
 	board_number = 0
 	view.selected = -1
 	_show_game()
-	_open_round(OriginalRounds.build(0))
+	_open_round(OriginalRounds.course_round(course_index, course_span, 0))
 
 
 func _leave_original() -> void:
@@ -426,7 +456,7 @@ func _open_round(result: Dictionary) -> void:
 
 
 func _refresh_round_hud() -> void:
-	%Round.text = "%d / %d" % [round_number, OriginalRounds.ROUNDS.size() if original else 5]
+	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index) if original else 5]
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
@@ -516,7 +546,7 @@ func _show_clear_result() -> void:
 	%ClearCounts.text = "내 이동 %d회   최소 %d회" % [moves, minimum]
 	clear_result.self_modulate.a = 0.0
 	clear_panel.modulate.a = 0.0
-	next_round.text = "메뉴로" if original and round_number == OriginalRounds.ROUNDS.size() else "다음 ▸"
+	next_round.text = "메뉴로" if original and round_number == OriginalRounds.course_length(course_index) else "다음 ▸"
 	clear_result.show()
 	next_round.grab_focus()
 	clear_tween = create_tween().set_parallel()
@@ -556,13 +586,13 @@ func _retry_cleared_round() -> void:
 func _advance_round() -> void:
 	_hide_clear_result()
 	if original:
-		if round_number == OriginalRounds.ROUNDS.size():
+		if round_number == OriginalRounds.course_length(course_index):
 			view.locked = false
 			restart.disabled = false
 			hint.disabled = false
 			_return_to_menu()
 		else:
-			_open_round(OriginalRounds.build(round_number))
+			_open_round(OriginalRounds.course_round(course_index, course_span, round_number))
 	else:
 		_prepare(round_number == 5)
 

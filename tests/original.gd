@@ -1,10 +1,13 @@
 extends SceneTree
 
 const Game := preload("res://scenes/game.tscn")
-const Rounds := preload("res://scripts/original_rounds.gd")
+const Atlas := preload("res://scripts/shape_atlas.gd")
+const SPANS := [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 const EXPECTED := [1, 2, 2, 2, 2, 1, 2, 2, 3, 4, 4, 5]
 var game
 var failures := 0
+var clears := 0
+var slides := 0
 
 
 func _initialize() -> void:
@@ -43,9 +46,68 @@ func click_cell(cell: int) -> void:
 		root.push_input(event, true)
 
 
+func choose(name: String, index: int) -> void:
+	var options: OptionButton = game.get_node("%" + name)
+	options.select(index)
+	options.item_selected.emit(index)
+
+
+func play_course(course: int, size_index: int, count: int) -> bool:
+	press("OriginalMode")
+	choose("Course", course)
+	if course >= 2:
+		choose("CourseSize", size_index)
+	press("PlayCourse")
+	for index in count:
+		if not await settled():
+			return false
+		var location := "course=%d span=%d round=%d" % [course, SPANS[size_index], index + 1]
+		check(game.round_number == index + 1, "Unexpected round number " + location)
+		if course == 1:
+			check(game.minimum == EXPECTED[index], "Legacy minimum " + location)
+		if course >= 2:
+			var expected := Atlas.build(course - 2, SPANS[size_index], index)
+			check(game.view.board.fixed_cells == expected.board.fixed_cells, "Unexpected mask " + location)
+			check(game.view.positions == expected.positions and game.view.goal_cell == expected.puzzle.goal_cell,
+					"Unexpected setup " + location)
+		for action in game.initial_solution:
+			var piece: int = action >> 2
+			var start: int = game.view.positions[piece]
+			var dest: int = game.view.board.stop(game.view.positions, piece, action % 4)
+			check(game.view.board.fixed_cells.has(dest), "Solution left ice " + location)
+			click_cell(start)
+			click_cell(dest)
+			if not await settled():
+				return false
+			check(game.view.positions[piece] == dest, "Click failed to move piece " + location)
+			slides += 1
+		check(game.clear_result.visible, "Expected clear dialog " + location)
+		if not game.clear_result.visible:
+			return false
+		clears += 1
+		press("NextRound")
+	check(game.get_node("%MainMenu").visible, "Final round did not return to menu")
+	return failures == 0
+
+
 func run() -> void:
+	var begin := Time.get_ticks_msec()
 	game = Game.instantiate()
 	root.add_child(game)
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == "pace":
+		var size_index := SPANS.find(int(args[1]))
+		if size_index < 0:
+			push_error("Expected a longest side between 6 and 16")
+			quit(1)
+			return
+		await process_frame
+		begin = Time.get_ticks_msec()
+		var passed := await play_course(22, size_index, 10) # Dumbbell, fixed shape set.
+		print("Dumbbell span=%s: %d rounds, %d moves, %.3f seconds" %
+				[args[1], clears, slides, (Time.get_ticks_msec() - begin) / 1000.0])
+		quit(0 if passed else 1)
+		return
 	press("FeverMode")
 	check(game.get_node("%FeverInfo").is_visible_in_tree(), "Fever entry")
 	press("ModeBack")
@@ -58,28 +120,22 @@ func run() -> void:
 	var classic_positions: PackedInt32Array = game.view.positions.duplicate()
 	press("Menu")
 	press("Leave")
-	press("OriginalMode")
-	for index in Rounds.ROUNDS.size():
-		if not await settled():
-			break
-		check(game.round_number == index + 1 and game.minimum == EXPECTED[index], "Fixed puzzle %d" % index)
-		for action in game.initial_solution:
-			var piece: int = action >> 2
-			var start: int = game.view.positions[piece]
-			var dest: int = game.view.board.stop(game.view.positions, piece, action % 4)
-			check(game.view.board.fixed_cells.has(dest), "Solution stays on ice")
-			click_cell(start)
-			click_cell(dest)
-			if not await settled():
-				quit(1)
-				return
-		check(game.clear_result.visible, "Round cleared by clicking the board")
-		if not game.clear_result.visible:
-			break
-		press("NextRound")
-	check(game.get_node("%MainMenu").visible, "Final round returns to menu")
+	if not await play_course(0, 0, 8) or not await play_course(1, 0, EXPECTED.size()):
+		quit(1)
+		return
+	if "exhaustive" in OS.get_cmdline_user_args():
+		for shape in Atlas.SHAPES.size():
+			for size_index in SPANS.size():
+				if not await play_course(shape + 2, size_index, 10):
+					quit(1)
+					return
+	else:
+		if not await play_course(2, 0, 10):
+			quit(1)
+			return
 	press("ClassicMode")
 	press("Continue")
 	check(game.view.board == classic_board and game.view.positions == classic_positions, "Classic session restored")
-	print("Original round checks finished with %d failures" % failures)
+	print("Original UI: %d rounds cleared, %d moves, %d failures in %.2f s" %
+			[clears, slides, failures, (Time.get_ticks_msec() - begin) / 1000.0])
 	quit(1 if failures else 0)
