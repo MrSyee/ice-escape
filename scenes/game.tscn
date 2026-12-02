@@ -341,6 +341,23 @@ text = "클래식 모드"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
+[node name="OriginalMode" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+text = "오리지널 모드"
+
+[node name="FeverMode" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+text = "피버 모드"
+
+[node name="FeverInfo" type="Label" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+horizontal_alignment = 1
+text = "5분 동안 최대한 많은 판을 깨는 모드예요.
+준비 중이에요."
+
 [node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)

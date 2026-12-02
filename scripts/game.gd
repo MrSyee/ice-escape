@@ -2,6 +2,7 @@ extends Control
 
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
+const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
@@ -39,6 +40,8 @@ var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
 var overlay: Control
 var options_opener: Control
+var original := false
+var classic_session: Dictionary = {}
 
 
 func _ready() -> void:
@@ -52,6 +55,8 @@ func _ready() -> void:
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
+	%OriginalMode.pressed.connect(_start_original)
+	%FeverMode.pressed.connect(_show_fever_menu)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
@@ -125,6 +130,9 @@ func _place(control: Control, bounds: Rect2) -> void:
 
 func _show_classic_menu(open: bool) -> void:
 	%Title.text = "클래식 모드" if open else "빙판 탈출"
+	%FeverInfo.hide()
+	%OriginalMode.visible = not open
+	%FeverMode.visible = not open
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
 	%Continue.visible = open
@@ -137,6 +145,62 @@ func _show_classic_menu(open: bool) -> void:
 		%Start.grab_focus()
 	else:
 		%Continue.grab_focus()
+
+
+func _show_fever_menu() -> void:
+	_show_classic_menu(true)
+	%Title.text = "피버 모드"
+	%Continue.hide()
+	%Start.hide()
+	%FeverInfo.show()
+	%ModeBack.grab_focus()
+
+
+func _start_original() -> void:
+	if worker.is_started():
+		return
+	if board_number > 0:
+		classic_session = {
+			"board": view.board, "positions": view.positions, "selected": view.selected,
+			"goal": view.goal_cell, "piece": view.goal_piece, "round": round_number,
+			"number": board_number, "targets": used_targets.duplicate(), "moves": moves,
+			"minimum": minimum, "start": start_positions, "initial": initial_solution,
+			"remaining": remaining_solution, "history": move_history.duplicate(),
+		}
+	original = true
+	board_number = 0
+	view.selected = -1
+	_show_game()
+	_open_round(OriginalRounds.build(0))
+
+
+func _leave_original() -> void:
+	original = false
+	view.stop_goal_beacon()
+	board_number = 0
+	next_round.text = "다음 ▸"
+	if classic_session.is_empty():
+		return
+	var saved := classic_session
+	classic_session = {}
+	view.board = saved.board
+	view.positions = saved.positions
+	view.goal_cell = saved.goal
+	view.goal_piece = saved.piece
+	view.selected = saved.selected
+	board_number = saved.number
+	round_number = saved.round
+	used_targets = saved.targets
+	moves = saved.moves
+	minimum = saved.minimum
+	start_positions = saved.start
+	initial_solution = saved.initial
+	remaining_solution = saved.remaining
+	move_history = saved.history
+	undo.disabled = move_history.is_empty()
+	hint.text = "힌트"
+	_refresh_round_hud()
+	view.start_goal_beacon()
 
 
 func _show_game() -> void:
@@ -198,6 +262,8 @@ func _close_overlay() -> void:
 
 func _return_to_menu() -> void:
 	_close_overlay()
+	if original:
+		_leave_original()
 	%Layout.hide()
 	%MainMenu.show()
 	_show_classic_menu(false)
@@ -342,14 +408,12 @@ func _open_round(result: Dictionary) -> void:
 	undo.disabled = true
 	start_positions = view.positions.duplicate()
 	moves = 0
-	%Round.text = "%d / 5" % round_number
-	%Moves.text = "0"
-	var target: int = view.goal_piece
-	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
-	%GoalMark.modulate = view.COLORS[target] if target >= 0 else Color("#655284")
-	%Portrait.texture = view.PENGUINS[target] if target >= 0 else null
+	_refresh_round_hud()
 	view.queue_redraw()
-	if result.new:
+	if result.new or original:
+		view.locked = true
+		restart.disabled = true
+		hint.disabled = true
 		await view.drop_board()
 	else:
 		var ticket: Control = %Stats
@@ -359,6 +423,15 @@ func _open_round(result: Dictionary) -> void:
 	view.locked = false
 	restart.disabled = false
 	hint.disabled = false
+
+
+func _refresh_round_hud() -> void:
+	%Round.text = "%d / %d" % [round_number, OriginalRounds.ROUNDS.size() if original else 5]
+	%Moves.text = str(moves)
+	var target: int = view.goal_piece
+	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
+	%GoalMark.modulate = view.COLORS[target] if target >= 0 else Color("#655284")
+	%Portrait.texture = view.PENGUINS[target] if target >= 0 else null
 
 
 func _hint_pressed() -> void:
@@ -443,6 +516,7 @@ func _show_clear_result() -> void:
 	%ClearCounts.text = "내 이동 %d회   최소 %d회" % [moves, minimum]
 	clear_result.self_modulate.a = 0.0
 	clear_panel.modulate.a = 0.0
+	next_round.text = "메뉴로" if original and round_number == OriginalRounds.ROUNDS.size() else "다음 ▸"
 	clear_result.show()
 	next_round.grab_focus()
 	clear_tween = create_tween().set_parallel()
@@ -481,7 +555,16 @@ func _retry_cleared_round() -> void:
 
 func _advance_round() -> void:
 	_hide_clear_result()
-	_prepare(round_number == 5)
+	if original:
+		if round_number == OriginalRounds.ROUNDS.size():
+			view.locked = false
+			restart.disabled = false
+			hint.disabled = false
+			_return_to_menu()
+		else:
+			_open_round(OriginalRounds.build(round_number))
+	else:
+		_prepare(round_number == 5)
 
 
 func _undo_move() -> void:

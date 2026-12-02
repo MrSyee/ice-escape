@@ -1,6 +1,8 @@
-# 빙판 탈출 v0.1.16
+# 빙판 탈출 v0.1.17
 
 다섯 펭귄을 미끄러뜨려 출구에 도착하는 2D 퍼즐이에요. 모바일에서는 기기를 돌려도 상단 정보와 하단 버튼의 위치가 유지돼요. 가로 화면에서는 가운데 얼음판이 화면 높이에 맞춰 작아져요. Godot 4.7.2에서 `project.godot`을 열고 **F5**를 누르면 실행돼요.
+
+메인 메뉴의 **오리지널 모드**에서는 8칸 빙판부터 시작해 십자가·마름모·화살표 등 12개의 고정판을 순서대로 풀어요. 클리어 후 **다음**을 누르면 다음 고정판이 열리고, 마지막 판을 깨면 메뉴로 돌아갈 수 있어요. **피버 모드**는 5분 게임을 위한 준비 화면이에요.
 
 메인 메뉴에서 **클래식 모드 → 새로 하기**를 누르면 새 얼음판의 1라운드를 시작해요. 플레이 화면의 톱니바퀴나 메인 메뉴의 **옵션**에서 가이드선과 효과음·배경음악 볼륨을 조절할 수 있어요. 가이드선을 끄면 선택한 펭귄 옆에 이동 방향만 화살표로 표시돼요. 화살표가 가리키는 이동 경로의 칸을 누르면 반사판에서 방향이 바뀌는 구간을 포함해 끝까지 한 수로 이동해요. 플레이 중 **메뉴**를 눌러 복귀를 확인한 뒤, **클래식 모드 → 이어서 하기**로 방금 두던 판을 다시 열 수 있어요. 이어서 하기는 앱을 켜 둔 동안 사용할 수 있어요.
 
@@ -33,6 +35,7 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 "$GODOT" --headless --path . --script tests/puzzles.gd
 "$GODOT" --headless --path . --script tests/rounds.gd
 "$GODOT" --headless --path . --script tests/hints.gd
+"$GODOT" --headless --path . --script tests/original.gd
 for model in 11 13 air-11 air-13; do
     "$GODOT" --path . --script tests/tablet.gd -- "$model"
 done

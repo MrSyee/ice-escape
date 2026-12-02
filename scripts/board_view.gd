@@ -83,7 +83,9 @@ func _make_ice_tile() -> ImageTexture:
 
 func _board_rect() -> Rect2:
 	var side := maxf(0.0, minf(size.x, size.y) - 8.0)
-	return Rect2((size - Vector2.ONE * side) / 2.0, Vector2.ONE * side)
+	var extent := Vector2(16, 16) if board == null else Vector2(board.extent)
+	var pixels := extent * (side / maxf(extent.x, extent.y))
+	return Rect2((size - pixels) / 2.0, pixels)
 
 
 func _grid(cell: int) -> Vector2:
@@ -102,21 +104,25 @@ func _cell_center(cell: int, side: float) -> Vector2:
 
 func _draw() -> void:
 	var rect := _board_rect()
-	var s := rect.size.x / 16.0
+	var s := rect.size.x / (16.0 if board == null else float(board.extent.x))
+	var fixed: bool = board != null and not board.fixed_cells.is_empty()
 	if s < 1:
 		return
 	draw_set_transform(rect.position)
-	draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#769fa5"))
-	draw_rect(Rect2(Vector2(-3, -3), rect.size + Vector2(6, 6)), Color("#ecfaf4"))
-	draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#99c3c7"))
+	if not fixed:
+		draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#769fa5"))
+		draw_rect(Rect2(Vector2(-3, -3), rect.size + Vector2(6, 6)), Color("#ecfaf4"))
+		draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#99c3c7"))
 	if board == null and not Engine.is_editor_hint():
 		return
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
+		if fixed and not board.fixed_cells.has(cell):
+			continue
 		var p := _cell_center(cell, s)
 		var tile := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.38)
-		if cell in [119, 120, 135, 136]:
+		if not fixed and cell in [119, 120, 135, 136]:
 			draw_rect(tile, INK)
 			continue
 		if ice_tile:
@@ -127,7 +133,7 @@ func _draw() -> void:
 				p + Vector2(-0.20, 0.08) * s, p + Vector2(-0.09, 0.14) * s,
 			])
 			draw_polyline(fracture, Color("#87afbb80"), maxf(0.8, s*0.025), true)
-	if drop_progress >= 1.0:
+	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
 	if not preview:
@@ -145,6 +151,8 @@ func _draw() -> void:
 		for dir in routes:
 			_draw_route(routes[dir], s)
 	for cell in 256:
+		if fixed and not board.fixed_cells.has(cell):
+			continue
 		var p := _cell_center(cell, s)
 		if cell in mirrors:
 			var code: int = mirrors[cell]
@@ -155,7 +163,7 @@ func _draw() -> void:
 			draw_line(p - delta, p + delta, COLORS[code >> 1].lightened(0.22), s * 0.11, true)
 			draw_line(p - delta * 0.91 - cast * 0.32, p + delta * 0.87 - cast * 0.32,
 				Color("#efffffe6"), s * 0.037, true)
-		if cell in [119, 120, 135, 136]:
+		if not fixed and cell in [119, 120, 135, 136]:
 			continue
 		var bits: int = 0 if preview else board.walls[cell]
 		if preview and cell % 31 == 7:
@@ -164,7 +172,7 @@ func _draw() -> void:
 			if not (bits & (1 << dir)):
 				continue
 			# Shared edges are painted only once when both tiles have landed.
-			if not preview and drop_progress >= 1.0:
+			if not preview and not fixed and drop_progress >= 1.0:
 				if dir == 0 and cell >= 16 and cell - 16 not in [119, 120, 135, 136] and (board.walls[cell - 16] & 4):
 					continue
 				if dir == 3 and cell % 16 > 0 and cell - 1 not in [119, 120, 135, 136] and (board.walls[cell - 1] & 2):
@@ -208,7 +216,7 @@ func _draw() -> void:
 	if drop_progress > 0.68 and drop_progress < 1.0:
 		var progress := (drop_progress - 0.68) / 0.32
 		for flake in 24:
-			var y := (16.0 - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
+			var y := (rect.size.y / s - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
 			draw_circle(Vector2((flake * 19 % 73) * rect.size.x / 73.0, y), s * 0.08,
 					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
 	if not choices.is_empty():
@@ -413,7 +421,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if not rect.has_point(click.position):
 		return
-	var tile := Vector2i((local / (rect.size.x / 16)).floor())
+	var tile := Vector2i((local / (rect.size.x / board.extent.x)).floor())
 	var cell := tile.y * 16 + tile.x
 	var piece := positions.find(cell)
 	if piece >= 0:

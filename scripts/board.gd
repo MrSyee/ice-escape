@@ -11,8 +11,29 @@ var walls := PackedInt32Array()
 var mirrors: Dictionary[int, int] = {}
 
 
-func _init() -> void:
+# Fixed boards occupy the top-left of the same 16-column coordinate space.
+var extent := Vector2i(SIZE, SIZE)
+var fixed_cells: Dictionary[int, bool] = {}
+
+
+func _init(rows: Array = []) -> void:
 	walls.resize(SIZE * SIZE)
+	if not rows.is_empty():
+		walls.fill(15)
+		extent = Vector2i(0, rows.size())
+		for y in rows.size():
+			var row: String = rows[y]
+			extent.x = maxi(extent.x, row.length())
+			for x in row.length():
+				if row[x] != " ":
+					fixed_cells[y * SIZE + x] = true
+		for cell: int in fixed_cells:
+			for direction in 4:
+				if direction == 1 and cell % SIZE == SIZE - 1 or direction == 3 and cell % SIZE == 0:
+					continue
+				if fixed_cells.has(cell + STEPS[direction]):
+					walls[cell] &= ~(1 << direction)
+		return
 	for i in SIZE:
 		walls[i] |= 1
 		walls[i * SIZE + SIZE - 1] |= 2
