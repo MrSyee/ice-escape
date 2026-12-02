@@ -2,6 +2,7 @@ extends RefCounted
 
 const Board = preload("res://scripts/board.gd")
 const Atlas = preload("res://scripts/shape_atlas.gd")
+const WallTrials = preload("res://scripts/wall_trials.gd")
 const Solver = preload("res://scripts/solver.gd")
 
 # Spaces cut away ice. Digits identify penguins, G marks the exit.
@@ -44,6 +45,9 @@ static func course_length(course: int) -> int:
 
 
 static func course_round(course: int, span: int, index: int) -> Dictionary:
+	var first_wall_course := 2 + Atlas.SHAPES.size()
+	if course >= first_wall_course:
+		return WallTrials.build(index, course == first_wall_course)
 	if course == 1 or (course == 0 and index == 0):
 		return build(index)
 	var result: Dictionary

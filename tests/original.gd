@@ -55,7 +55,7 @@ func choose(name: String, index: int) -> void:
 func play_course(course: int, size_index: int, count: int) -> bool:
 	press("OriginalMode")
 	choose("Course", course)
-	if course >= 2:
+	if course >= 2 and course < 2 + Atlas.SHAPES.size():
 		choose("CourseSize", size_index)
 	press("PlayCourse")
 	for index in count:
@@ -65,11 +65,20 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 		check(game.round_number == index + 1, "Unexpected round number " + location)
 		if course == 1:
 			check(game.minimum == EXPECTED[index], "Legacy minimum " + location)
-		if course >= 2:
+		if course >= 2 and course < 2 + Atlas.SHAPES.size():
 			var expected := Atlas.build(course - 2, SPANS[size_index], index)
 			check(game.view.board.fixed_cells == expected.board.fixed_cells, "Unexpected mask " + location)
 			check(game.view.positions == expected.positions and game.view.goal_cell == expected.puzzle.goal_cell,
 					"Unexpected setup " + location)
+		if course >= 2 + Atlas.SHAPES.size():
+			var pick: Vector4i = game.OriginalRounds.WallTrials.PICKS[index]
+			var base := Atlas.build(pick.x, 8, pick.y)
+			check(game.view.positions == base.positions and game.view.goal_cell == base.puzzle.goal_cell,
+					"Wall comparison changed starting conditions " + location)
+			var with_wall := course == 2 + Atlas.SHAPES.size()
+			if with_wall:
+				base.board.add_wall(pick.z, pick.w)
+			check(game.view.board.walls == base.board.walls, "Wrong wall condition " + location)
 		for action in game.initial_solution:
 			var piece: int = action >> 2
 			var start: int = game.view.positions[piece]
@@ -131,6 +140,10 @@ func run() -> void:
 					return
 	else:
 		if not await play_course(2, 0, 10):
+			quit(1)
+			return
+	for course in [2 + Atlas.SHAPES.size(), 3 + Atlas.SHAPES.size()]:
+		if not await play_course(course, 0, 10):
 			quit(1)
 			return
 	press("ClassicMode")

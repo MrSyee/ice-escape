@@ -62,6 +62,8 @@ func _ready() -> void:
 	%Course.add_item("기본 코스 · 12판")
 	for shape: Dictionary in OriginalRounds.Atlas.SHAPES:
 		%Course.add_item(shape.name + " · 10판")
+	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판")
+	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판")
 	for span: int in OriginalRounds.SPANS:
 		%CourseSize.add_item("긴 변 %d칸" % span, span)
 	%Course.item_selected.connect(_select_course)
@@ -181,7 +183,7 @@ func _show_original_menu() -> void:
 
 
 func _select_course(index: int) -> void:
-	%CourseSize.visible = index >= 2
+	%CourseSize.visible = index >= 2 and index < 2 + OriginalRounds.Atlas.SHAPES.size()
 
 
 func _start_original() -> void:
