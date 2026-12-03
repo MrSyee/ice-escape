@@ -30,10 +30,14 @@ const PICKS := [
 	Vector3i(24, 9, 2), Vector3i(20, 16, 2), Vector3i(0, 15, 2),
 	Vector3i(Rank.CLASSIC, 16, 0),
 ]
+const FIRST_TIER_COURSE := 100
 const SPANS := [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 
 
 static func course_length(course: int, span: int) -> int:
+	if course >= FIRST_TIER_COURSE:
+		Rank.load_index()
+		return Rank.pools[course - FIRST_TIER_COURSE].size()
 	if course == 0:
 		return 1 + PICKS.size()
 	if course == 1:
@@ -47,14 +51,16 @@ static func course_length(course: int, span: int) -> int:
 static func course_round(course: int, span: int, index: int) -> Dictionary:
 	Rank.load_index()
 	var first_wall_course := 2 + Atlas.SHAPES.size()
-	if course >= first_wall_course:
+	if course >= first_wall_course and course < FIRST_TIER_COURSE:
 		return WallTrials.build(index, course == first_wall_course)
 	if (course == 1 and index < 4) or (course == 0 and index == 0):
 		var intro := build(index)
 		intro.tier = 1
 		return intro
 	var key: int
-	if course >= 2:
+	if course >= FIRST_TIER_COURSE:
+		key = Rank.pools[course - FIRST_TIER_COURSE][index]
+	elif course >= 2:
 		key = Rank.shape_maps[Vector2i(course - 2, span)][index]
 	elif course == 1 and index == 4:
 		key = Rank.pools[1][0]
@@ -68,7 +74,11 @@ static func course_round(course: int, span: int, index: int) -> Dictionary:
 					key = candidate
 					break
 	var p := Rank.parts(key)
-	var result := Rank.classic_round(p.z) if p.x == Rank.CLASSIC else Corners.build(p.x, p.y, p.z)
+	var result: Dictionary
+	match p.x:
+		Rank.HANDMADE: result = build(p.z)
+		Rank.CLASSIC: result = Rank.classic_round(p.z)
+		_: result = Corners.build(p.x, p.y, p.z)
 	result.tier = Rank.grades[key]
 	result.new = index == 0
 	return result

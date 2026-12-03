@@ -60,12 +60,18 @@ func _ready() -> void:
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%OriginalMode.pressed.connect(_show_original_menu)
-	%Course.add_item("추천 코스 · 8판")
-	%Course.add_item("기본 코스 · 입문부터 12판")
-	for shape: Dictionary in OriginalRounds.Atlas.SHAPES:
-		%Course.add_item(shape.name + " · 단계별 코스")
-	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판")
-	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판")
+	OriginalRounds.Rank.load_index()
+	for tier in OriginalRounds.Rank.pools.size():
+		var course := OriginalRounds.FIRST_TIER_COURSE + tier
+		%Course.add_item("%s · %d판" % [OriginalRounds.Rank.NAMES[tier + 1],
+				OriginalRounds.course_length(course, 0)], course)
+	%Course.add_item("추천 코스 · 8판", 0)
+	%Course.add_item("기본 코스 · 입문부터 12판", 1)
+	for shape in OriginalRounds.Atlas.SHAPES.size():
+		%Course.add_item(OriginalRounds.Atlas.SHAPES[shape].name + " · 모양별 코스", shape + 2)
+	var wall_course := OriginalRounds.Atlas.SHAPES.size() + 2
+	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판", wall_course)
+	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판", wall_course + 1)
 	for span: int in OriginalRounds.SPANS:
 		%CourseSize.add_item("긴 변 %d칸" % span, span)
 	%Course.item_selected.connect(_select_course)
@@ -215,13 +221,14 @@ func _show_original_menu() -> void:
 
 
 func _select_course(index: int) -> void:
-	%CourseSize.visible = index >= 2 and index < 2 + OriginalRounds.Atlas.SHAPES.size()
+	var course: int = %Course.get_item_id(index)
+	%CourseSize.visible = course >= 2 and course < 2 + OriginalRounds.Atlas.SHAPES.size()
 
 	if %CourseSize.visible:
 		var first := -1
 		for i in %CourseSize.item_count:
 			var span: int = %CourseSize.get_item_id(i)
-			var count := OriginalRounds.course_length(index, span)
+			var count := OriginalRounds.course_length(course, span)
 			%CourseSize.set_item_disabled(i, count == 0)
 			%CourseSize.set_item_text(i, "긴 변 %d칸 · %d판" % [span, count])
 			if count > 0 and first < 0:
@@ -241,7 +248,7 @@ func _start_original() -> void:
 			"minimum": minimum, "start": start_positions, "initial": initial_solution,
 			"remaining": remaining_solution, "history": move_history.duplicate(),
 		}
-	course_index = %Course.selected
+	course_index = %Course.get_selected_id()
 	course_span = %CourseSize.get_selected_id()
 	original = true
 	board_number = 0

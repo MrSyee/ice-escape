@@ -130,7 +130,7 @@ func run() -> void:
 	screen = game.map_modes
 	screen.picks_file = saved_path
 	screen.load_favorites()
-	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "5:00", "Timed eight-cell opening")
+	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "1:00", "Timed eight-cell opening")
 	await process_frame
 	click_cell(screen.ice.positions[0])
 	click_cell(screen.ice.goal_cell)

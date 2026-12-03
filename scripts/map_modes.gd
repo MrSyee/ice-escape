@@ -4,7 +4,7 @@ signal closed
 const Catalog = preload("res://scripts/map_catalog.gd")
 const FeverMaps = preload("res://scripts/fever_maps.gd")
 var picks_file := "user://fever-picks.cfg"
-const GAME_MS := 300000
+const GAME_MS := 60000
 const BURST_MS := 8000
 const THRESHOLD := 15
 enum Mode { LIST, PRACTICE, NORMAL, BURST, FINISHED }

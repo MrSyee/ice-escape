@@ -54,7 +54,7 @@ func choose(name: String, index: int) -> void:
 
 func play_course(course: int, size_index: int, count: int) -> bool:
 	press("OriginalMode")
-	choose("Course", course)
+	choose("Course", game.get_node("%Course").get_item_index(course))
 	if course >= 2 and course < 2 + Atlas.SHAPES.size():
 		choose("CourseSize", size_index)
 	press("PlayCourse")
@@ -70,7 +70,9 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 		if game.original_tier in [2, 3, 4]:
 			var walls: int = game.view.board.walls[game.view.goal_cell]
 			check(walls in [3,6,12,9] and game.minimum >= 3, "Expected interior corner puzzle " + location)
-		if course >= 2 + Atlas.SHAPES.size():
+		if course >= game.OriginalRounds.FIRST_TIER_COURSE:
+			check(game.original_tier == course - game.OriginalRounds.FIRST_TIER_COURSE + 1, "Wrong tier " + location)
+		elif course >= 2 + Atlas.SHAPES.size():
 			var pick: Vector4i = game.OriginalRounds.WallTrials.PICKS[index]
 			var base := Atlas.build(pick.x, 8, pick.y)
 			check(game.view.positions == base.positions and game.view.goal_cell == base.puzzle.goal_cell,
@@ -147,6 +149,11 @@ func run() -> void:
 					return
 	else:
 		if not await play_course(2, 0, game.OriginalRounds.course_length(2, 6)):
+			quit(1)
+			return
+	for tier in 5:
+		var course: int = game.OriginalRounds.FIRST_TIER_COURSE + tier
+		if not await play_course(course, 0, game.OriginalRounds.course_length(course, 0)):
 			quit(1)
 			return
 	for course in [2 + Atlas.SHAPES.size(), 3 + Atlas.SHAPES.size()]:
