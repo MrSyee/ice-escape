@@ -67,7 +67,7 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 			check(game.minimum == EXPECTED[index], "Legacy minimum " + location)
 		if course >= 2 and course < 2 + Atlas.SHAPES.size():
 			check(maxi(game.view.board.extent.x, game.view.board.extent.y) == SPANS[size_index], "Wrong size " + location)
-		if (course == 0 and index >= 1) or (course == 1 and index >= 4) or (course >= 2 and course < 32):
+		if game.original_tier in [2, 3, 4]:
 			var walls: int = game.view.board.walls[game.view.goal_cell]
 			check(walls in [3,6,12,9] and game.minimum >= 3, "Expected interior corner puzzle " + location)
 		if course >= 2 + Atlas.SHAPES.size():
@@ -83,7 +83,8 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 			var piece: int = action >> 2
 			var start: int = game.view.positions[piece]
 			var dest: int = game.view.board.stop(game.view.positions, piece, action % 4)
-			check(game.view.board.fixed_cells.has(dest), "Solution left ice " + location)
+			var on_ice: bool = (dest >= 0 and dest not in game.view.board.CENTER) if game.view.board.fixed_cells.is_empty() else game.view.board.fixed_cells.has(dest)
+			check(on_ice, "Solution left ice " + location)
 			click_cell(start)
 			click_cell(dest)
 			if not await settled():
@@ -112,7 +113,12 @@ func run() -> void:
 			return
 		await process_frame
 		begin = Time.get_ticks_msec()
-		var passed := await play_course(22, size_index, 10) # Dumbbell, fixed shape set.
+		var count: int = game.OriginalRounds.course_length(22, SPANS[size_index])
+		if count == 0:
+			print("No ranked maps for this size")
+			quit()
+			return
+		var passed := await play_course(22, size_index, count) # Dumbbell, fixed shape set.
 		print("Dumbbell span=%s: %d rounds, %d moves, %.3f seconds" %
 				[args[1], clears, slides, (Time.get_ticks_msec() - begin) / 1000.0])
 		quit(0 if passed else 1)
@@ -135,11 +141,12 @@ func run() -> void:
 	if "exhaustive" in OS.get_cmdline_user_args():
 		for shape in Atlas.SHAPES.size():
 			for size_index in SPANS.size():
-				if not await play_course(shape + 2, size_index, 10):
+				var count: int = game.OriginalRounds.course_length(shape + 2, SPANS[size_index])
+				if count > 0 and not await play_course(shape + 2, size_index, count):
 					quit(1)
 					return
 	else:
-		if not await play_course(2, 0, 10):
+		if not await play_course(2, 0, game.OriginalRounds.course_length(2, 6)):
 			quit(1)
 			return
 	for course in [2 + Atlas.SHAPES.size(), 3 + Atlas.SHAPES.size()]:

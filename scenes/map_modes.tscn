@@ -85,7 +85,12 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 40)
 
-[node name="OnlyPicks" type="CheckButton" parent="Browser"]
+[node name="Tier" type="OptionButton" parent="Browser/Filters"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="OnlyPicks" type="CheckButton" parent="Browser/Filters"]
 unique_name_in_owner = true
 text = "피버 후보만 보기"
 

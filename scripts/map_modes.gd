@@ -27,11 +27,7 @@ var normal_score := 0
 var bonus_score := 0
 var burst_index := 0
 var burst_boards: Array[Dictionary] = []
-var normal_pools: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 var previous_normal := -1
-var used_helper := false
-var helper_streak := 0
-var rest_pool := PackedInt32Array()
 @onready var ice = %Ice
 
 
@@ -85,7 +81,7 @@ func show_browser() -> void:
 	%Play.hide()
 	%Browser.show()
 	%Browser.refresh()
-	%Shape.grab_focus()
+	%Tier.grab_focus()
 
 
 func open_map(map_id: int) -> void:
@@ -120,6 +116,8 @@ func _toggle_pick() -> void:
 	if mode != Mode.PRACTICE or Catalog.minima[key] < 1:
 		return
 	var had := favorites.has(key)
+	if not had and not Catalog.Rank.grades.has(key):
+		return
 	if had:
 		favorites.erase(key)
 	else:
@@ -137,7 +135,9 @@ func _toggle_pick() -> void:
 
 func _update_pick() -> void:
 	%Pick.text = "후보에서 빼기" if favorites.has(key) else "피버 후보에 추가"
-	%Pick.disabled = Catalog.minima[key] < 1
+	%Pick.disabled = Catalog.minima[key] < 1 or (not favorites.has(key) and not Catalog.Rank.grades.has(key))
+	if %Pick.disabled and Catalog.minima[key] > 0:
+		%Pick.text = "연구판 · 연습 전용"
 
 
 func _show_play() -> void:
@@ -159,7 +159,6 @@ func _show_play() -> void:
 func _load_board(map_id: int, data: Dictionary) -> void:
 	key = map_id
 	current = data
-	used_helper = false
 	moves = 0
 	cleared = false
 	ice.stop_goal_beacon()
@@ -213,7 +212,6 @@ func _move(dir: int) -> void:
 		return
 	ice.positions[piece] = route[-1]
 	moves += 1
-	used_helper = used_helper or piece != ice.goal_piece
 	cleared = ice.board.wins(ice.positions, ice.goal_cell, ice.goal_piece)
 	ice.locked = cleared
 	ice.queue_redraw()
@@ -226,7 +224,6 @@ func _move(dir: int) -> void:
 		%Status.text = "클리어!  내 이동 %d회 · 최단 %d수" % [moves, Catalog.minima[key]]
 		return
 	normal_score += 1
-	helper_streak = helper_streak + 1 if used_helper else 0
 	if activations < 3:
 		charge += clampi(3 - (moves - Catalog.minima[key]), 1, 3)
 	if charge >= THRESHOLD:
@@ -243,22 +240,8 @@ func start_fever() -> void:
 	normal_score = 0
 	bonus_score = 0
 	previous_normal = -1
-	helper_streak = 0
 	if burst_boards.is_empty():
 		burst_boards = FeverMaps.burst_pool()
-	if normal_pools[0].is_empty():
-		for candidate: int in Catalog.minima:
-			var p := Catalog.parts(candidate)
-			var n := Catalog.minima[candidate]
-			if p.w >= Catalog.CORNER:
-				if p.y <= 8 and n <= 4:
-					normal_pools[1].append(candidate)
-					if n == 3 and Catalog.Corners.shapes[p.x][p.y - 6][p.z][2].size() == 1:
-						rest_pool.append(candidate)
-				elif p.y >= 8 and p.y <= 10 and n <= 5:
-					normal_pools[2].append(candidate)
-			elif p.x != Catalog.HANDMADE and p.y <= 6 and n in [1, 2] and p.z < 5 and Catalog.wall_count(p.w) <= 2:
-				normal_pools[0].append(candidate)
 	deadline = Time.get_ticks_msec() + GAME_MS
 	_next_normal()
 	set_process(true)
@@ -272,21 +255,17 @@ func _next_normal() -> void:
 	%Beat.stop()
 	get_parent().get_node("Music").pitch_scale = 1.0
 	_show_play()
-	var stage := mini(2, floori(normal_score / 4.0))
+	var stage := mini(4, floori(normal_score / 4.0))
 	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
 	if normal_score > 0:
-		var pool := normal_pools[stage]
-		if stage > 0 and helper_streak >= 2:
-			pool = rest_pool
-		elif not favorites.is_empty() and normal_score % 2 == 1:
+		var pool := Catalog.Rank.pools[stage]
+		if not favorites.is_empty() and normal_score % 2 == 1:
 			var eligible := PackedInt32Array()
 			for saved: int in favorites:
-				if stage == 0 or pool.has(saved):
+				if Catalog.Rank.grades.get(saved, 0) == stage + 1:
 					eligible.append(saved)
 			if not eligible.is_empty():
 				pool = eligible
-		elif normal_score == 1:
-			pool = PackedInt32Array([Catalog.id(3, 6, 4, 1)])
 		var index := randi_range(0, pool.size() - 1)
 		if pool[index] == previous_normal and pool.size() > 1:
 			index = (index + 1) % pool.size()

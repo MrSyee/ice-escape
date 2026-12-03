@@ -31,6 +31,7 @@ var hint_cancel: Semaphore
 var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
+var original_tier := 0
 var round_number := 1
 var board_number := 0
 var moves := 0
@@ -62,7 +63,7 @@ func _ready() -> void:
 	%Course.add_item("추천 코스 · 8판")
 	%Course.add_item("기본 코스 · 입문부터 12판")
 	for shape: Dictionary in OriginalRounds.Atlas.SHAPES:
-		%Course.add_item(shape.name + " · 10판")
+		%Course.add_item(shape.name + " · 단계별 코스")
 	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판")
 	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판")
 	for span: int in OriginalRounds.SPANS:
@@ -215,6 +216,18 @@ func _show_original_menu() -> void:
 
 func _select_course(index: int) -> void:
 	%CourseSize.visible = index >= 2 and index < 2 + OriginalRounds.Atlas.SHAPES.size()
+
+	if %CourseSize.visible:
+		var first := -1
+		for i in %CourseSize.item_count:
+			var span: int = %CourseSize.get_item_id(i)
+			var count := OriginalRounds.course_length(index, span)
+			%CourseSize.set_item_disabled(i, count == 0)
+			%CourseSize.set_item_text(i, "긴 변 %d칸 · %d판" % [span, count])
+			if count > 0 and first < 0:
+				first = i
+		if %CourseSize.is_item_disabled(%CourseSize.selected):
+			%CourseSize.select(first)
 
 
 func _start_original() -> void:
@@ -444,6 +457,7 @@ func _process(_delta: float) -> void:
 
 
 func _open_round(result: Dictionary) -> void:
+	original_tier = result.get("tier", 0)
 	var puzzle: Dictionary = result.puzzle
 	if puzzle.is_empty():
 		# Keep the board and the just-played round available for another approach.
@@ -491,7 +505,8 @@ func _open_round(result: Dictionary) -> void:
 
 
 func _refresh_round_hud() -> void:
-	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index) if original else 5]
+	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index, course_span) if original else 5]
+	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
@@ -581,7 +596,7 @@ func _show_clear_result() -> void:
 	%ClearCounts.text = "내 이동 %d회   최소 %d회" % [moves, minimum]
 	clear_result.self_modulate.a = 0.0
 	clear_panel.modulate.a = 0.0
-	next_round.text = "메뉴로" if original and round_number == OriginalRounds.course_length(course_index) else "다음 ▸"
+	next_round.text = "메뉴로" if original and round_number == OriginalRounds.course_length(course_index, course_span) else "다음 ▸"
 	clear_result.show()
 	next_round.grab_focus()
 	clear_tween = create_tween().set_parallel()
@@ -621,7 +636,7 @@ func _retry_cleared_round() -> void:
 func _advance_round() -> void:
 	_hide_clear_result()
 	if original:
-		if round_number == OriginalRounds.course_length(course_index):
+		if round_number == OriginalRounds.course_length(course_index, course_span):
 			view.locked = false
 			restart.disabled = false
 			hint.disabled = false

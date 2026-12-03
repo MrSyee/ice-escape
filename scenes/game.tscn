@@ -223,6 +223,7 @@ stretch_mode = 5
 texture = ExtResource("penguin")
 
 [node name="Goal" type="Label" parent="Layout/Stats/Ticket"]
+unique_name_in_owner = true
 theme_override_font_sizes/font_size = 17
 horizontal_alignment = 0
 text = "이번 출구"
@@ -384,7 +385,7 @@ text = "5분 도전 시작"
 unique_name_in_owner = true
 visible = false
 horizontal_alignment = 1
-text = "5분 안에 최대한 많은 판을 깨세요.
+text = "일반판 4개를 깨면 다음 단계로 올라가요.
 게이지를 채우면 8초 동안 피버 타임!"
 
 [node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]

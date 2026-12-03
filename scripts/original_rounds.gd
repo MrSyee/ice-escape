@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Board = preload("res://scripts/board.gd")
+const Rank = preload("res://scripts/difficulty.gd")
 const Atlas = preload("res://scripts/shape_atlas.gd")
 const Corners = preload("res://scripts/corner_puzzles.gd")
 const WallTrials = preload("res://scripts/wall_trials.gd")
@@ -23,43 +24,52 @@ const ROUNDS := [
 ]
 
 
-# Start on the eight-cell teaching board, then alternate reading stops and using helpers.
-# Each entry stores a shape index, longest side and zero-based layout index.
+# Shape, longest side and zero-based variant. The final round uses a classic layout.
 const PICKS := [
-	Vector3i(4, 6, 1),
-	Vector3i(9, 8, 1),
-	Vector3i(2, 8, 5),
-	Vector3i(5, 8, 0),
-	Vector3i(12, 10, 5),
-	Vector3i(20, 10, 2),
-	Vector3i(24, 10, 8),
+	Vector3i(4, 6, 1), Vector3i(24, 6, 0), Vector3i(2, 8, 5),
+	Vector3i(24, 9, 2), Vector3i(20, 16, 2), Vector3i(0, 15, 2),
+	Vector3i(Rank.CLASSIC, 16, 0),
 ]
 const SPANS := [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-const SHAPE_ROUNDS := 10
 
 
-static func course_length(course: int) -> int:
-	match course:
-		0: return 1 + PICKS.size()
-		1: return ROUNDS.size()
-		_: return SHAPE_ROUNDS
+static func course_length(course: int, span: int) -> int:
+	if course == 0:
+		return 1 + PICKS.size()
+	if course == 1:
+		return ROUNDS.size()
+	if course < 2 + Atlas.SHAPES.size():
+		Rank.load_index()
+		return Rank.shape_maps.get(Vector2i(course - 2, span), []).size()
+	return WallTrials.PICKS.size()
 
 
 static func course_round(course: int, span: int, index: int) -> Dictionary:
+	Rank.load_index()
 	var first_wall_course := 2 + Atlas.SHAPES.size()
 	if course >= first_wall_course:
 		return WallTrials.build(index, course == first_wall_course)
 	if (course == 1 and index < 4) or (course == 0 and index == 0):
-		return build(index)
-	var result: Dictionary
-	if course == 0:
-		var pick: Vector3i = PICKS[index - 1]
-		result = Corners.build(pick.x, pick.y, pick.z)
-	elif course == 1:
-		var pick: Vector3i = PICKS[(index - 4) % PICKS.size()]
-		result = Corners.build(pick.x, pick.y, index - 4)
+		var intro := build(index)
+		intro.tier = 1
+		return intro
+	var key: int
+	if course >= 2:
+		key = Rank.shape_maps[Vector2i(course - 2, span)][index]
+	elif course == 1 and index == 4:
+		key = Rank.pools[1][0]
 	else:
-		result = Corners.build(course - 2, span, index)
+		var pick: Vector3i = PICKS[index - (1 if course == 0 else 5)]
+		if pick.x == Rank.CLASSIC:
+			key = Rank.pools[4][pick.z]
+		else:
+			for candidate in Rank.shape_maps[Vector2i(pick.x, pick.y)]:
+				if Rank.parts(candidate).z == pick.z:
+					key = candidate
+					break
+	var p := Rank.parts(key)
+	var result := Rank.classic_round(p.z) if p.x == Rank.CLASSIC else Corners.build(p.x, p.y, p.z)
+	result.tier = Rank.grades[key]
 	result.new = index == 0
 	return result
 

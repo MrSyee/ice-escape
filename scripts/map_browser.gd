@@ -11,8 +11,11 @@ var page := 0
 
 func _ready() -> void:
 	Catalog.load_index()
+	%Tier.add_item("모든 단계 · 연구판 포함", 0)
+	for i in range(1, 6):
+		%Tier.add_item(Catalog.Rank.NAMES[i], i)
 	%Shape.add_item("모든 모양")
-	for i in Catalog.HANDMADE + 1:
+	for i in Catalog.Rank.CLASSIC + 1:
 		%Shape.add_item(Catalog.shape_name(i))
 	%Span.add_item("모든 크기")
 	for span in range(4, 17):
@@ -20,6 +23,10 @@ func _ready() -> void:
 	%WallFilter.add_item("모든 벽 수")
 	var counts := Catalog.COUNTS.duplicate()
 	counts.append(5)
+	for key in Catalog.Rank.pools[4]:
+		var count := Catalog.wall_count(Catalog.parts(key).w)
+		if not counts.has(count):
+			counts.append(count)
 	counts.sort()
 	for count: int in counts:
 		%WallFilter.add_item("벽 %d면" % count, count + 1)
@@ -37,7 +44,7 @@ func _ready() -> void:
 	_add_range(%WallFilter, "벽 0~2면", 0, 2)
 	_add_range(%Depth, "최단 1~3수", 1, 3)
 	_add_range(%Depth, "최단 4~6수", 4, 6)
-	for filter in [%Shape, %Span, %WallFilter, %Depth]:
+	for filter in [%Tier, %Shape, %Span, %WallFilter, %Depth]:
 		filter.item_selected.connect(func(_index: int): refresh())
 	%OnlyPicks.toggled.connect(func(_on: bool): refresh())
 	%Next.pressed.connect(_turn_page.bind(1))
@@ -63,11 +70,14 @@ func _bounds(filter: OptionButton, offset := 0) -> Vector2i:
 
 func refresh() -> void:
 	matches.clear()
+	var tier: int = %Tier.get_selected_id()
 	var shape: int = %Shape.selected - 1
 	var span := _bounds(%Span)
 	var walls := _bounds(%WallFilter, -1)
 	var depth := _bounds(%Depth)
 	for key: int in Catalog.minima:
+		if tier > 0 and Catalog.Rank.grades.get(key, 0) != tier:
+			continue
 		var minimum := Catalog.minima[key]
 		if minimum < maxi(1, depth.x) or minimum > depth.y:
 			continue

@@ -39,8 +39,8 @@ func click_cell(cell: int) -> void:
 
 func clear_current() -> bool:
 	var r: Dictionary = screen.current
-	if screen.mode == screen.Mode.NORMAL and screen.normal_score >= 4:
-		check(Catalog.parts(screen.key).w >= Catalog.CORNER, "Intermediate fever requires a corner board")
+	if screen.mode == screen.Mode.NORMAL:
+		check(Catalog.Rank.grades[screen.key] == mini(5, 1 + floori(screen.normal_score / 4.0)), "Sequential fever difficulty")
 	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
 	if solution.status != "solved":
 		check(false, "Test puzzle must have a route")
@@ -57,7 +57,31 @@ func run() -> void:
 	press(game,"BrowseMaps")
 	screen = game.map_modes
 	var browser = screen.get_node("%Browser")
-	check(Catalog.minima.size() == 32421 and browser.matches.size() == 29589, "Complete map inventory")
+	check(Catalog.minima.size() == 32431 and browser.matches.size() == 29599, "Complete map inventory")
+	for tier in range(1, 6):
+		choose(screen.get_node("%Tier"), tier)
+		check(browser.matches.size() == Catalog.Rank.pools[tier - 1].size() and not browser.matches.is_empty(), "Tier filter coverage")
+		for found: int in browser.matches:
+			check(Catalog.Rank.grades[found] == tier, "Tier membership")
+			var r := Catalog.build(found)
+			var area: int = r.board.fixed_cells.size() if tier < 5 else 252
+			check(area >= [1,13,25,65,161][tier - 1] and area <= [12,24,64,160,256][tier - 1], "Playable area within tier")
+			if tier == 5:
+				check(r.board.fixed_cells.is_empty() and r.positions.size() == 5 and r.board.mirrors.size() == 2, "Classic layout")
+			var play: PackedInt32Array = r.positions.duplicate()
+			for action: int in r.puzzle.solution:
+				var piece := action >> 2
+				var dest: int = r.board.stop(play, piece, action % 4)
+				check(dest >= 0, "Playable certified move")
+				play[piece] = dest
+			check(r.board.wins(play, r.puzzle.goal_cell, r.puzzle.goal_piece), "Certified route reaches goal")
+			if tier >= 3:
+				check(not Catalog.Rank.can_solve_alone(r.board, r.positions, r.puzzle.goal_cell, r.puzzle.goal_piece), "No solo route even with detours")
+		press(screen,"Open")
+		await clear_current()
+		check(screen.cleared, "Playable filtered tier")
+		press(screen,"Leave")
+	choose(screen.get_node("%Tier"), 0)
 	press(screen,"Next")
 	check(browser.page == 1 and not screen.get_node("%Prev").disabled, "Result pagination")
 	press(screen,"Prev")
@@ -83,9 +107,7 @@ func run() -> void:
 	var saved_path := "user://fever-test-%d.cfg" % OS.get_process_id()
 	screen.picks_file = saved_path
 	screen.load_favorites()
-	press(screen,"Pick")
-	screen.load_favorites()
-	check(screen.favorites.has(umbrella), "Favorite saved to disk")
+	check(screen.get_node("%Pick").disabled, "Unranked maps cannot enter fever")
 	var impossible := Catalog.id(24,8,2,3)
 	var compare: OptionButton = screen.get_node("%Compare")
 	choose(compare, screen.same_setup.find(impossible))
@@ -93,6 +115,12 @@ func run() -> void:
 	choose(compare, screen.same_setup.find(umbrella))
 	await clear_current()
 	check(screen.cleared and screen.moves == 6, "Practice map completes")
+	press(screen,"Leave")
+	var intro: int = Catalog.Rank.pools[0][1]
+	screen.open_map(intro)
+	press(screen,"Pick")
+	screen.load_favorites()
+	check(screen.favorites.has(intro), "Ranked favorite saved")
 	press(screen,"Leave")
 	press(screen,"BrowserBack")
 	await process_frame
@@ -108,7 +136,7 @@ func run() -> void:
 	click_cell(screen.ice.goal_cell)
 	while screen.busy:
 		await process_frame
-	check(screen.key == umbrella and screen.charge == 3, "Exact favorite enters fever rotation")
+	check(screen.key == intro and screen.charge == 3, "Exact favorite enters fever rotation")
 	for activation in range(1,4):
 		while screen.mode == screen.Mode.NORMAL and screen.normal_score < 20:
 			if not await clear_current():
