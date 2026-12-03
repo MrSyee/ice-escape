@@ -5,8 +5,9 @@ const Catalog = preload("res://scripts/map_catalog.gd")
 const FeverMaps = preload("res://scripts/fever_maps.gd")
 var picks_file := "user://fever-picks.cfg"
 const GAME_MS := 60000
-const BURST_MS := 8000
-const THRESHOLD := 15
+const BURST_MS := 6000
+const CLEARS_PER_TIER := 2
+const THRESHOLD := 7
 enum Mode { LIST, PRACTICE, NORMAL, BURST, FINISHED }
 
 var mode := Mode.LIST
@@ -255,7 +256,7 @@ func _next_normal() -> void:
 	%Beat.stop()
 	get_parent().get_node("Music").pitch_scale = 1.0
 	_show_play()
-	var stage := mini(4, floori(normal_score / 4.0))
+	var stage := mini(4, floori(float(normal_score) / CLEARS_PER_TIER))
 	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
 	if normal_score > 0:
 		var pool := Catalog.Rank.pools[stage]
@@ -379,7 +380,7 @@ func _update_hud(now: int) -> void:
 		%Gauge.value = charge
 		%Gauge.visible = activations < 3
 		if activations < 3:
-			%Status.text = "이동 %d회   ·   게이지 %d / 15   ·   피버 %d / 3" % [moves, charge, activations]
+			%Status.text = "이동 %d회   ·   게이지 %d / %d   ·   피버 %d / 3" % [moves, charge, THRESHOLD, activations]
 		else:
 			%Status.text = "이동 %d회   ·   피버 3회 완료" % moves
 

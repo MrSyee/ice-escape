@@ -385,8 +385,8 @@ text = "1분 도전 시작"
 unique_name_in_owner = true
 visible = false
 horizontal_alignment = 1
-text = "일반판 4개를 깨면 다음 단계로 올라가요.
-게이지를 채우면 8초 동안 피버 타임!"
+text = "일반판 2개를 깨면 다음 단계로 올라가요.
+7점을 모으면 6초 동안 피버 타임!"
 
 [node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true

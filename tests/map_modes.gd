@@ -40,7 +40,7 @@ func click_cell(cell: int) -> void:
 func clear_current() -> bool:
 	var r: Dictionary = screen.current
 	if screen.mode == screen.Mode.NORMAL:
-		check(Catalog.Rank.grades[screen.key] == mini(5, 1 + floori(screen.normal_score / 4.0)), "Sequential fever difficulty")
+		check(Catalog.Rank.grades[screen.key] == mini(5, 1 + floori(screen.normal_score / 2.0)), "Sequential fever difficulty")
 	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
 	if solution.status != "solved":
 		check(false, "Test puzzle must have a route")
@@ -136,6 +136,7 @@ func run() -> void:
 	click_cell(screen.ice.goal_cell)
 	while screen.busy:
 		await process_frame
+	check(screen.get_node("%Gauge").max_value == 7 and screen.get_node("%Status").text.contains("/ 7"), "Seven-point gauge")
 	check(screen.key == intro and screen.charge == 3, "Exact favorite enters fever rotation")
 	for activation in range(1,4):
 		while screen.mode == screen.Mode.NORMAL and screen.normal_score < 20:
@@ -145,6 +146,7 @@ func run() -> void:
 			check(false,"Gauge must trigger burst")
 			quit(1)
 			return
+		check(absi(screen.burst_end - Time.get_ticks_msec() - 6000) < 150, "Six-second burst")
 		check(screen.activations == activation and screen.charge == 0,"Burst count")
 		var bonus: int = screen.bonus_score
 		screen._burst_tap()
