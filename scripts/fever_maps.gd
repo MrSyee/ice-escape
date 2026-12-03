@@ -35,14 +35,20 @@ static func burst_pool() -> Array[Dictionary]:
 			var edges := outer_edges(r.board)
 			var best := 0
 			var action := -1
+			var start := -1
 			for piece in r.positions.size():
-				for dir in 4:
-					var route: PackedInt32Array = r.board.trace(r.positions, piece, dir)
-					if route.is_empty() or not edges.has(route[-1]):
+				var positions: PackedInt32Array = r.positions.duplicate()
+				for cell: int in r.board.fixed_cells:
+					if r.positions.has(cell) and cell != r.positions[piece]:
 						continue
-					if action < 0 or route.size() < best:
-						best = route.size()
-						action = piece * 4 + dir
+					positions[piece] = cell
+					for dir in 4:
+						var route: PackedInt32Array = r.board.trace(positions, piece, dir)
+						if route.size() > best and edges.get(route[-1], 0) & (1 << dir):
+							best = route.size()
+							action = piece * 4 + dir
+							start = cell
 			if action >= 0:
+				r.positions[action >> 2] = start
 				pool.append({"key":key, "round":r, "edges":edges, "action":action})
 	return pool

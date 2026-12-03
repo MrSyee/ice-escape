@@ -53,12 +53,10 @@ static func course_round(course: int, span: int, index: int) -> Dictionary:
 	var first_wall_course := 2 + Atlas.SHAPES.size()
 	if course >= first_wall_course and course < FIRST_TIER_COURSE:
 		return WallTrials.build(index, course == first_wall_course)
-	if (course == 1 and index < 4) or (course == 0 and index == 0):
-		var intro := build(index)
-		intro.tier = 1
-		return intro
 	var key: int
-	if course >= FIRST_TIER_COURSE:
+	if (course == 1 and index < 4) or (course == 0 and index == 0):
+		key = Rank.pools[0][index]
+	elif course >= FIRST_TIER_COURSE:
 		key = Rank.pools[course - FIRST_TIER_COURSE][index]
 	elif course >= 2:
 		key = Rank.shape_maps[Vector2i(course - 2, span)][index]
@@ -73,6 +71,12 @@ static func course_round(course: int, span: int, index: int) -> Dictionary:
 				if Rank.parts(candidate).z == pick.z:
 					key = candidate
 					break
+	var round_data := ranked_round(key)
+	round_data.new = index == 0
+	return round_data
+
+
+static func ranked_round(key: int) -> Dictionary:
 	var p := Rank.parts(key)
 	var result: Dictionary
 	match p.x:
@@ -80,7 +84,15 @@ static func course_round(course: int, span: int, index: int) -> Dictionary:
 		Rank.CLASSIC: result = Rank.classic_round(p.z)
 		_: result = Corners.build(p.x, p.y, p.z)
 	result.tier = Rank.grades[key]
-	result.new = index == 0
+	if Rank.openings.has(key):
+		var entry := Rank.openings[key]
+		var goal := int(entry[1])
+		result.positions[0] = int(entry[0])
+		result.board.targets.clear()
+		result.board.targets[goal] = 0
+		result.puzzle.goal_cell = goal
+		result.puzzle.solution = PackedInt32Array(entry[2])
+		result.puzzle.minimum = entry[2].size()
 	return result
 
 

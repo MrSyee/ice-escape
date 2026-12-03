@@ -8,7 +8,7 @@ const GAME_MS := 60000
 const BURST_MS := 6000
 const CLEARS_PER_TIER := 2
 const THRESHOLD := 7
-enum Mode { LIST, PRACTICE, NORMAL, BURST, FINISHED }
+enum Mode { LIST, PRACTICE, NORMAL, BURST, FINISHED, INTRO, OUTRO }
 
 var mode := Mode.LIST
 var key := -1
@@ -20,6 +20,9 @@ var favorites: Dictionary[int, bool] = {}
 var same_setup := PackedInt32Array()
 var deadline := 0
 var burst_end := 0
+var pause_started := 0
+var pause_length := 0
+var burst_clears := 0
 var next_tap := 0
 var queued := false
 var charge := 0
@@ -226,7 +229,7 @@ func _move(dir: int) -> void:
 		return
 	normal_score += 1
 	if activations < 3:
-		charge += clampi(3 - (moves - Catalog.minima[key]), 1, 3)
+		charge += clampi(3 - (moves - int(current.puzzle.minimum)), 1, 3)
 	if charge >= THRESHOLD:
 		_start_burst()
 	else:
@@ -254,7 +257,7 @@ func _next_normal() -> void:
 	color = Color("#d4eded")
 	queued = false
 	%Beat.stop()
-	get_parent().get_node("Music").pitch_scale = 1.0
+	get_parent().get_node("Music").stream_paused = false
 	_show_play()
 	var stage := mini(4, floori(float(normal_score) / CLEARS_PER_TIER))
 	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
@@ -277,17 +280,23 @@ func _next_normal() -> void:
 
 
 func _start_burst() -> void:
-	mode = Mode.BURST
-	color = Color("#fff0ce")
+	burst_clears = 0
+	%FeverSky.show()
+	get_parent().get_node("Music").stream_paused = true
 	charge = 0
 	activations += 1
-	burst_end = Time.get_ticks_msec() + BURST_MS
+	_pause_transition(Mode.INTRO, Time.get_ticks_msec())
+
+
+func _enter_burst(now: int) -> void:
+	mode = Mode.BURST
+	burst_end = now + BURST_MS
 	next_tap = 0
 	queued = false
 	burst_index = randi_range(0, burst_boards.size() - 1)
 	if DisplayServer.get_name() != "headless":
 		%Beat.play()
-	get_parent().get_node("Music").pitch_scale = 1.3
+	%Beat.volume_db = -3.0
 	_show_play()
 	_load_burst()
 	%Burst.grab_focus()
@@ -297,10 +306,11 @@ func _load_burst() -> void:
 	var stage := burst_boards[burst_index]
 	_load_board(stage.key, stage.round)
 	ice.rainbow_edges = stage.edges.duplicate()
-	ice.goal_cell = -1
+	var piece: int = stage.action >> 2
+	ice.goal_cell = ice.board.stop(ice.positions, piece, stage.action % 4)
 	ice.goal_piece = -1
 	ice.queue_redraw()
-	%MapName.text = "무지개 출구 · FEVER 버튼을 눌러요"
+	%MapName.text = "무지개 골 · %d연속!" % burst_clears if burst_clears else "무지개 골 · FEVER!"
 
 
 func _burst_tap() -> void:
@@ -312,22 +322,48 @@ func _burst_tap() -> void:
 		return
 	queued = false
 	busy = true
-	next_tap = now + 800
+	next_tap = now + 600
 	var action: int = burst_boards[burst_index].action
 	var piece := action >> 2
 	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, action % 4)
 	_sound(preload("res://assets/audio/slide.wav"))
 	await ice.animate_move(piece, route)
-	busy = false
 	var arrived := Time.get_ticks_msec()
-	if arrived >= deadline or arrived >= burst_end:
-		update_clock(arrived)
-	if mode != Mode.BURST:
-		return
-	bonus_score += 1
-	_sound(preload("res://assets/audio/clear.wav"))
-	burst_index = (burst_index + 1) % burst_boards.size()
-	_load_burst()
+	if mode == Mode.BURST and arrived < mini(deadline, burst_end):
+		ice.positions[piece] = route[-1]
+		bonus_score += 1
+		burst_clears += 1
+		%MapName.text = "무지개 골 · %d연속!" % burst_clears
+		_sound(preload("res://assets/audio/clear.wav"))
+		await ice.celebrate(0.22)
+	busy = false
+	if mode == Mode.BURST and Time.get_ticks_msec() < mini(deadline, burst_end):
+		burst_index = (burst_index + 1) % burst_boards.size()
+		_load_burst()
+	update_clock(Time.get_ticks_msec())
+
+
+func _pause_transition(next_mode: Mode, now: int) -> void:
+	mode = next_mode
+	pause_started = now
+	pause_length = 850 if mode == Mode.INTRO else 650
+	queued = false
+	ice.locked = true
+	%Clock.text = _clock_text(now)
+	%Curtain.show()
+	%Callout.text = "피버 타임!" if mode == Mode.INTRO else "피버 종료\n%d연속 탈출!" % burst_clears
+	%Callout.add_theme_font_size_override("font_size", clampi(roundi(size.x * 0.12), 30, 76))
+	%Callout.pivot_offset = size * 0.5
+	%Callout.scale = Vector2.ONE * 0.75
+	var tween := create_tween()
+	tween.tween_property(%Callout, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if mode == Mode.OUTRO:
+		tween.parallel().tween_property(%Beat, "volume_db", -35.0, 0.32)
+
+
+func _clock_text(now: int) -> String:
+	var seconds := ceili(maxi(0, deadline - now) / 1000.0)
+	return "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
 
 
 func _process(_delta: float) -> void:
@@ -335,6 +371,23 @@ func _process(_delta: float) -> void:
 
 
 func update_clock(now: int) -> void:
+	if mode in [Mode.INTRO, Mode.OUTRO]:
+		if now - pause_started < pause_length:
+			return
+		deadline += now - pause_started
+		%Curtain.hide()
+		if mode == Mode.INTRO:
+			_enter_burst(now)
+			_update_hud(now)
+			return
+		%FeverSky.hide()
+		if now < deadline:
+			_next_normal()
+			return
+		mode = Mode.NORMAL
+	if mode == Mode.BURST and now >= mini(deadline, burst_end):
+		_pause_transition(Mode.OUTRO, mini(deadline, burst_end))
+		return
 	if mode not in [Mode.NORMAL, Mode.BURST]:
 		return
 	if now >= deadline:
@@ -343,7 +396,7 @@ func update_clock(now: int) -> void:
 		%ExitRace.hide()
 		%Beat.stop()
 		set_process(false)
-		get_parent().get_node("Music").pitch_scale = 1.0
+		get_parent().get_node("Music").stream_paused = false
 		ice.locked = true
 		ice.stop_goal_beacon()
 		%Ice.hide()
@@ -358,18 +411,13 @@ func update_clock(now: int) -> void:
 		%EndScore.text = "일반 %d판 + 피버 %d판 = 총 %d판" % [normal_score, bonus_score, normal_score + bonus_score]
 		%Replay.grab_focus()
 		return
-	if mode == Mode.BURST and now >= burst_end:
-		queued = false
-		if not busy:
-			_next_normal()
-	elif mode == Mode.BURST and queued and not busy and now >= next_tap:
+	if mode == Mode.BURST and queued and not busy and now >= next_tap:
 		_burst_tap()
 	_update_hud(now)
 
 
 func _update_hud(now: int) -> void:
-	var seconds := ceili((deadline - now) / 1000.0)
-	%Clock.text = "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+	%Clock.text = _clock_text(now)
 	%Score.text = "총 %d판" % (normal_score + bonus_score)
 	if mode == Mode.BURST:
 		%Gauge.max_value = BURST_MS
@@ -396,7 +444,7 @@ func _leave() -> void:
 			show_browser()
 			%Browser.page = mini(previous_page, maxi(0, ceili(%Browser.matches.size() / float(%Browser.PAGE_SIZE)) - 1))
 			%Browser.show_page()
-	elif mode in [Mode.NORMAL, Mode.BURST]:
+	elif mode in [Mode.NORMAL, Mode.BURST, Mode.INTRO, Mode.OUTRO]:
 		%ExitRace.popup_centered()
 	else:
 		closed.emit()
@@ -413,4 +461,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _exit_tree() -> void:
 	if is_instance_valid(get_parent()):
-		get_parent().get_node("Music").pitch_scale = 1.0
+		get_parent().get_node("Music").stream_paused = false

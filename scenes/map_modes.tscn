@@ -4,6 +4,11 @@
 [ext_resource type="Script" path="res://scripts/map_browser.gd" id="browser"]
 [ext_resource type="Script" path="res://scripts/board_view.gd" id="board"]
 
+[ext_resource type="Shader" path="res://scripts/fever_sky.gdshader" id="sky"]
+
+[sub_resource type="ShaderMaterial" id="Aurora"]
+shader = ExtResource("sky")
+
 [sub_resource type="StyleBoxFlat" id="ListPaper"]
 bg_color = Color(0.97, 0.985, 0.97, 1)
 content_margin_left = 10.0
@@ -28,6 +33,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.83, 0.93, 0.93, 1)
 script = ExtResource("modes")
+
+[node name="FeverSky" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+material = SubResource("Aurora")
 
 [node name="Browser" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -216,6 +229,25 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 text = "다시 도전"
 custom_minimum_size = Vector2(0, 42)
+
+[node name="Curtain" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.075, 0.065, 0.20, 0.66)
+mouse_filter = 0
+
+[node name="Callout" type="Label" parent="Curtain"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.92, 0.53, 1)
+theme_override_colors/font_outline_color = Color(0.20, 0.08, 0.29, 1)
+theme_override_constants/outline_size = 10
+mouse_filter = 2
 
 [node name="Beat" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true

@@ -209,12 +209,21 @@ func _draw() -> void:
 			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
 			if idx != next:
 				var travel := (_cell_center(motion_path[next], s) - _cell_center(motion_path[idx], s)).normalized()
-				draw_line(p - travel * s * 0.58, p, Color("#ffffffb0"), s * 0.10, true)
+				if rainbow_edges.is_empty():
+					draw_line(p - travel * s * 0.58, p, Color("#ffffffb0"), s * 0.10, true)
+				else:
+					for band in 6:
+						var stripe := travel.orthogonal() * s * (band - 2.5) * 0.072
+						draw_line(p + stripe - travel * s * minf(1.7, motion_progress), p + stripe,
+								Color.from_hsv(band / 7.0, 0.74, 1.0, 0.85), s * 0.083, true)
 			if idx > 0 and idx < next and motion_path[idx] - motion_path[idx - 1] != motion_path[next] - motion_path[idx]:
 				_mark(_cell_center(motion_path[idx], s), s * 0.21, 0, Color("#ffe08c"))
 		if exit_piece < 0 or piece == exit_piece:
 			_draw_beacon(p, s)
-		_draw_piece(p, s, piece)
+		if not rainbow_edges.is_empty() and clear_progress >= 0 and pieces[piece] == goal_cell:
+			_draw_piece(p, s * lerpf(1.0, 0.06, clear_progress), piece)
+		else:
+			_draw_piece(p, s, piece)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
 	if drop_progress > 0.68 and drop_progress < 1.0:
@@ -322,7 +331,11 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	draw_rect(lip.grow(-s * 0.10), YELLOW_EXIT_FACE if piece == 3 else tint.darkened(0.34))
 	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
 	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
-	if piece < 0:
+	if not rainbow_edges.is_empty():
+		for band in 7:
+			draw_arc(p, s * 0.28, TAU * band / 7.0, TAU * (band + 1) / 7.0,
+					8, Color.from_hsv(band / 7.0, 0.8, 1.0), s * 0.13, true)
+	elif piece < 0:
 		for i in 4:
 			draw_arc(p, s*0.19, PI/2*i, PI/2*(i+1), 8, COLORS[i].lightened(0.32), s*0.1, true)
 	else:
@@ -383,7 +396,8 @@ func _draw_burst(p: Vector2, s: float) -> void:
 	for i in 12:
 		var unit := Vector2.RIGHT.rotated(TAU*i/12.0)
 		var dot := p + unit * s * (0.6 + t*(1.5 + 0.2*(i%3)))
-		_mark(dot, s*(0.19 - t*0.14), 0, color)
+		var tint := color if rainbow_edges.is_empty() else Color.from_hsv(i / 12.0, 0.8, 1.0, 1.0 - t)
+		_mark(dot, s*(0.19 - t*0.14), 0, tint)
 
 
 func _choice_rect(index: int, extent: Vector2) -> Rect2:
@@ -466,11 +480,11 @@ func animate_move(piece: int, route: PackedInt32Array) -> void:
 	queue_redraw()
 
 
-func celebrate() -> void:
+func celebrate(duration := 0.54) -> void:
 	stop_goal_beacon()
 	clear_progress = 0.0
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_method(_set_clear_progress, 0.0, 1.0, 0.54)
+	tween.tween_method(_set_clear_progress, 0.0, 1.0, duration)
 	await tween.finished
 	clear_progress = -1.0
 	queue_redraw()

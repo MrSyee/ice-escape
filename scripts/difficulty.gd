@@ -8,6 +8,7 @@ const CORNER := 1536
 static var grades: Dictionary[int, int] = {}
 static var pools: Array[PackedInt32Array] = []
 static var shape_maps: Dictionary[Vector2i, PackedInt32Array] = {}
+static var openings: Dictionary[int, Array] = {}
 static var classics: Array = []
 
 
@@ -16,6 +17,8 @@ static func load_index() -> void:
 		return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/difficulty.json"))
 	classics = data.classics
+	for key: String in data.openings:
+		openings[int(key)] = data.openings[key]
 	for tier: Array in data.tiers:
 		var keys := PackedInt32Array(tier)
 		pools.append(keys)
@@ -70,3 +73,7 @@ static func classic_round(variant: int) -> Dictionary:
 	return {"board": board, "positions": PackedInt32Array(record.positions), "new": true,
 		"puzzle": {"goal_cell": int(record.goal), "goal_piece": board.targets[int(record.goal)],
 			"solution": solution, "minimum": solution.size(), "status": "solved"}}
+
+
+static func distance(a: int, b: int) -> int:
+	return absi(a % 16 - b % 16) + absi((a >> 4) - (b >> 4))

@@ -50,6 +50,18 @@ func clear_current() -> bool:
 		await screen._move(action % 4)
 	return true
 
+func finish_pause(expected: int) -> void:
+	check(screen.mode == expected and screen.get_node("%Curtain").visible, "Transition announcement")
+	var remaining: int = screen.deadline - screen.pause_started
+	var clock: String = screen.get_node("%Clock").text
+	var pause_end: int = screen.pause_started + screen.pause_length
+	screen._burst_tap()
+	screen.update_clock(pause_end - 1)
+	check(screen.mode == expected and screen.get_node("%Clock").text == clock, "Transition holds clock and input")
+	screen.update_clock(pause_end)
+	check(screen.deadline - pause_end == remaining, "Paused milliseconds restored")
+
+
 func run() -> void:
 	game = Game.instantiate()
 	root.add_child(game)
@@ -64,6 +76,9 @@ func run() -> void:
 		for found: int in browser.matches:
 			check(Catalog.Rank.grades[found] == tier, "Tier membership")
 			var r := Catalog.build(found)
+			if tier <= 2:
+				check(Catalog.Rank.distance(r.positions[0], r.puzzle.goal_cell) >= 3, "Distant opening")
+				check(r.puzzle.minimum == Catalog.minima[found], "Catalog reflects new opening")
 			var area: int = r.board.fixed_cells.size() if tier < 5 else 252
 			check(area >= [1,13,25,65,161][tier - 1] and area <= [12,24,64,160,256][tier - 1], "Playable area within tier")
 			if tier == 5:
@@ -132,21 +147,26 @@ func run() -> void:
 	screen.load_favorites()
 	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "1:00", "Timed eight-cell opening")
 	await process_frame
-	click_cell(screen.ice.positions[0])
-	click_cell(screen.ice.goal_cell)
-	while screen.busy:
-		await process_frame
+	check(Catalog.Rank.distance(screen.ice.positions[0], screen.ice.goal_cell) == 4, "Opening spans opposite corners")
+	for action: int in screen.current.puzzle.solution:
+		var start: int = screen.ice.positions[0]
+		var dest: int = screen.ice.board.stop(screen.ice.positions, 0, action)
+		click_cell(start)
+		click_cell(dest)
+		while screen.busy:
+			await process_frame
 	check(screen.get_node("%Gauge").max_value == 7 and screen.get_node("%Status").text.contains("/ 7"), "Seven-point gauge")
 	check(screen.key == intro and screen.charge == 3, "Exact favorite enters fever rotation")
 	for activation in range(1,4):
 		while screen.mode == screen.Mode.NORMAL and screen.normal_score < 20:
 			if not await clear_current():
 				break
+		finish_pause(screen.Mode.INTRO)
 		if screen.mode != screen.Mode.BURST:
 			check(false,"Gauge must trigger burst")
 			quit(1)
 			return
-		check(absi(screen.burst_end - Time.get_ticks_msec() - 6000) < 150, "Six-second burst")
+		check(screen.burst_end - (screen.pause_started + screen.pause_length) == 6000, "Six-second burst")
 		check(screen.activations == activation and screen.charge == 0,"Burst count")
 		var bonus: int = screen.bonus_score
 		screen._burst_tap()
@@ -162,33 +182,45 @@ func run() -> void:
 		check(screen.bonus_score == bonus + 2, "Buffered tap scores once")
 		screen.burst_end = Time.get_ticks_msec()
 		screen.update_clock(Time.get_ticks_msec())
+		finish_pause(screen.Mode.OUTRO)
 		check(screen.mode == screen.Mode.NORMAL, "Burst returns to normal")
 	for i in 6:
 		await clear_current()
 	check(screen.activations == 3 and screen.charge == 0, "Maximum three activations")
-	var now := Time.get_ticks_msec()
 	# Expire an in-flight winning move before its tween arrives.
-	screen._load_board(Catalog.id(30,4,0),Catalog.build(Catalog.id(30,4,0)))
+	screen._load_board(Catalog.id(30,4,0),Catalog.Courses.build(0))
 	screen._select(0)
 	screen._move(1)
 	var scored: int = screen.normal_score
-	screen.update_clock(now + screen.GAME_MS)
+	screen.update_clock(screen.deadline)
 	while screen.busy:
 		await process_frame
 	check(screen.mode == screen.Mode.FINISHED and screen.normal_score == scored,"Deadline prevents late points")
 	press(screen,"Replay")
 	check(screen.normal_score == 0 and screen.bonus_score == 0 and screen.activations == 0,"Fresh replay")
 	# The first board also has a three-slide detour. Two extra slides earn one point.
-	for dir in [2,1,0]:
+	var detour: PackedInt32Array = screen.current.puzzle.solution.duplicate()
+	var first := detour[0]
+	detour.insert(0, (first + 2) % 4)
+	detour.insert(0, first)
+	for dir in detour:
 		screen._select(0)
 		await screen._move(dir)
 	check(screen.charge == 1, "Longer clear still scores")
 	screen._start_burst()
+	finish_pause(screen.Mode.INTRO)
 	screen._burst_tap()
 	screen.burst_end = Time.get_ticks_msec()
 	while screen.busy:
 		await process_frame
+	finish_pause(screen.Mode.OUTRO)
 	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 0, "No score for a late burst arrival")
+	screen._start_burst()
+	finish_pause(screen.Mode.INTRO)
+	screen.deadline = Time.get_ticks_msec()
+	screen.update_clock(screen.deadline)
+	finish_pause(screen.Mode.OUTRO)
+	check(screen.mode == screen.Mode.FINISHED and screen.get_node("%Clock").text == "0:00", "Session ends after final burst outro")
 	var ring := Catalog.build(Catalog.id(18, 8, 0))
 	var edges := FeverMaps.outer_edges(ring.board)
 	var has_inner := false

@@ -28,6 +28,8 @@ static func load_index() -> void:
 	var pairs: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/map-catalog.json"))
 	for i in range(0, pairs.size(), 2):
 		minima[int(pairs[i])] = int(pairs[i + 1])
+	for key in Rank.openings:
+		minima[key] = Rank.openings[key][2].size()
 
 
 static func id(shape: int, span: int, variant: int, wall_code: int = 0) -> int:
@@ -60,8 +62,9 @@ static func title(key: int) -> String:
 
 static func build(key: int) -> Dictionary:
 	var p := parts(key)
-	if p.x == Rank.CLASSIC:
-		return Rank.classic_round(p.z)
+	Rank.load_index()
+	if Rank.grades.has(key):
+		return Courses.ranked_round(key)
 	if p.w >= CORNER:
 		return Corners.build(p.x, p.y, p.z)
 	if p.x == HANDMADE:
