@@ -39,6 +39,8 @@ func click_cell(cell: int) -> void:
 
 func clear_current() -> bool:
 	var r: Dictionary = screen.current
+	if screen.mode == screen.Mode.NORMAL and screen.normal_score >= 4:
+		check(Catalog.parts(screen.key).w >= Catalog.CORNER, "Intermediate fever requires a corner board")
 	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
 	if solution.status != "solved":
 		check(false, "Test puzzle must have a route")
@@ -55,7 +57,7 @@ func run() -> void:
 	press(game,"BrowseMaps")
 	screen = game.map_modes
 	var browser = screen.get_node("%Browser")
-	check(Catalog.minima.size() == 29121 and browser.matches.size() == 26289, "Complete map inventory")
+	check(Catalog.minima.size() == 32421 and browser.matches.size() == 29589, "Complete map inventory")
 	press(screen,"Next")
 	check(browser.page == 1 and not screen.get_node("%Prev").disabled, "Result pagination")
 	press(screen,"Prev")

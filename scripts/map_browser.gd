@@ -18,7 +18,10 @@ func _ready() -> void:
 	for span in range(4, 17):
 		%Span.add_item("긴 변 %d칸" % span, span)
 	%WallFilter.add_item("모든 벽 수")
-	for count: int in Catalog.COUNTS:
+	var counts := Catalog.COUNTS.duplicate()
+	counts.append(5)
+	counts.sort()
+	for count: int in counts:
 		%WallFilter.add_item("벽 %d면" % count, count + 1)
 	%Depth.add_item("모든 최단 수")
 	var depths := {}

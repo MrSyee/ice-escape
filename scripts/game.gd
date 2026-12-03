@@ -60,7 +60,7 @@ func _ready() -> void:
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%OriginalMode.pressed.connect(_show_original_menu)
 	%Course.add_item("추천 코스 · 8판")
-	%Course.add_item("기본 코스 · 12판")
+	%Course.add_item("기본 코스 · 입문부터 12판")
 	for shape: Dictionary in OriginalRounds.Atlas.SHAPES:
 		%Course.add_item(shape.name + " · 10판")
 	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판")

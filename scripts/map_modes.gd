@@ -92,12 +92,16 @@ func open_map(map_id: int) -> void:
 	same_setup.clear()
 	%Compare.clear()
 	for candidate: int in Catalog.minima:
-		if candidate >> 11 == map_id >> 11:
+		var same_lab_start := (candidate >> 11 == map_id >> 11
+				and candidate % 2048 < Catalog.CORNER and map_id % 2048 < Catalog.CORNER)
+		if candidate == map_id or same_lab_start:
 			same_setup.append(candidate)
 	same_setup.sort()
 	for other in same_setup:
 		var p := Catalog.parts(other)
 		var condition := "별도 비교벽" if p.w >= Catalog.EXPLICIT_EDGE else "벽 %d면" % p.w
+		if p.w >= Catalog.CORNER:
+			condition = "ㄱ자 골 · 벽 %d면" % Catalog.wall_count(p.w)
 		var minimum := Catalog.minima[other]
 		%Compare.add_item("%s · %s" % [condition, "도달 불가" if minimum < 0 else "최단 %d수" % minimum])
 	%Compare.select(same_setup.find(map_id))
@@ -243,25 +247,18 @@ func start_fever() -> void:
 	if burst_boards.is_empty():
 		burst_boards = FeverMaps.burst_pool()
 	if normal_pools[0].is_empty():
-		var areas := {}
 		for candidate: int in Catalog.minima:
 			var p := Catalog.parts(candidate)
 			var n := Catalog.minima[candidate]
-			if p.x == Catalog.HANDMADE or n < 1 or n > 4 or p.y > 10 or Catalog.wall_count(p.w) > 2:
-				continue
-			if p.y <= 6 and n <= 2 and p.z < 5:
-				normal_pools[0].append(candidate)
-			if p.y >= 6 and p.y <= 8 and n <= 3:
-				normal_pools[1].append(candidate)
-			if p.y >= 8:
-				var shape_size := Vector2i(p.x, p.y)
-				if not areas.has(shape_size):
-					var empty := Catalog.Atlas.build(p.x, p.y, 0)
-					areas[shape_size] = empty.board.fixed_cells.size()
-				if areas[shape_size] >= 25 and areas[shape_size] <= 60:
-					normal_pools[2].append(candidate)
-					if p.z < 5 and n <= 2:
+			if p.w >= Catalog.CORNER:
+				if p.y <= 8 and n <= 4:
+					normal_pools[1].append(candidate)
+					if n == 3 and Catalog.Corners.shapes[p.x][p.y - 6][p.z][2].size() == 1:
 						rest_pool.append(candidate)
+				elif p.y >= 8 and p.y <= 10 and n <= 5:
+					normal_pools[2].append(candidate)
+			elif p.x != Catalog.HANDMADE and p.y <= 6 and n in [1, 2] and p.z < 5 and Catalog.wall_count(p.w) <= 2:
+				normal_pools[0].append(candidate)
 	deadline = Time.get_ticks_msec() + GAME_MS
 	_next_normal()
 	set_process(true)
@@ -278,17 +275,18 @@ func _next_normal() -> void:
 	var stage := mini(2, floori(normal_score / 4.0))
 	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
 	if normal_score > 0:
-		var featured := {
-			1: Catalog.id(3, 6, 4, 1), 4: Catalog.id(20, 8, 2, 2),
-			6: Catalog.id(28, 8, 0, 3), 8: Catalog.id(18, 10, 1, 2),
-		}
 		var pool := normal_pools[stage]
-		if helper_streak >= 2:
+		if stage > 0 and helper_streak >= 2:
 			pool = rest_pool
 		elif not favorites.is_empty() and normal_score % 2 == 1:
-			pool = PackedInt32Array(favorites.keys())
-		elif featured.has(normal_score):
-			pool = PackedInt32Array([featured[normal_score]])
+			var eligible := PackedInt32Array()
+			for saved: int in favorites:
+				if stage == 0 or pool.has(saved):
+					eligible.append(saved)
+			if not eligible.is_empty():
+				pool = eligible
+		elif normal_score == 1:
+			pool = PackedInt32Array([Catalog.id(3, 6, 4, 1)])
 		var index := randi_range(0, pool.size() - 1)
 		if pool[index] == previous_normal and pool.size() > 1:
 			index = (index + 1) % pool.size()

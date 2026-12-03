@@ -2,6 +2,7 @@ extends RefCounted
 
 const Board = preload("res://scripts/board.gd")
 const Atlas = preload("res://scripts/shape_atlas.gd")
+const Corners = preload("res://scripts/corner_puzzles.gd")
 const WallTrials = preload("res://scripts/wall_trials.gd")
 const Solver = preload("res://scripts/solver.gd")
 
@@ -25,13 +26,13 @@ const ROUNDS := [
 # Start on the eight-cell teaching board, then alternate reading stops and using helpers.
 # Each entry stores a shape index, longest side and zero-based layout index.
 const PICKS := [
-	Vector3i(4, 6, 0),   # Arrow: first corner.
-	Vector3i(9, 8, 1),   # Stairs: three short slides.
-	Vector3i(2, 8, 4),   # Diamond: approach from the other side.
-	Vector3i(5, 6, 0),   # Cross: one-move breather.
-	Vector3i(12, 10, 5), # Horseshoe: move the helper first.
-	Vector3i(20, 8, 7),  # Dumbbell: place the helper in the neck.
-	Vector3i(24, 8, 8),  # Umbrella: vacate the handle so the helper can stop the return slide.
+	Vector3i(4, 6, 1),
+	Vector3i(9, 8, 1),
+	Vector3i(2, 8, 5),
+	Vector3i(5, 8, 0),
+	Vector3i(12, 10, 5),
+	Vector3i(20, 10, 2),
+	Vector3i(24, 10, 8),
 ]
 const SPANS := [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 const SHAPE_ROUNDS := 10
@@ -48,14 +49,17 @@ static func course_round(course: int, span: int, index: int) -> Dictionary:
 	var first_wall_course := 2 + Atlas.SHAPES.size()
 	if course >= first_wall_course:
 		return WallTrials.build(index, course == first_wall_course)
-	if course == 1 or (course == 0 and index == 0):
+	if (course == 1 and index < 4) or (course == 0 and index == 0):
 		return build(index)
 	var result: Dictionary
 	if course == 0:
 		var pick: Vector3i = PICKS[index - 1]
-		result = Atlas.build(pick.x, pick.y, pick.z)
+		result = Corners.build(pick.x, pick.y, pick.z)
+	elif course == 1:
+		var pick: Vector3i = PICKS[(index - 4) % PICKS.size()]
+		result = Corners.build(pick.x, pick.y, index - 4)
 	else:
-		result = Atlas.build(course - 2, span, index)
+		result = Corners.build(course - 2, span, index)
 	result.new = index == 0
 	return result
 

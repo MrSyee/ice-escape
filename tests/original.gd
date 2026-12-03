@@ -63,13 +63,13 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 			return false
 		var location := "course=%d span=%d round=%d" % [course, SPANS[size_index], index + 1]
 		check(game.round_number == index + 1, "Unexpected round number " + location)
-		if course == 1:
+		if course == 1 and index < 4:
 			check(game.minimum == EXPECTED[index], "Legacy minimum " + location)
 		if course >= 2 and course < 2 + Atlas.SHAPES.size():
-			var expected := Atlas.build(course - 2, SPANS[size_index], index)
-			check(game.view.board.fixed_cells == expected.board.fixed_cells, "Unexpected mask " + location)
-			check(game.view.positions == expected.positions and game.view.goal_cell == expected.puzzle.goal_cell,
-					"Unexpected setup " + location)
+			check(maxi(game.view.board.extent.x, game.view.board.extent.y) == SPANS[size_index], "Wrong size " + location)
+		if (course == 0 and index >= 1) or (course == 1 and index >= 4) or (course >= 2 and course < 32):
+			var walls: int = game.view.board.walls[game.view.goal_cell]
+			check(walls in [3,6,12,9] and game.minimum >= 3, "Expected interior corner puzzle " + location)
 		if course >= 2 + Atlas.SHAPES.size():
 			var pick: Vector4i = game.OriginalRounds.WallTrials.PICKS[index]
 			var base := Atlas.build(pick.x, 8, pick.y)
