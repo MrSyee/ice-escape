@@ -1,0 +1,438 @@
+extends ColorRect
+
+signal closed
+const Catalog = preload("res://scripts/map_catalog.gd")
+const FeverMaps = preload("res://scripts/fever_maps.gd")
+var picks_file := "user://fever-picks.cfg"
+const GAME_MS := 300000
+const BURST_MS := 8000
+const THRESHOLD := 15
+enum Mode { LIST, PRACTICE, NORMAL, BURST, FINISHED }
+
+var mode := Mode.LIST
+var key := -1
+var moves := 0
+var current: Dictionary
+var busy := false
+var cleared := false
+var favorites: Dictionary[int, bool] = {}
+var same_setup := PackedInt32Array()
+var deadline := 0
+var burst_end := 0
+var next_tap := 0
+var queued := false
+var charge := 0
+var activations := 0
+var normal_score := 0
+var bonus_score := 0
+var burst_index := 0
+var burst_boards: Array[Dictionary] = []
+var normal_pools: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+var previous_normal := -1
+var used_helper := false
+var helper_streak := 0
+var rest_pool := PackedInt32Array()
+@onready var ice = %Ice
+
+
+func load_favorites() -> void:
+	favorites.clear()
+	var cfg := ConfigFile.new()
+	if cfg.load(picks_file) == OK:
+		for saved in cfg.get_value("fever", "maps", PackedInt32Array()):
+			if Catalog.minima.get(saved, -1) > 0:
+				favorites[saved] = true
+
+
+func _ready() -> void:
+	if OS.has_feature("mobile"):
+		resized.connect(_fit_safe_area)
+		_fit_safe_area()
+	load_favorites()
+	%Browser.favorites = favorites
+	%Browser.open_requested.connect(open_map)
+	%Browser.back_requested.connect(func(): closed.emit())
+	%Leave.pressed.connect(_leave)
+	%ExitRace.confirmed.connect(func(): closed.emit())
+	%Beat.finished.connect(func():
+		if mode == Mode.BURST:
+			%Beat.play()
+	)
+	%Reset.pressed.connect(_restart)
+	%Pick.pressed.connect(_toggle_pick)
+	%Burst.pressed.connect(_burst_tap)
+	%Replay.pressed.connect(start_fever)
+	%Compare.item_selected.connect(func(index: int): _practice(same_setup[index]))
+	ice.piece_pressed.connect(_select)
+	ice.route_pressed.connect(_move)
+	set_process(false)
+
+
+func _fit_safe_area() -> void:
+	var display := Rect2(DisplayServer.get_display_safe_area())
+	if not display.has_area():
+		return
+	var safe := Rect2(Vector2.ZERO, size).intersection(get_viewport().get_stretch_transform().affine_inverse() * display)
+	for panel: Control in [%Browser, %Play]:
+		panel.offset_left = safe.position.x + 0.04 * (safe.size.x - size.x)
+		panel.offset_top = safe.position.y + 0.04 * (safe.size.y - size.y)
+		panel.offset_right = safe.end.x - size.x - 0.04 * (safe.size.x - size.x)
+		panel.offset_bottom = safe.end.y - size.y - 0.04 * (safe.size.y - size.y)
+
+
+func show_browser() -> void:
+	mode = Mode.LIST
+	%Play.hide()
+	%Browser.show()
+	%Browser.refresh()
+	%Shape.grab_focus()
+
+
+func open_map(map_id: int) -> void:
+	same_setup.clear()
+	%Compare.clear()
+	for candidate: int in Catalog.minima:
+		if candidate >> 11 == map_id >> 11:
+			same_setup.append(candidate)
+	same_setup.sort()
+	for other in same_setup:
+		var p := Catalog.parts(other)
+		var condition := "별도 비교벽" if p.w >= Catalog.EXPLICIT_EDGE else "벽 %d면" % p.w
+		var minimum := Catalog.minima[other]
+		%Compare.add_item("%s · %s" % [condition, "도달 불가" if minimum < 0 else "최단 %d수" % minimum])
+	%Compare.select(same_setup.find(map_id))
+	_practice(map_id)
+
+
+func _practice(map_id: int) -> void:
+	mode = Mode.PRACTICE
+	_show_play()
+	_load_board(map_id, Catalog.build(map_id))
+	%Status.text = "도달 불가 · 다른 벽 배치와 비교해 보세요" if Catalog.minima[key] < 0 else "최단 %d수" % Catalog.minima[key]
+	_update_pick()
+
+
+func _toggle_pick() -> void:
+	if mode != Mode.PRACTICE or Catalog.minima[key] < 1:
+		return
+	var had := favorites.has(key)
+	if had:
+		favorites.erase(key)
+	else:
+		favorites[key] = true
+	var cfg := ConfigFile.new()
+	cfg.set_value("fever", "maps", PackedInt32Array(favorites.keys()))
+	if cfg.save(picks_file) != OK:
+		if had:
+			favorites[key] = true
+		else:
+			favorites.erase(key)
+		%Status.text = "후보를 저장할 수 없어요."
+	_update_pick()
+
+
+func _update_pick() -> void:
+	%Pick.text = "후보에서 빼기" if favorites.has(key) else "피버 후보에 추가"
+	%Pick.disabled = Catalog.minima[key] < 1
+
+
+func _show_play() -> void:
+	%Browser.hide()
+	%Play.show()
+	%Play.alignment = BoxContainer.ALIGNMENT_BEGIN
+	%End.hide()
+	%Gauge.visible = mode != Mode.PRACTICE
+	%Ice.show()
+	%Controls.show()
+	%Compare.visible = mode == Mode.PRACTICE
+	%Pick.visible = mode == Mode.PRACTICE
+	%Clock.visible = mode != Mode.PRACTICE
+	%Burst.visible = mode == Mode.BURST
+	%Reset.visible = mode != Mode.BURST
+	%Leave.text = "목록" if mode == Mode.PRACTICE else "나가기"
+
+
+func _load_board(map_id: int, data: Dictionary) -> void:
+	key = map_id
+	current = data
+	used_helper = false
+	moves = 0
+	cleared = false
+	ice.stop_goal_beacon()
+	ice.board = data.board
+	ice.positions = data.positions.duplicate()
+	ice.selected = -1
+	ice.goal_cell = data.puzzle.goal_cell
+	ice.goal_piece = data.puzzle.goal_piece
+	ice.rainbow_edges.clear()
+	ice.locked = mode == Mode.BURST
+	if mode != Mode.BURST:
+		ice.start_goal_beacon()
+	ice.queue_redraw()
+	%MapName.text = Catalog.title(key)
+	if mode == Mode.PRACTICE:
+		%Score.text = "이동 0회"
+
+
+func _restart() -> void:
+	if busy:
+		return
+	if mode == Mode.PRACTICE:
+		_practice(key)
+	elif mode == Mode.NORMAL:
+		_load_board(key, current)
+
+
+func _select(piece: int) -> void:
+	if not busy and not cleared and mode in [Mode.PRACTICE, Mode.NORMAL]:
+		ice.selected = piece
+		ice.bounce_piece(piece)
+
+
+func _move(dir: int) -> void:
+	if busy or cleared or ice.selected < 0 or mode not in [Mode.PRACTICE, Mode.NORMAL]:
+		return
+	var piece: int = ice.selected
+	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, dir)
+	if route.is_empty():
+		return
+	busy = true
+	%Compare.disabled = true
+	ice.locked = true
+	_sound(preload("res://assets/audio/slide.wav"))
+	await ice.animate_move(piece, route)
+	busy = false
+	%Compare.disabled = false
+	if mode == Mode.NORMAL:
+		update_clock(Time.get_ticks_msec())
+	if mode not in [Mode.PRACTICE, Mode.NORMAL]:
+		return
+	ice.positions[piece] = route[-1]
+	moves += 1
+	used_helper = used_helper or piece != ice.goal_piece
+	cleared = ice.board.wins(ice.positions, ice.goal_cell, ice.goal_piece)
+	ice.locked = cleared
+	ice.queue_redraw()
+	if mode == Mode.PRACTICE:
+		%Score.text = "이동 %d회" % moves
+	if not cleared:
+		return
+	_sound(preload("res://assets/audio/clear.wav"))
+	if mode == Mode.PRACTICE:
+		%Status.text = "클리어!  내 이동 %d회 · 최단 %d수" % [moves, Catalog.minima[key]]
+		return
+	normal_score += 1
+	helper_streak = helper_streak + 1 if used_helper else 0
+	if activations < 3:
+		charge += clampi(3 - (moves - Catalog.minima[key]), 1, 3)
+	if charge >= THRESHOLD:
+		_start_burst()
+	else:
+		_next_normal()
+
+
+func start_fever() -> void:
+	if busy:
+		return
+	charge = 0
+	activations = 0
+	normal_score = 0
+	bonus_score = 0
+	previous_normal = -1
+	helper_streak = 0
+	if burst_boards.is_empty():
+		burst_boards = FeverMaps.burst_pool()
+	if normal_pools[0].is_empty():
+		var areas := {}
+		for candidate: int in Catalog.minima:
+			var p := Catalog.parts(candidate)
+			var n := Catalog.minima[candidate]
+			if p.x == Catalog.HANDMADE or n < 1 or n > 4 or p.y > 10 or Catalog.wall_count(p.w) > 2:
+				continue
+			if p.y <= 6 and n <= 2 and p.z < 5:
+				normal_pools[0].append(candidate)
+			if p.y >= 6 and p.y <= 8 and n <= 3:
+				normal_pools[1].append(candidate)
+			if p.y >= 8:
+				var shape_size := Vector2i(p.x, p.y)
+				if not areas.has(shape_size):
+					var empty := Catalog.Atlas.build(p.x, p.y, 0)
+					areas[shape_size] = empty.board.fixed_cells.size()
+				if areas[shape_size] >= 25 and areas[shape_size] <= 60:
+					normal_pools[2].append(candidate)
+					if p.z < 5 and n <= 2:
+						rest_pool.append(candidate)
+	deadline = Time.get_ticks_msec() + GAME_MS
+	_next_normal()
+	set_process(true)
+	update_clock(Time.get_ticks_msec())
+
+
+func _next_normal() -> void:
+	mode = Mode.NORMAL
+	color = Color("#d4eded")
+	queued = false
+	%Beat.stop()
+	get_parent().get_node("Music").pitch_scale = 1.0
+	_show_play()
+	var stage := mini(2, floori(normal_score / 4.0))
+	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
+	if normal_score > 0:
+		var featured := {
+			1: Catalog.id(3, 6, 4, 1), 4: Catalog.id(20, 8, 2, 2),
+			6: Catalog.id(28, 8, 0, 3), 8: Catalog.id(18, 10, 1, 2),
+		}
+		var pool := normal_pools[stage]
+		if helper_streak >= 2:
+			pool = rest_pool
+		elif not favorites.is_empty() and normal_score % 2 == 1:
+			pool = PackedInt32Array(favorites.keys())
+		elif featured.has(normal_score):
+			pool = PackedInt32Array([featured[normal_score]])
+		var index := randi_range(0, pool.size() - 1)
+		if pool[index] == previous_normal and pool.size() > 1:
+			index = (index + 1) % pool.size()
+		next = pool[index]
+	previous_normal = next
+	_load_board(next, Catalog.build(next))
+	_update_hud(Time.get_ticks_msec())
+
+
+func _start_burst() -> void:
+	mode = Mode.BURST
+	color = Color("#fff0ce")
+	charge = 0
+	activations += 1
+	burst_end = Time.get_ticks_msec() + BURST_MS
+	next_tap = 0
+	queued = false
+	burst_index = randi_range(0, burst_boards.size() - 1)
+	if DisplayServer.get_name() != "headless":
+		%Beat.play()
+	get_parent().get_node("Music").pitch_scale = 1.3
+	_show_play()
+	_load_burst()
+	%Burst.grab_focus()
+
+
+func _load_burst() -> void:
+	var stage := burst_boards[burst_index]
+	_load_board(stage.key, stage.round)
+	ice.rainbow_edges = stage.edges.duplicate()
+	ice.goal_cell = -1
+	ice.goal_piece = -1
+	ice.queue_redraw()
+	%MapName.text = "무지개 출구 · FEVER 버튼을 눌러요"
+
+
+func _burst_tap() -> void:
+	var now := Time.get_ticks_msec()
+	if mode != Mode.BURST or now >= burst_end or now >= deadline:
+		return
+	if busy or now < next_tap:
+		queued = true
+		return
+	queued = false
+	busy = true
+	next_tap = now + 800
+	var action: int = burst_boards[burst_index].action
+	var piece := action >> 2
+	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, action % 4)
+	_sound(preload("res://assets/audio/slide.wav"))
+	await ice.animate_move(piece, route)
+	busy = false
+	var arrived := Time.get_ticks_msec()
+	if arrived >= deadline or arrived >= burst_end:
+		update_clock(arrived)
+	if mode != Mode.BURST:
+		return
+	bonus_score += 1
+	_sound(preload("res://assets/audio/clear.wav"))
+	burst_index = (burst_index + 1) % burst_boards.size()
+	_load_burst()
+
+
+func _process(_delta: float) -> void:
+	update_clock(Time.get_ticks_msec())
+
+
+func update_clock(now: int) -> void:
+	if mode not in [Mode.NORMAL, Mode.BURST]:
+		return
+	if now >= deadline:
+		mode = Mode.FINISHED
+		color = Color("#d4eded")
+		%ExitRace.hide()
+		%Beat.stop()
+		set_process(false)
+		get_parent().get_node("Music").pitch_scale = 1.0
+		ice.locked = true
+		ice.stop_goal_beacon()
+		%Ice.hide()
+		%Controls.hide()
+		%Clock.text = "0:00"
+		%Score.text = "총 %d판" % (normal_score + bonus_score)
+		%MapName.text = ""
+		%Status.text = ""
+		%Gauge.hide()
+		%Play.alignment = BoxContainer.ALIGNMENT_CENTER
+		%End.show()
+		%EndScore.text = "일반 %d판 + 피버 %d판 = 총 %d판" % [normal_score, bonus_score, normal_score + bonus_score]
+		%Replay.grab_focus()
+		return
+	if mode == Mode.BURST and now >= burst_end:
+		queued = false
+		if not busy:
+			_next_normal()
+	elif mode == Mode.BURST and queued and not busy and now >= next_tap:
+		_burst_tap()
+	_update_hud(now)
+
+
+func _update_hud(now: int) -> void:
+	var seconds := ceili((deadline - now) / 1000.0)
+	%Clock.text = "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+	%Score.text = "총 %d판" % (normal_score + bonus_score)
+	if mode == Mode.BURST:
+		%Gauge.max_value = BURST_MS
+		%Gauge.value = maxi(0,burst_end - now)
+		%Status.text = "피버 타임  %.1f초" % maxf(0, (burst_end - now) / 1000.0)
+	else:
+		%Gauge.max_value = THRESHOLD
+		%Gauge.value = charge
+		%Gauge.visible = activations < 3
+		if activations < 3:
+			%Status.text = "이동 %d회   ·   게이지 %d / 15   ·   피버 %d / 3" % [moves, charge, activations]
+		else:
+			%Status.text = "이동 %d회   ·   피버 3회 완료" % moves
+
+
+func _sound(stream: AudioStream) -> void:
+	get_parent()._play_sound(stream)
+
+
+func _leave() -> void:
+	if mode == Mode.PRACTICE:
+		if not busy:
+			var previous_page: int = %Browser.page
+			show_browser()
+			%Browser.page = mini(previous_page, maxi(0, ceili(%Browser.matches.size() / float(%Browser.PAGE_SIZE)) - 1))
+			%Browser.show_page()
+	elif mode in [Mode.NORMAL, Mode.BURST]:
+		%ExitRace.popup_centered()
+	else:
+		closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if mode == Mode.LIST:
+			closed.emit()
+		else:
+			_leave()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(get_parent()):
+		get_parent().get_node("Music").pitch_scale = 1.0

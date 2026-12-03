@@ -40,6 +40,7 @@ var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
 var overlay: Control
 var options_opener: Control
+var map_modes: Control
 var original := false
 var course_index := 0
 var course_span := 6
@@ -68,6 +69,8 @@ func _ready() -> void:
 		%CourseSize.add_item("긴 변 %d칸" % span, span)
 	%Course.item_selected.connect(_select_course)
 	%PlayCourse.pressed.connect(_start_original)
+	%BrowseMaps.pressed.connect(_open_map_modes.bind(false))
+	%FeverStart.pressed.connect(_open_map_modes.bind(true))
 	%FeverMode.pressed.connect(_show_fever_menu)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
@@ -142,6 +145,8 @@ func _place(control: Control, bounds: Rect2) -> void:
 
 func _show_classic_menu(open: bool) -> void:
 	%Title.text = "클래식 모드" if open else "빙판 탈출"
+	%FeverStart.hide()
+	%BrowseMaps.hide()
 	%FeverInfo.hide()
 	%Course.hide()
 	%CourseSize.hide()
@@ -168,7 +173,32 @@ func _show_fever_menu() -> void:
 	%Continue.hide()
 	%Start.hide()
 	%FeverInfo.show()
-	%ModeBack.grab_focus()
+	%FeverStart.show()
+	%FeverStart.grab_focus()
+
+
+func _open_map_modes(fever: bool) -> void:
+	if is_instance_valid(map_modes):
+		return
+	map_modes = preload("res://scenes/map_modes.tscn").instantiate()
+	add_child(map_modes)
+	map_modes.ice.show_guide = view.show_guide
+	%MainMenu.hide()
+	_start_music()
+	map_modes.closed.connect(func() -> void:
+		map_modes.hide()
+		map_modes.queue_free()
+		map_modes = null
+		%MainMenu.show()
+		if fever:
+			_show_fever_menu()
+		else:
+			_show_original_menu()
+	)
+	if fever:
+		map_modes.start_fever()
+	else:
+		map_modes.show_browser()
 
 
 func _show_original_menu() -> void:
@@ -176,6 +206,7 @@ func _show_original_menu() -> void:
 	%Title.text = "오리지널 모드"
 	%Start.hide()
 	%Continue.hide()
+	%BrowseMaps.show()
 	%Course.show()
 	%PlayCourse.show()
 	_select_course(%Course.selected)
@@ -302,6 +333,8 @@ func _return_to_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(map_modes):
+		return
 	if event.is_action_pressed("ui_cancel"):
 		if overlay != null:
 			_close_overlay()

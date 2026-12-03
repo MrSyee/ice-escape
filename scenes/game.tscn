@@ -368,12 +368,24 @@ visible = false
 custom_minimum_size = Vector2(240, 48)
 text = "시작"
 
+[node name="BrowseMaps" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+text = "맵 둘러보기"
+
+[node name="FeverStart" type="Button" parent="MainMenu/Actions/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+text = "5분 도전 시작"
+
 [node name="FeverInfo" type="Label" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true
 visible = false
 horizontal_alignment = 1
-text = "5분 동안 최대한 많은 판을 깨는 모드예요.
-준비 중이에요."
+text = "5분 안에 최대한 많은 판을 깨세요.
+게이지를 채우면 8초 동안 피버 타임!"
 
 [node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true

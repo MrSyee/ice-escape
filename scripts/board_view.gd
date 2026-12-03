@@ -23,6 +23,7 @@ const PENGUINS := [
 
 var board: RefCounted
 var positions := PackedInt32Array()
+var rainbow_edges: Dictionary[int, int] = {}
 var goal_cell := -1
 var goal_piece := -1
 var selected := -1:
@@ -136,7 +137,7 @@ func _draw() -> void:
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
-	if not preview:
+	if not preview and rainbow_edges.is_empty():
 		for cell: int in board.targets:
 			if cell == goal_cell:
 				continue
@@ -187,6 +188,9 @@ func _draw() -> void:
 			draw_circle(edge - tangent, width * 0.5, INK, true, -1.0, true)
 			draw_circle(edge + tangent, width * 0.5, INK, true, -1.0, true)
 			draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
+			if (rainbow_edges.get(cell, 0) & (1 << dir)) != 0:
+				var hue := fmod(cell * 0.09 + dir * 0.15, 1.0)
+				draw_line(edge - tangent, edge + tangent, Color.from_hsv(hue, 0.85, 1.0), width, true)
 	var exit_cell := 38 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:

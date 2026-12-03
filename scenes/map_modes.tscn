@@ -1,0 +1,226 @@
+[gd_scene format=3]
+[ext_resource type="AudioStream" path="res://assets/audio/fever-beat.wav" id="beat"]
+[ext_resource type="Script" path="res://scripts/map_modes.gd" id="modes"]
+[ext_resource type="Script" path="res://scripts/map_browser.gd" id="browser"]
+[ext_resource type="Script" path="res://scripts/board_view.gd" id="board"]
+
+[sub_resource type="StyleBoxFlat" id="ListPaper"]
+bg_color = Color(0.97, 0.985, 0.97, 1)
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[sub_resource type="StyleBoxFlat" id="ListSelection"]
+bg_color = Color(0.09, 0.32, 0.33, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[node name="MapModes" type="ColorRect"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.83, 0.93, 0.93, 1)
+script = ExtResource("modes")
+
+[node name="Browser" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.04
+anchor_right = 0.96
+anchor_top = 0.04
+anchor_bottom = 0.96
+theme_override_constants/separation = 8
+script = ExtResource("browser")
+
+[node name="Play" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+anchor_left = 0.04
+anchor_right = 0.96
+anchor_top = 0.04
+anchor_bottom = 0.96
+theme_override_constants/separation = 8
+visible = false
+
+[node name="Nav" type="HBoxContainer" parent="Browser"]
+unique_name_in_owner = true
+alignment = 1
+
+[node name="BrowserBack" type="Button" parent="Browser/Nav"]
+unique_name_in_owner = true
+text = "뒤로"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="BrowserTitle" type="Label" parent="Browser/Nav"]
+unique_name_in_owner = true
+text = "맵 둘러보기"
+horizontal_alignment = 1
+
+[node name="Filters" type="GridContainer" parent="Browser"]
+unique_name_in_owner = true
+columns = 2
+
+[node name="Shape" type="OptionButton" parent="Browser/Filters"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="Span" type="OptionButton" parent="Browser/Filters"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="WallFilter" type="OptionButton" parent="Browser/Filters"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="Depth" type="OptionButton" parent="Browser/Filters"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="OnlyPicks" type="CheckButton" parent="Browser"]
+unique_name_in_owner = true
+text = "피버 후보만 보기"
+
+[node name="Matches" type="Label" parent="Browser"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Results" type="ItemList" parent="Browser"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+theme_override_constants/v_separation = 10
+theme_override_styles/panel = SubResource("ListPaper")
+theme_override_styles/selected = SubResource("ListSelection")
+theme_override_styles/selected_focus = SubResource("ListSelection")
+theme_override_colors/font_color = Color(0.08, 0.24, 0.26, 1)
+theme_override_colors/font_selected_color = Color(1, 1, 1, 1)
+
+[node name="Pages" type="HBoxContainer" parent="Browser"]
+unique_name_in_owner = true
+alignment = 1
+
+[node name="Prev" type="Button" parent="Browser/Pages"]
+unique_name_in_owner = true
+text = "이전"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Page" type="Label" parent="Browser/Pages"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Next" type="Button" parent="Browser/Pages"]
+unique_name_in_owner = true
+text = "다음"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Open" type="Button" parent="Browser"]
+unique_name_in_owner = true
+text = "선택한 판 열기"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="PlayNav" type="HBoxContainer" parent="Play"]
+unique_name_in_owner = true
+alignment = 1
+
+[node name="Leave" type="Button" parent="Play/PlayNav"]
+unique_name_in_owner = true
+text = "목록"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Clock" type="Label" parent="Play/PlayNav"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Score" type="Label" parent="Play/PlayNav"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="MapName" type="Label" parent="Play"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Status" type="Label" parent="Play"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Gauge" type="ProgressBar" parent="Play"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 12)
+max_value = 15.0
+show_percentage = false
+
+[node name="Compare" type="OptionButton" parent="Play"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="Ice" type="Control" parent="Play"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+clip_contents = true
+script = ExtResource("board")
+
+[node name="Controls" type="HBoxContainer" parent="Play"]
+unique_name_in_owner = true
+alignment = 1
+
+[node name="Reset" type="Button" parent="Play/Controls"]
+unique_name_in_owner = true
+text = "다시 풀기"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Pick" type="Button" parent="Play/Controls"]
+unique_name_in_owner = true
+text = "피버 후보에 추가"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Burst" type="Button" parent="Play/Controls"]
+unique_name_in_owner = true
+text = "FEVER!"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="End" type="VBoxContainer" parent="Play"]
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="EndTitle" type="Label" parent="Play/End"]
+unique_name_in_owner = true
+text = "시간 종료"
+horizontal_alignment = 1
+
+[node name="EndScore" type="Label" parent="Play/End"]
+unique_name_in_owner = true
+text = ""
+horizontal_alignment = 1
+
+[node name="Replay" type="Button" parent="Play/End"]
+unique_name_in_owner = true
+text = "다시 도전"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="Beat" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("beat")
+bus = "Music"
+volume_db = -7.0
+
+[node name="ExitRace" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "피버 도전"
+dialog_text = "진행 중인 도전을 끝낼까요?"
+ok_button_text = "나가기"
+cancel_button_text = "계속하기"

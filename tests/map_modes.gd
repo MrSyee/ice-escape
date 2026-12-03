@@ -1,0 +1,172 @@
+extends SceneTree
+
+const Game = preload("res://scenes/game.tscn")
+const Catalog = preload("res://scripts/map_catalog.gd")
+const Solver = preload("res://scripts/solver.gd")
+const FeverMaps = preload("res://scripts/fever_maps.gd")
+
+var game
+var screen
+var failed := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failed += 1
+		push_error(label)
+
+func press(node: Node, button: String) -> void:
+	node.get_node("%" + button).pressed.emit()
+
+func choose(button: OptionButton, id: int) -> void:
+	var index := button.get_item_index(id)
+	button.select(index)
+	button.item_selected.emit(index)
+
+func click_cell(cell: int) -> void:
+	var view: Control = screen.ice
+	var rect: Rect2 = view._board_rect()
+	var center: Vector2 = view._cell_center(cell, rect.size.x / view.board.extent.x)
+	var event := InputEventMouseButton.new()
+	event.position = view.get_global_transform_with_canvas() * (rect.position + center)
+	event.button_index = MOUSE_BUTTON_LEFT
+	for down in [true, false]:
+		event.pressed = down
+		root.push_input(event, true)
+
+
+func clear_current() -> bool:
+	var r: Dictionary = screen.current
+	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
+	if solution.status != "solved":
+		check(false, "Test puzzle must have a route")
+		return false
+	for action: int in solution.solution:
+		screen._select(action >> 2)
+		await screen._move(action % 4)
+	return true
+
+func run() -> void:
+	game = Game.instantiate()
+	root.add_child(game)
+	press(game,"OriginalMode")
+	press(game,"BrowseMaps")
+	screen = game.map_modes
+	var browser = screen.get_node("%Browser")
+	check(Catalog.minima.size() == 29121 and browser.matches.size() == 26289, "Complete map inventory")
+	press(screen,"Next")
+	check(browser.page == 1 and not screen.get_node("%Prev").disabled, "Result pagination")
+	press(screen,"Prev")
+	for name in ["Span","WallFilter","Depth"]:
+		var filter: OptionButton = screen.get_node("%" + name)
+		var index := filter.item_count - 1
+		if name in ["Span","Depth"]:
+			index -= 1
+		choose(filter, filter.get_item_id(index))
+	check(not browser.matches.is_empty(),"Range filters produce results")
+	for found: int in browser.matches:
+		var p := Catalog.parts(found)
+		check(p.y >= 6 and p.y <= 8 and Catalog.wall_count(p.w) <= 2 and Catalog.minima[found] <= 3, "Range filters match")
+	var shape: OptionButton = screen.get_node("%Shape")
+	choose(shape, 25) # Umbrella
+	choose(screen.get_node("%Span"),8)
+	choose(screen.get_node("%WallFilter"),3) # two walls
+	choose(screen.get_node("%Depth"),6)
+	var umbrella := Catalog.id(24,8,2,2)
+	check(browser.matches.has(umbrella), "All four filters permit verified umbrella")
+	screen.get_node("%Results").select(browser.matches.find(umbrella))
+	press(screen,"Open")
+	var saved_path := "user://fever-test-%d.cfg" % OS.get_process_id()
+	screen.picks_file = saved_path
+	screen.load_favorites()
+	press(screen,"Pick")
+	screen.load_favorites()
+	check(screen.favorites.has(umbrella), "Favorite saved to disk")
+	var impossible := Catalog.id(24,8,2,3)
+	var compare: OptionButton = screen.get_node("%Compare")
+	choose(compare, screen.same_setup.find(impossible))
+	check(screen.key == impossible and screen.get_node("%Pick").disabled, "Impossible neighbor shown without favorite")
+	choose(compare, screen.same_setup.find(umbrella))
+	await clear_current()
+	check(screen.cleared and screen.moves == 6, "Practice map completes")
+	press(screen,"Leave")
+	press(screen,"BrowserBack")
+	await process_frame
+	press(game,"ModeBack")
+	press(game,"FeverMode")
+	press(game,"FeverStart")
+	screen = game.map_modes
+	screen.picks_file = saved_path
+	screen.load_favorites()
+	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "5:00", "Timed eight-cell opening")
+	await process_frame
+	click_cell(screen.ice.positions[0])
+	click_cell(screen.ice.goal_cell)
+	while screen.busy:
+		await process_frame
+	check(screen.key == umbrella and screen.charge == 3, "Exact favorite enters fever rotation")
+	for activation in range(1,4):
+		while screen.mode == screen.Mode.NORMAL and screen.normal_score < 20:
+			if not await clear_current():
+				break
+		if screen.mode != screen.Mode.BURST:
+			check(false,"Gauge must trigger burst")
+			quit(1)
+			return
+		check(screen.activations == activation and screen.charge == 0,"Burst count")
+		var bonus: int = screen.bonus_score
+		screen._burst_tap()
+		screen._burst_tap()
+		screen._burst_tap()
+		while screen.busy:
+			await process_frame
+		check(screen.bonus_score == bonus + 1 and screen.queued, "One scored, one tap buffered")
+		screen.next_tap = 0
+		screen.update_clock(Time.get_ticks_msec())
+		while screen.busy:
+			await process_frame
+		check(screen.bonus_score == bonus + 2, "Buffered tap scores once")
+		screen.burst_end = Time.get_ticks_msec()
+		screen.update_clock(Time.get_ticks_msec())
+		check(screen.mode == screen.Mode.NORMAL, "Burst returns to normal")
+	for i in 6:
+		await clear_current()
+	check(screen.activations == 3 and screen.charge == 0, "Maximum three activations")
+	var now := Time.get_ticks_msec()
+	# Expire an in-flight winning move before its tween arrives.
+	screen._load_board(Catalog.id(30,4,0),Catalog.build(Catalog.id(30,4,0)))
+	screen._select(0)
+	screen._move(1)
+	var scored: int = screen.normal_score
+	screen.update_clock(now + screen.GAME_MS)
+	while screen.busy:
+		await process_frame
+	check(screen.mode == screen.Mode.FINISHED and screen.normal_score == scored,"Deadline prevents late points")
+	press(screen,"Replay")
+	check(screen.normal_score == 0 and screen.bonus_score == 0 and screen.activations == 0,"Fresh replay")
+	# The first board also has a three-slide detour. Two extra slides earn one point.
+	for dir in [2,1,0]:
+		screen._select(0)
+		await screen._move(dir)
+	check(screen.charge == 1, "Longer clear still scores")
+	screen._start_burst()
+	screen._burst_tap()
+	screen.burst_end = Time.get_ticks_msec()
+	while screen.busy:
+		await process_frame
+	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 0, "No score for a late burst arrival")
+	var ring := Catalog.build(Catalog.id(18, 8, 0))
+	var edges := FeverMaps.outer_edges(ring.board)
+	var has_inner := false
+	for cell: int in ring.board.fixed_cells:
+		var x := cell % 16
+		var y := cell >> 4
+		if x > 0 and y > 0 and x < 7 and y < 7 and ring.board.walls[cell] != 0:
+			has_inner = true
+			check(not edges.has(cell), "Enclosed hole excluded from rainbow")
+	check(has_inner,"Ring fixture has inner rim")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved_path))
+	print("Map browser and fever checks: %d failures" % failed)
+	quit(1 if failed else 0)
