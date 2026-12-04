@@ -31,6 +31,8 @@ var hint_cancel: Semaphore
 var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
+# A finished thread keeps its verified board until a transition takes it.
+var next_hard_board := Thread.new()
 var generation_cancel := Semaphore.new()
 var original_tier := 0
 var round_number := 1
@@ -430,12 +432,12 @@ func _prepare(new_board: bool) -> void:
 	undo.disabled = true
 	hint.disabled = true
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
-			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules))
+			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, next_hard_board))
 	set_process(true)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
-		excluded: PackedInt32Array, rules: Generator.Rules) -> Dictionary:
+		excluded: PackedInt32Array, rules: Generator.Rules, reserve: Thread = null) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
@@ -453,7 +455,11 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 					excluded, Generator.HARD_MINIMUM)
 			if not puzzle.is_empty():
 				return {"board": board, "positions": positions, "puzzle": puzzle, "new": false}
-		var result := generator.make_hard_board(local_rng, generation_cancel)
+		var result: Dictionary
+		if reserve != null and reserve.is_started():
+			result = reserve.wait_to_finish()
+		else:
+			result = generator.make_hard_board(local_rng, generation_cancel)
 		result.new = new_board
 		return result
 	if new_board:
@@ -468,6 +474,12 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			if not puzzle.is_empty():
 				break
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
+
+
+func _generate_reserved_board(seed_value: int) -> Dictionary:
+	var local_rng := RandomNumberGenerator.new()
+	local_rng.seed = seed_value
+	return Generator.new().make_hard_board(local_rng, generation_cancel)
 
 
 func _process(_delta: float) -> void:
@@ -514,6 +526,9 @@ func _open_round(result: Dictionary) -> void:
 	else:
 		round_number += 1
 	view.board = result.board
+	if not original and (view.board.hard or classic_rules == Generator.Rules.MIXED):
+		if not next_hard_board.is_started():
+			next_hard_board.start(_generate_reserved_board.bind(rng.randi()), Thread.PRIORITY_LOW)
 	view.positions = result.positions
 	used_targets.append(puzzle.goal_cell)
 	view.goal_cell = puzzle.goal_cell
@@ -724,3 +739,5 @@ func _exit_tree() -> void:
 		hint_cancel.post()
 	if worker.is_started():
 		worker.wait_to_finish()
+	if next_hard_board.is_started():
+		next_hard_board.wait_to_finish()
