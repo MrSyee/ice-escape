@@ -80,6 +80,7 @@ func run() -> void:
 	game = Game.instantiate()
 	root.add_child(game)
 	view = game.view
+	check(game.next_hard_board.is_started() and game.board_number == 0, "first hard board prepares in main menu")
 	var options: OptionButton = game.get_node("%ClassicRules")
 	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.HARD, game.Generator.Rules.BASIC]:
 		game.get_node("%ClassicMode").pressed.emit()

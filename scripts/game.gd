@@ -110,6 +110,7 @@ func _ready() -> void:
 	resized.connect(_layout_game)
 	_layout_game()
 	%ClassicMode.grab_focus()
+	_prepare_hard_reserve()
 
 
 func _layout_game() -> void:
@@ -476,6 +477,11 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
 
 
+func _prepare_hard_reserve() -> void:
+	if not next_hard_board.is_started():
+		next_hard_board.start(_generate_reserved_board.bind(rng.randi()), Thread.PRIORITY_LOW)
+
+
 func _generate_reserved_board(seed_value: int) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
@@ -527,8 +533,7 @@ func _open_round(result: Dictionary) -> void:
 		round_number += 1
 	view.board = result.board
 	if not original and (view.board.hard or classic_rules == Generator.Rules.MIXED):
-		if not next_hard_board.is_started():
-			next_hard_board.start(_generate_reserved_board.bind(rng.randi()), Thread.PRIORITY_LOW)
+		_prepare_hard_reserve()
 	view.positions = result.positions
 	used_targets.append(puzzle.goal_cell)
 	view.goal_cell = puzzle.goal_cell
