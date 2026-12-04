@@ -79,11 +79,30 @@ func run() -> void:
 	root.size = Vector2i(480, 800)
 	game = Game.instantiate()
 	root.add_child(game)
-	game.get_node("%Start").pressed.emit()
 	view = game.view
-	if not await idle():
-		finish()
-		return
+	var options: OptionButton = game.get_node("%ClassicRules")
+	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.BASIC]:
+		game.get_node("%ClassicMode").pressed.emit()
+		check(options.is_visible_in_tree() and options.item_count == 3, "classic menu has three rules")
+		options.select(options.get_item_index(setting))
+		game.get_node("%Start").pressed.emit()
+		if not await idle():
+			finish()
+			return
+		check(game.classic_rules == setting, "new game uses selected rules")
+		if setting == game.Generator.Rules.BASIC:
+			check(view.board.mirrors.is_empty(), "basic board has no mirrors")
+			# Changing the new-game selector cannot change the continued session.
+			var old_board = view.board
+			game._return_to_menu()
+			game.get_node("%ClassicMode").pressed.emit()
+			options.select(options.get_item_index(game.Generator.Rules.MIRRORS))
+			game.get_node("%Continue").pressed.emit()
+			check(view.board == old_board and game.classic_rules == setting, "continue retains rules")
+		else:
+			if setting == game.Generator.Rules.MIRRORS:
+				check(view.board.mirrors.size() == 2, "mirror game has two mirrors")
+			game._return_to_menu()
 	game.rng.seed = 81473
 
 	# Both routes cross cell 69. Right turns south, down turns east.
@@ -180,6 +199,7 @@ func run() -> void:
 			check(game.round_number == round_id + 1 and view.board == board, "same board until fifth clear")
 			check(view.positions == expected and game.moves == 0, "actual final positions start next round")
 		else:
+			check(view.board.mirrors.is_empty(), "next board retains basic rules")
 			check(game.board_number == 2 and game.round_number == 1 and view.board != board, "fifth clear starts a new board")
 			check(game.moves == 0 and game.minimum > 0 and game.minimum <= 30, "new board counters")
 

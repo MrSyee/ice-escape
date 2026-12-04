@@ -84,6 +84,11 @@ func check_target_layout(board: Board, pieces: PackedInt32Array) -> void:
 		var piece := board.targets[cell]
 		if piece == -1:
 			common += 1
+			var vertical := x in [7, 8] and y % 8 in [2, 3, 4, 5]
+			var horizontal := y in [7, 8] and x % 8 in [2, 3, 4, 5]
+			expect(vertical or horizontal, "common goal at middle of an inner seam")
+			var face := (1 if x == 7 else 3) if vertical else (2 if y == 7 else 0)
+			expect(bool(board.walls[cell] & (1 << face)), "common elbow lies along the seam")
 		else:
 			var quadrant := (x >> 3) + (y >> 3) * 2
 			colors[quadrant * 4 + piece] += 1
@@ -112,6 +117,7 @@ func check_wall_shapes(board: Board) -> int:
 	var seen := {}
 	var edge_halves := PackedInt32Array()
 	edge_halves.resize(8)
+	var stairs := {}
 	var corners: Array[Vector2i] = []
 	var orientations := PackedInt32Array()
 	orientations.resize(16)
@@ -140,22 +146,44 @@ func check_wall_shapes(board: Board) -> int:
 					attached = true
 			expect(attached, "single segment must join outer perimeter")
 		else:
-			expect(component.size() == 3, "interior wall is an isolated two-segment corner")
-			if component.size() == 3:
+			expect(component.size() in [3, 4], "only simple elbows or stairs")
+			var component_goals: Array[Vector2i] = []
+			if component.size() in [3, 4]:
 				for v in component:
 					expect(v.x > 0 and v.x < 16 and v.y > 0 and v.y < 16, "bend detached from perimeter")
 					if graph[v].size() == 2:
 						var leg: Vector2i = graph[v][0] - v
 						var other: Vector2i = graph[v][1] - v
-						expect(leg.x * other.x + leg.y * other.y == 0, "right angle at bend")
+						expect(leg.x * other.x + leg.y * other.y == 0, "right angle at each elbow")
 						# The inside target-sized square touches both legs.
 						var inside := v + (leg + other).min(Vector2i.ZERO)
 						corners.append(inside)
+						component_goals.append(inside)
 						var q := (inside.x >> 3) + 2 * (inside.y >> 3)
 						var dir := [3, 6, 12, 9].find(board.walls[inside.y * 16 + inside.x])
 						expect(dir >= 0, "two corner walls around inside square")
 						if dir >= 0:
 							orientations[4 * q + dir] += 1
+			if component.size() == 4:
+				var incident := 0
+				for vertex in component:
+					incident += graph[vertex].size()
+				expect(incident == 6, "exactly three distinct wall segments for two goals")
+				expect(component_goals.size() == 2, "two perpendicular bends on staircase")
+				if component_goals.size() == 2:
+					var left := component_goals[0].min(component_goals[1])
+					var right := left + Vector2i.RIGHT
+					expect(left in component_goals and right in component_goals, "adjacent left and right goal cells")
+					expect(board.walls[left.y * 16 + left.x] == 3 and board.walls[right.y * 16 + right.x] == 12, "left ㄱ and right ㄴ share the full divider")
+					var q := (component_goals[0].x >> 3) + 2 * (component_goals[0].y >> 3)
+					expect(not stairs.has(q), "one staircase per mirrored quadrant")
+					stairs[q] = true
+	var mirrored := {}
+	for cell in board.mirrors:
+		mirrored[((cell % 16) >> 3) + 2 * (cell >> 7)] = true
+	expect(stairs == mirrored and stairs.size() == board.mirrors.size(), "mirror and staircase quadrants coincide")
+	if not stairs.is_empty():
+		expect((stairs.has(0) or stairs.has(2)) and (stairs.has(1) or stairs.has(3)), "stairs on both halves")
 	expect(edge_halves.count(1) == 8, "one inward divider per outer half-edge")
 	var counts := PackedInt32Array([0, 0, 0, 0])
 	for corner in corners:
@@ -165,11 +193,11 @@ func check_wall_shapes(board: Board) -> int:
 			if neighbor != corner:
 				var gap := (neighbor - corner).abs()
 				nearest = mini(nearest, maxi(gap.x, gap.y))
-		expect(nearest >= 2 and nearest <= 4, "nearest elbow distance is 2 to 4 cells")
+		expect(nearest >= 1 and nearest <= 4, "nearest elbow within four cells")
 	for cell: int in board.targets:
 		expect(Vector2i(cell % 16, cell >> 4) in corners, "every goal inside an actual elbow")
 	expect(counts.count(4) + counts.count(5) == 4, "four to five corners per quadrant")
-	expect(corners.size() in range(17, 20), "17 to 19 corners on a full board")
+	expect(corners.size() == 17 and counts.count(5) == 1, "exactly one fifth elbow")
 	expect(not orientations.has(0), "each quadrant has all four bend orientations")
 	return corners.size()
 
@@ -295,10 +323,11 @@ func _initialize() -> void:
 	expect(not gen.guarantees_mobility(pocket), "reject isolated three-cell pocket")
 	expect(gen.guarantees_mobility(Board.new()), "open board guarantees mobility")
 	var rng := RandomNumberGenerator.new()
-	var elbow_counts: Dictionary = {}
+	var mixed_counts := {}
 	for layout_seed in 128:
 		rng.seed = layout_seed
-		var deal := gen.make_board(rng)
+		var rules: Generator.Rules = [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.MIXED][layout_seed % 3]
+		var deal := gen.make_board(rng, rules)
 		var sampled: Board = deal.board
 		check_no_crossing(sampled)
 		check_edge_access(sampled, deal.positions)
@@ -315,9 +344,28 @@ func _initialize() -> void:
 			for dir in 4:
 				sealed.add_wall(trap, dir)
 			expect(not gen.all_pieces_reach_edges(sealed, stranded), "reject deal with a trapped penguin")
-		elbow_counts[check_wall_shapes(sampled)] = true
-		check_mirrors(sampled)
-	expect(elbow_counts.size() == 3, "sampled all three full-board corner counts")
+		check_target_layout(sampled, deal.positions)
+		check_wall_shapes(sampled)
+		if rules == Generator.Rules.MIXED:
+			mixed_counts[sampled.mirrors.size()] = true
+		else:
+			expect(sampled.mirrors.size() == (2 if rules == Generator.Rules.MIRRORS else 0), "selected mirror rule")
+		if not sampled.mirrors.is_empty():
+			check_mirrors(sampled)
+	expect(mixed_counts.size() == 2, "mixed rules generate both types")
+	# Same fixed goal, two starting positions, independently certified minima.
+	rng.seed = 1014
+	var hard := gen.make_board(rng, Generator.Rules.BASIC)
+	var long_route := solver.solve(hard.board, hard.positions, 36, 1, 100000)
+	expect(long_route.get("minimum") == 11, "generated eleven-move classic puzzle")
+	if long_route.status == "solved":
+		long_route.goal_cell = 36
+		long_route.goal_piece = 1
+		replay(hard.board, hard.positions, long_route)
+		var moved: PackedInt32Array = hard.positions.duplicate()
+		var action: int = long_route.solution[0]
+		moved[action >> 2] = hard.board.stop(moved, action >> 2, action % 4)
+		expect(solver.solve(hard.board, moved, 36, 1, 100000).get("minimum") == 10, "first move changes same goal to ten moves")
 	var wall_sets: Dictionary = {}
 	for seed_value in [2, 5, 8, 23, 36, 41]:
 		rng.seed = seed_value

@@ -45,6 +45,7 @@ var map_modes: Control
 var original := false
 var course_index := 0
 var course_span := 6
+var classic_rules := Generator.Rules.MIXED
 var classic_session: Dictionary = {}
 
 
@@ -58,6 +59,10 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
+	%ClassicRules.add_item("1단계 · 반사판 없음", Generator.Rules.BASIC)
+	%ClassicRules.add_item("2단계 · 반사판과 계단", Generator.Rules.MIRRORS)
+	%ClassicRules.add_item("혼합 · 판마다 무작위", Generator.Rules.MIXED)
+	%ClassicRules.select(2)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%OriginalMode.pressed.connect(_show_original_menu)
 	OriginalRounds.Rank.load_index()
@@ -160,6 +165,7 @@ func _show_classic_menu(open: bool) -> void:
 	%PlayCourse.hide()
 	%OriginalMode.visible = not open
 	%FeverMode.visible = not open
+	%ClassicRules.visible = open
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
 	%Continue.visible = open
@@ -169,7 +175,7 @@ func _show_classic_menu(open: bool) -> void:
 	if not open:
 		%ClassicMode.grab_focus()
 	elif %Continue.disabled:
-		%Start.grab_focus()
+		%ClassicRules.grab_focus()
 	else:
 		%Continue.grab_focus()
 
@@ -177,6 +183,7 @@ func _show_classic_menu(open: bool) -> void:
 func _show_fever_menu() -> void:
 	_show_classic_menu(true)
 	%Title.text = "피버 모드"
+	%ClassicRules.hide()
 	%Continue.hide()
 	%Start.hide()
 	%FeverInfo.show()
@@ -212,6 +219,7 @@ func _show_original_menu() -> void:
 	_show_classic_menu(true)
 	%Title.text = "오리지널 모드"
 	%Start.hide()
+	%ClassicRules.hide()
 	%Continue.hide()
 	%BrowseMaps.show()
 	%Course.show()
@@ -301,6 +309,7 @@ func _continue_game() -> void:
 func _start_game() -> void:
 	if worker.is_started():
 		return
+	classic_rules = %ClassicRules.get_selected_id() as Generator.Rules
 	view.stop_goal_beacon()
 	view.board = null
 	view.positions.clear()
@@ -416,19 +425,19 @@ func _prepare(new_board: bool) -> void:
 	undo.disabled = true
 	hint.disabled = true
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
-			PackedInt32Array() if new_board else used_targets.duplicate()))
+			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules))
 	set_process(true)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
-		excluded: PackedInt32Array) -> Dictionary:
+		excluded: PackedInt32Array, rules: Generator.Rules) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
 	var puzzle: Dictionary
 	if new_board:
 		while puzzle.is_empty():
-			var layout: Dictionary = generator.make_board(local_rng)
+			var layout: Dictionary = generator.make_board(local_rng, rules)
 			board = layout.board
 			positions = layout.positions
 			puzzle = generator.make_puzzle(board, positions, local_rng)
@@ -514,6 +523,8 @@ func _open_round(result: Dictionary) -> void:
 func _refresh_round_hud() -> void:
 	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index, course_span) if original else 5]
 	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
+	if not original:
+		%Goal.text = "%d단계 %s" % [1 if view.board.mirrors.is_empty() else 2, "고난도" if minimum > 10 else "목표"]
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
