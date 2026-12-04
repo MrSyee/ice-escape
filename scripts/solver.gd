@@ -28,7 +28,7 @@ func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_bu
 	_route.clear()
 	for i in start.size():
 		if i == piece or piece < 0:
-			_distances.append(_relaxed_distances(i))
+			_distances.append(relaxed_distances(relaxed_predecessors(board, i), goal))
 		else:
 			_distances.append(PackedInt32Array())
 	var positions := start.duplicate()
@@ -59,33 +59,37 @@ func _lower_bound(positions: PackedInt32Array) -> int:
 
 # Relax the rules by allowing a stop at any traversed non-mirror cell.
 # This includes every real move, even those shortened by another piece.
-func _relaxed_distances(piece: int) -> PackedInt32Array:
+static func relaxed_predecessors(board: Board, piece: int) -> Array[PackedInt32Array]:
 	var before: Array[PackedInt32Array] = []
 	before.resize(256)
 	for origin in 256:
-		if _board.mirrors.has(origin):
+		if board.mirrors.has(origin):
 			continue
 		for initial in 4:
 			var cell := origin
 			var dir := initial
 			var visited_mirrors: Dictionary = {}
-			while (_board.walls[cell] & (1 << dir)) == 0:
+			while (board.walls[cell] & (1 << dir)) == 0:
 				cell += int(STEPS[dir])
-				if _board.mirrors.has(cell):
+				if board.mirrors.has(cell):
 					var key := cell * 4 + dir
 					if visited_mirrors.has(key):
 						break
 					visited_mirrors[key] = true
-					var mirror: int = _board.mirrors[cell]
+					var mirror: int = board.mirrors[cell]
 					if mirror >> 1 != piece:
 						dir ^= 1 if (mirror & 1) == 0 else 3
 				else:
 					before[cell].append(origin)
+	return before
+
+
+static func relaxed_distances(before: Array[PackedInt32Array], goal: int) -> PackedInt32Array:
 	var distance := PackedInt32Array()
 	distance.resize(256)
 	distance.fill(UNREACHABLE)
-	distance[_goal] = 0
-	var queue := PackedInt32Array([_goal])
+	distance[goal] = 0
+	var queue := PackedInt32Array([goal])
 	var cursor := 0
 	while cursor < queue.size():
 		var dest := queue[cursor]

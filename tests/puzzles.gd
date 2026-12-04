@@ -353,15 +353,21 @@ func _initialize() -> void:
 		if not sampled.mirrors.is_empty():
 			check_mirrors(sampled)
 	expect(mixed_counts.size() == 2, "mixed rules generate both types")
-	# Same fixed goal, two starting positions, independently certified minima.
-	rng.seed = 1014
-	var records: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/classic-hard.json"))
-	for record: Dictionary in records:
-		var sample := preload("res://scripts/difficulty.gd").restore_round(record)
+	var hard_walls := {}
+	for seed_value in [102, 103, 109]:
+		rng.seed = seed_value
+		var sample := gen.make_hard_board(rng)
 		var puzzle: Dictionary = sample.puzzle
 		var verified := solver.solve(sample.board, sample.positions, puzzle.goal_cell, puzzle.goal_piece, 150000)
-		expect(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 11, "hard minimum")
+		expect(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 11, "generated hard minimum")
+		expect(sample.board.hard and not hard_walls.has(sample.board.walls), "fresh hard geometry")
+		hard_walls[sample.board.walls] = true
+		check_target_layout(sample.board, sample.positions)
+		check_wall_shapes(sample.board)
+		check_edge_access(sample.board, sample.positions)
 		replay(sample.board, sample.positions, puzzle)
+	# Same fixed goal, two starting positions, independently certified minima.
+	rng.seed = 1014
 	var hard := gen.make_board(rng, Generator.Rules.BASIC)
 	var long_route := solver.solve(hard.board, hard.positions, 36, 1, 100000)
 	expect(long_route.get("minimum") == 11, "generated eleven-move classic puzzle")

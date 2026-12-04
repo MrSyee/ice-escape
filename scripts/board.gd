@@ -9,7 +9,7 @@ var targets: Dictionary[int, int] = {}
 var walls := PackedInt32Array()
 # color * 2 + orientation: 0 is /, 1 is backslash.
 var mirrors: Dictionary[int, int] = {}
-var hard_variant := -1
+var hard := false
 
 
 # Fixed boards occupy the top-left of the same 16-column coordinate space.

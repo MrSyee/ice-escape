@@ -87,6 +87,7 @@ func run() -> void:
 		for i in 4:
 			check(options.get_item_text(i) == ["1단계", "2단계", "3단계", "혼합"][i], "short classic labels")
 		options.select(options.get_item_index(setting))
+		game.rng.seed = 3845
 		game.get_node("%Start").pressed.emit()
 		if not await idle():
 			finish()
@@ -95,6 +96,12 @@ func run() -> void:
 		check(not view.show_goal_candidates, "only the active classic goal is drawn")
 		if setting == game.Generator.Rules.HARD:
 			check(game.minimum >= 11 and game.get_node("%Goal").text == "3단계", "hard round")
+			var used := PackedInt32Array(view.board.targets.keys())
+			used.remove_at(used.find(view.goal_cell))
+			var continued: Dictionary = game._build(false, view.board, view.positions, 103,
+					used, game.Generator.Rules.MIXED)
+			check(continued.board == view.board and continued.positions == view.positions
+					and continued.puzzle.goal_cell == view.goal_cell, "keep board and positions for a verified unused hard goal")
 			for action: int in game.initial_solution:
 				if not await move(action >> 2, action % 4):
 					finish()

@@ -31,6 +31,7 @@ var hint_cancel: Semaphore
 var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
+var generation_cancel := Semaphore.new()
 var original_tier := 0
 var round_number := 1
 var board_number := 0
@@ -442,24 +443,19 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 	if rules == Generator.Rules.MIXED:
 		if new_board:
 			rules = local_rng.randi_range(Generator.Rules.BASIC, Generator.Rules.HARD) as Generator.Rules
-		elif board.hard_variant >= 0:
+		elif board.hard:
 			rules = Generator.Rules.HARD
 		else:
 			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
 	if rules == Generator.Rules.HARD:
 		if not new_board:
-			puzzle = generator.make_puzzle(board, positions, local_rng, 24000, excluded, Generator.HARD_MINIMUM)
+			puzzle = generator.make_puzzle(board, positions, local_rng, Generator.HARD_SEARCH_BUDGET,
+					excluded, Generator.HARD_MINIMUM)
 			if not puzzle.is_empty():
 				return {"board": board, "positions": positions, "puzzle": puzzle, "new": false}
-		var records: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/classic-hard.json"))
-		var previous: int = -1 if board == null else board.hard_variant
-		var variant := local_rng.randi_range(0, records.size() - 1 if previous < 0 else records.size() - 2)
-		if previous >= 0 and variant >= previous:
-			variant += 1
-		var hard := OriginalRounds.Rank.restore_round(records[variant])
-		hard.board.hard_variant = variant
-		hard.new = new_board
-		return hard
+		var result := generator.make_hard_board(local_rng, generation_cancel)
+		result.new = new_board
+		return result
 	if new_board:
 		while puzzle.is_empty():
 			var layout: Dictionary = generator.make_board(local_rng, rules)
@@ -552,7 +548,7 @@ func _refresh_round_hud() -> void:
 	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
 	if not original:
 		var tier := 1 if view.board.mirrors.is_empty() else 2
-		%Goal.text = "%d단계" % (3 if view.board.hard_variant >= 0 else tier)
+		%Goal.text = "%d단계" % (3 if view.board.hard else tier)
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
@@ -721,6 +717,7 @@ func _restart_round() -> void:
 
 
 func _exit_tree() -> void:
+	generation_cancel.post()
 	$Music.stop()
 	$Sound.stop()
 	if hint_cancel != null:

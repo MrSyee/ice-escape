@@ -6,6 +6,7 @@ const Solver = preload("res://scripts/solver.gd")
 
 enum Rules { MIXED, BASIC, MIRRORS, HARD }
 const HARD_MINIMUM := 11
+const HARD_SEARCH_BUDGET := 48000
 
 
 func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionary:
@@ -24,6 +25,72 @@ func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionar
 		if all_pieces_reach_edges(board, pieces):
 			return {"board": board, "positions": pieces}
 	return {}
+
+
+func make_hard_board(rng: RandomNumberGenerator, cancel: Semaphore = null) -> Dictionary:
+	while cancel == null or not cancel.try_wait():
+		var layout := make_board(rng, Rules.MIXED)
+		var result := _hard_opening(layout.board, layout.positions, rng)
+		if not result.is_empty():
+			result.board.hard = true
+			return result
+	return {}
+
+
+# Favor starts that take many turns even when a penguin can stop anywhere.
+# Only the full solver decides whether the five-piece position qualifies.
+func _hard_opening(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator) -> Dictionary:
+	var candidates: Array[Vector3i] = []
+	var paths_by_piece := {}
+	for goal: int in board.targets:
+		var piece := board.targets[goal]
+		if piece < 0:
+			continue
+		var mover := 0 if board.mirrors.is_empty() else piece
+		if not paths_by_piece.has(mover):
+			paths_by_piece[mover] = Solver.relaxed_predecessors(board, mover)
+		var distance := Solver.relaxed_distances(paths_by_piece[mover], goal)
+		for cell in distance.size():
+			if distance[cell] < 7 or distance[cell] == Solver.UNREACHABLE:
+				continue
+			if board.targets.has(cell) or board.mirrors.has(cell) or positions.has(cell):
+				continue
+			candidates.append(Vector3i(distance[cell] * 256 + rng.randi_range(0, 255), goal, cell))
+	candidates.sort()
+	var solver := Solver.new()
+	for pick in mini(8, candidates.size()):
+		var candidate := candidates[candidates.size() - 1 - pick]
+		var goal := candidate.y
+		var piece := board.targets[goal]
+		var state := positions.duplicate()
+		state[piece] = candidate.z
+		if _has_short_solo_route(board, state, goal, piece) or not all_pieces_reach_edges(board, state):
+			continue
+		var puzzle := solver.solve(board, state, goal, piece, HARD_SEARCH_BUDGET)
+		if puzzle.get("minimum", 0) >= HARD_MINIMUM:
+			puzzle.goal_cell = goal
+			puzzle.goal_piece = piece
+			return {"board": board, "positions": state, "puzzle": puzzle}
+	return {}
+
+
+func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, piece: int) -> bool:
+	var positions := state.duplicate()
+	var frontier := PackedInt32Array([positions[piece]])
+	var visited := {positions[piece]: true}
+	for depth in HARD_MINIMUM - 1:
+		var next := PackedInt32Array()
+		for cell in frontier:
+			positions[piece] = cell
+			for dir in 4:
+				var dest := board.stop(positions, piece, dir)
+				if dest == goal:
+					return true
+				if dest >= 0 and not visited.has(dest):
+					visited[dest] = true
+					next.append(dest)
+		frontier = next
+	return false
 
 
 func all_pieces_reach_edges(board: Board, pieces: PackedInt32Array) -> bool:
