@@ -449,12 +449,7 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			rules = Generator.Rules.HARD
 		else:
 			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
-	if rules == Generator.Rules.HARD:
-		if not new_board:
-			puzzle = generator.make_puzzle(board, positions, local_rng, Generator.HARD_SEARCH_BUDGET,
-					excluded, Generator.HARD_MINIMUM)
-			if not puzzle.is_empty():
-				return {"board": board, "positions": positions, "puzzle": puzzle, "new": false}
+	if new_board and rules == Generator.Rules.HARD:
 		var result := hard_store.prepare(local_rng, generation_cancel)
 		while not result.is_empty() and not hard_store.claim(result.board):
 			result = hard_store.prepare(local_rng, generation_cancel)
@@ -467,8 +462,9 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			positions = layout.positions
 			puzzle = generator.make_puzzle(board, positions, local_rng, 2400, excluded, 1, Generator.HARD_MINIMUM - 1)
 	else:
+		var max_moves := Solver.MAX_MOVES if rules == Generator.Rules.HARD else Generator.HARD_MINIMUM - 1
 		for budget in [2400, 24000]:
-			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, Generator.HARD_MINIMUM - 1)
+			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, max_moves)
 			if not puzzle.is_empty():
 				break
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}

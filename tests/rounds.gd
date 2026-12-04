@@ -100,20 +100,24 @@ func run() -> void:
 		if setting == game.Generator.Rules.HARD:
 			check(game.minimum >= 11 and game.get_node("%Goal").text == "3단계", "hard round")
 			check(game.next_hard_board.is_started(), "hard reserve starts during play")
-			var used := PackedInt32Array(view.board.targets.keys())
-			used.remove_at(used.find(view.goal_cell))
-			var continued: Dictionary = game._build(false, view.board, view.positions, 103,
-					used, game.Generator.Rules.MIXED)
-			check(continued.board == view.board and continued.positions == view.positions
-					and continued.puzzle.goal_cell == view.goal_cell, "keep board and positions for a verified unused hard goal")
-			check(game.next_hard_board.is_started(), "same-board continuation keeps reserve")
-			for action: int in game.initial_solution:
-				if not await move(action >> 2, action % 4):
-					finish()
-					return
-			check(game.clear_result.visible, "hard round completed")
-			# Exhaust this board's exits so the next button must take the reserve.
-			game.used_targets = PackedInt32Array(view.board.targets.keys())
+			var first_board = view.board
+			var goals := PackedInt32Array()
+			for round_id in range(1, 6):
+				check(view.board == first_board and game.round_number == round_id, "retain hard board for five rounds")
+				check(not goals.has(view.goal_cell), "fresh goal on the same board")
+				goals.append(view.goal_cell)
+				for action: int in game.initial_solution:
+					if not await move(action >> 2, action % 4):
+						finish()
+						return
+				check(game.clear_result.visible, "hard round completed")
+				if round_id < 5:
+					var end_positions: PackedInt32Array = view.positions.duplicate()
+					game.next_round.pressed.emit()
+					if not await idle():
+						finish()
+						return
+					check(game.start_positions == end_positions, "carry all five penguins into next round")
 			var deadline := Time.get_ticks_msec() + 20000
 			while game.hard_store.available().size() < 3 and Time.get_ticks_msec() < deadline:
 				await process_frame
@@ -138,7 +142,7 @@ func run() -> void:
 			if not await idle():
 				finish()
 				return
-			check(game.round_number == 2 and game.minimum >= 11, "next hard round")
+			check(game.board_number == 2 and game.round_number == 1 and game.minimum >= 11, "next hard opening")
 		if setting == game.Generator.Rules.BASIC:
 			check(view.board.mirrors.is_empty(), "basic board has no mirrors")
 			# Changing the new-game selector cannot change the continued session.
