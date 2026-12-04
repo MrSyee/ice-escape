@@ -41,7 +41,9 @@ func run() -> void:
 	display.add_child(canvas)
 	canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	resize_tablet(requested)
+	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
+	game.hard_store.directory = reserve_dir.get_current_dir()
 	canvas.add_child(game)
 	game.get_node("%Start").pressed.emit()
 	view = game.view

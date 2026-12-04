@@ -104,7 +104,9 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 
 func run() -> void:
 	var begin := Time.get_ticks_msec()
+	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
+	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
 	var args := OS.get_cmdline_user_args()
 	if args.size() == 2 and args[0] == "pace":

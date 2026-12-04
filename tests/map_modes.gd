@@ -63,7 +63,9 @@ func finish_pause(expected: int) -> void:
 
 
 func run() -> void:
+	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
+	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
 	press(game,"OriginalMode")
 	press(game,"BrowseMaps")

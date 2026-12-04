@@ -19,7 +19,9 @@ static func reported_board() -> Dictionary:
 
 func run() -> void:
 	root.size = Vector2i(480, 800)
+	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
+	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
 	game.get_node("%Start").pressed.emit()
 	view = game.view

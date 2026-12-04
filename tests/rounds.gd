@@ -77,7 +77,9 @@ func move(piece: int, dir: int) -> bool:
 
 func run() -> void:
 	root.size = Vector2i(480, 800)
+	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
+	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
 	view = game.view
 	check(game.next_hard_board.is_started() and game.board_number == 0, "first hard board prepares in main menu")
@@ -116,6 +118,12 @@ func run() -> void:
 			while game.next_hard_board.is_alive() and Time.get_ticks_msec() < deadline:
 				await process_frame
 			check(not game.next_hard_board.is_alive(), "next hard board verified in advance")
+			var reopened := preload("res://scripts/hard_reserve.gd").new(reserve_dir.get_current_dir())
+			var cancelled := Semaphore.new()
+			cancelled.post()
+			var saved := reopened.prepare(game.rng, cancelled)
+			check(not saved.is_empty(), "verified reserve survives reopening without generation")
+			check(not reopened.claim(view.board), "played geometry remains excluded after reopening")
 			var previous_board = view.board
 			var began := Time.get_ticks_msec()
 			game.next_round.pressed.emit()
@@ -124,6 +132,9 @@ func run() -> void:
 			check(view.board != previous_board, "ready reserve delivered before drop animation finishes")
 			print("Ready hard board handoff: %d ms" % (Time.get_ticks_msec() - began))
 			check(game.next_hard_board.is_started(), "reserve refilled after consumption")
+			check(not saved.is_empty() and saved.board.walls == view.board.walls
+					and saved.positions == game.start_positions and saved.puzzle.solution == game.initial_solution,
+					"saved opening retains its layout, pieces and certified route")
 			if not await idle():
 				finish()
 				return

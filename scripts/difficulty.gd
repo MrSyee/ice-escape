@@ -62,7 +62,10 @@ static func can_solve_alone(board: Board, start: PackedInt32Array, goal: int, pi
 
 
 static func classic_round(variant: int) -> Dictionary:
-	var record: Dictionary = classics[variant]
+	return restore_round(classics[variant])
+
+
+static func restore_round(record: Dictionary) -> Dictionary:
 	var board := Board.new()
 	board.walls = PackedInt32Array(record.walls)
 	for cell: String in record.targets:

@@ -33,6 +33,7 @@ var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
 # A finished thread keeps its verified board until a transition takes it.
 var next_hard_board := Thread.new()
+var hard_store := preload("res://scripts/hard_reserve.gd").new()
 var generation_cancel := Semaphore.new()
 var original_tier := 0
 var round_number := 1
@@ -460,7 +461,9 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 		if reserve != null and reserve.is_started():
 			result = reserve.wait_to_finish()
 		else:
-			result = generator.make_hard_board(local_rng, generation_cancel)
+			result = hard_store.prepare(local_rng, generation_cancel)
+		while not result.is_empty() and not hard_store.claim(result.board):
+			result = hard_store.prepare(local_rng, generation_cancel)
 		result.new = new_board
 		return result
 	if new_board:
@@ -485,7 +488,7 @@ func _prepare_hard_reserve() -> void:
 func _generate_reserved_board(seed_value: int) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
-	return Generator.new().make_hard_board(local_rng, generation_cancel)
+	return hard_store.prepare(local_rng, generation_cancel)
 
 
 func _process(_delta: float) -> void:
