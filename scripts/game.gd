@@ -31,7 +31,9 @@ var hint_cancel: Semaphore
 var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
-# A finished thread keeps its verified board until a transition takes it.
+var refill_wakeup := Semaphore.new()
+var stop_refill := Semaphore.new()
+var refill_cancel := Semaphore.new()
 var next_hard_board := Thread.new()
 var hard_store := preload("res://scripts/hard_reserve.gd").new()
 var generation_cancel := Semaphore.new()
@@ -434,12 +436,12 @@ func _prepare(new_board: bool) -> void:
 	undo.disabled = true
 	hint.disabled = true
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
-			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, next_hard_board))
+			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules))
 	set_process(true)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
-		excluded: PackedInt32Array, rules: Generator.Rules, reserve: Thread = null) -> Dictionary:
+		excluded: PackedInt32Array, rules: Generator.Rules) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
@@ -457,11 +459,7 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 					excluded, Generator.HARD_MINIMUM)
 			if not puzzle.is_empty():
 				return {"board": board, "positions": positions, "puzzle": puzzle, "new": false}
-		var result: Dictionary
-		if reserve != null and reserve.is_started():
-			result = reserve.wait_to_finish()
-		else:
-			result = hard_store.prepare(local_rng, generation_cancel)
+		var result := hard_store.prepare(local_rng, generation_cancel)
 		while not result.is_empty() and not hard_store.claim(result.board):
 			result = hard_store.prepare(local_rng, generation_cancel)
 		result.new = new_board
@@ -482,13 +480,18 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 
 func _prepare_hard_reserve() -> void:
 	if not next_hard_board.is_started():
-		next_hard_board.start(_generate_reserved_board.bind(rng.randi()), Thread.PRIORITY_LOW)
+		next_hard_board.start(_refill_boards.bind(rng.randi()), Thread.PRIORITY_LOW)
+	refill_wakeup.post()
 
 
-func _generate_reserved_board(seed_value: int) -> Dictionary:
+func _refill_boards(seed_value: int) -> void:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
-	return hard_store.prepare(local_rng, generation_cancel)
+	while true:
+		refill_wakeup.wait()
+		if stop_refill.try_wait():
+			return
+		hard_store.refill(local_rng, refill_cancel)
 
 
 func _process(_delta: float) -> void:
@@ -740,6 +743,9 @@ func _restart_round() -> void:
 
 
 func _exit_tree() -> void:
+	stop_refill.post()
+	refill_cancel.post()
+	refill_wakeup.post()
 	generation_cancel.post()
 	$Music.stop()
 	$Sound.stop()

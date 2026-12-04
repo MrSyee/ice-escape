@@ -103,7 +103,7 @@ func run() -> void:
 			var used := PackedInt32Array(view.board.targets.keys())
 			used.remove_at(used.find(view.goal_cell))
 			var continued: Dictionary = game._build(false, view.board, view.positions, 103,
-					used, game.Generator.Rules.MIXED, game.next_hard_board)
+					used, game.Generator.Rules.MIXED)
 			check(continued.board == view.board and continued.positions == view.positions
 					and continued.puzzle.goal_cell == view.goal_cell, "keep board and positions for a verified unused hard goal")
 			check(game.next_hard_board.is_started(), "same-board continuation keeps reserve")
@@ -115,9 +115,9 @@ func run() -> void:
 			# Exhaust this board's exits so the next button must take the reserve.
 			game.used_targets = PackedInt32Array(view.board.targets.keys())
 			var deadline := Time.get_ticks_msec() + 20000
-			while game.next_hard_board.is_alive() and Time.get_ticks_msec() < deadline:
+			while game.hard_store.available().size() < 3 and Time.get_ticks_msec() < deadline:
 				await process_frame
-			check(not game.next_hard_board.is_alive(), "next hard board verified in advance")
+			check(game.hard_store.available().size() == 3, "three ready boards before transition")
 			var reopened := preload("res://scripts/hard_reserve.gd").new(reserve_dir.get_current_dir())
 			var cancelled := Semaphore.new()
 			cancelled.post()
