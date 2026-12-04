@@ -99,6 +99,29 @@ corner_radius_top_right = 15
 corner_radius_bottom_left = 15
 corner_radius_bottom_right = 15
 
+[sub_resource type="ButtonGroup" id="ClassicSelection"]
+
+[sub_resource type="StyleBoxFlat" id="SelectedTier"]
+bg_color = Color(0.075, 0.32, 0.35, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[sub_resource type="StyleBoxFlat" id="MenuCard"]
+content_margin_left = 24.0
+content_margin_right = 24.0
+content_margin_top = 22.0
+content_margin_bottom = 20.0
+bg_color = Color(1, 0.978, 0.917, 0.97)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+shadow_color = Color(0.10, 0.21, 0.24, 0.2)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
 [sub_resource type="Theme" id="GameTheme"]
 default_font = ExtResource("jua")
 default_font_size = 18
@@ -299,42 +322,38 @@ color = Color(0.9529, 0.9255, 0.8588, 1)
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+texture = ExtResource("snow")
 expand_mode = 1
 stretch_mode = 6
 
 [node name="Center" type="CenterContainer" parent="MainMenu"]
 anchor_right = 1.0
-anchor_top = 0.10
-anchor_bottom = 0.50
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Content" type="VBoxContainer" parent="MainMenu/Center"]
-custom_minimum_size = Vector2(210, 0)
-theme_override_constants/separation = 14
+[node name="Card" type="PanelContainer" parent="MainMenu/Center"]
+theme_override_styles/panel = SubResource("MenuCard")
 
-[node name="Mascot" type="TextureRect" parent="MainMenu/Center/Content"]
-custom_minimum_size = Vector2(0, 96)
+[node name="Buttons" type="VBoxContainer" parent="MainMenu/Center/Card"]
+custom_minimum_size = Vector2(302, 0)
+theme_override_constants/separation = 10
+
+[node name="Mascot" type="TextureRect" parent="MainMenu/Center/Card/Buttons"]
+custom_minimum_size = Vector2(0, 64)
 texture = ExtResource("penguin")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Title" type="Label" parent="MainMenu/Center/Content"]
+[node name="Title" type="Label" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
-theme_override_font_sizes/font_size = 52
+custom_minimum_size = Vector2(0, 64)
+theme_override_font_sizes/font_size = 41
 horizontal_alignment = 1
+vertical_alignment = 1
 text = "빙판 탈출"
 
-[node name="Actions" type="CenterContainer" parent="MainMenu"]
-anchor_top = 0.55
-anchor_right = 1.0
-anchor_bottom = 0.92
-
-[node name="Buttons" type="VBoxContainer" parent="MainMenu/Actions"]
-custom_minimum_size = Vector2(210, 0)
-theme_override_constants/separation = 14
-
-[node name="ClassicMode" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="ClassicMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
@@ -342,74 +361,117 @@ text = "클래식 모드"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="OriginalMode" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="OriginalMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 text = "오리지널 모드"
 
-[node name="FeverMode" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="FeverMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 text = "피버 모드"
 
-[node name="Course" type="OptionButton" parent="MainMenu/Actions/Buttons"]
+[node name="Course" type="OptionButton" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
 tooltip_text = "플레이할 코스나 모양을 골라요"
 
-[node name="CourseSize" type="OptionButton" parent="MainMenu/Actions/Buttons"]
+[node name="CourseSize" type="OptionButton" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
 
-[node name="PlayCourse" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="PlayCourse" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
 text = "시작"
 
-[node name="BrowseMaps" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="BrowseMaps" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
 text = "맵 둘러보기"
 
-[node name="FeverStart" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="FeverStart" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
 text = "1분 도전 시작"
 
-[node name="FeverInfo" type="Label" parent="MainMenu/Actions/Buttons"]
+[node name="FeverInfo" type="Label" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 horizontal_alignment = 1
 text = "일반판 2개를 깨면 다음 단계로 올라가요.
 7점을 모으면 6초 동안 피버 타임!"
 
-[node name="MainOptions" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="MainOptions" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "옵션"
 
-[node name="ClassicRules" type="OptionButton" parent="MainMenu/Actions/Buttons"]
+[node name="ClassicRules" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(240, 48)
+theme_override_constants/separation = 6
 
-[node name="Continue" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="Basic" type="Button" parent="MainMenu/Center/Card/Buttons/ClassicRules"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("ClassicSelection")
+text = "1단계"
+theme_override_styles/pressed = SubResource("SelectedTier")
+theme_override_styles/hover_pressed = SubResource("SelectedTier")
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+
+[node name="Mirrors" type="Button" parent="MainMenu/Center/Card/Buttons/ClassicRules"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("ClassicSelection")
+text = "2단계"
+theme_override_styles/pressed = SubResource("SelectedTier")
+theme_override_styles/hover_pressed = SubResource("SelectedTier")
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+
+[node name="Hard" type="Button" parent="MainMenu/Center/Card/Buttons/ClassicRules"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("ClassicSelection")
+text = "3단계"
+theme_override_styles/pressed = SubResource("SelectedTier")
+theme_override_styles/hover_pressed = SubResource("SelectedTier")
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+
+[node name="Mixed" type="Button" parent="MainMenu/Center/Card/Buttons/ClassicRules"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+toggle_mode = true
+button_group = SubResource("ClassicSelection")
+text = "혼합"
+theme_override_styles/pressed = SubResource("SelectedTier")
+theme_override_styles/hover_pressed = SubResource("SelectedTier")
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+button_pressed = true
+
+[node name="Continue" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 disabled = true
 text = "이어서 하기"
-theme_override_styles/normal = SubResource("Gold")
-theme_override_styles/hover = SubResource("Gold")
 
-[node name="Start" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="Start" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -418,7 +480,7 @@ text = "새로 하기"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="ModeBack" type="Button" parent="MainMenu/Actions/Buttons"]
+[node name="ModeBack" type="Button" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)

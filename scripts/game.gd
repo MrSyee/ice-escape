@@ -51,6 +51,7 @@ var map_modes: Control
 var original := false
 var course_index := 0
 var course_span := 6
+const RULE_CHOICES := [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.HARD, Generator.Rules.MIXED]
 var classic_rules := Generator.Rules.MIXED
 var classic_session: Dictionary = {}
 
@@ -65,11 +66,6 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
-	%ClassicRules.add_item("1단계", Generator.Rules.BASIC)
-	%ClassicRules.add_item("2단계", Generator.Rules.MIRRORS)
-	%ClassicRules.add_item("3단계", Generator.Rules.HARD)
-	%ClassicRules.add_item("혼합", Generator.Rules.MIXED)
-	%ClassicRules.select(%ClassicRules.get_item_index(Generator.Rules.MIXED))
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%OriginalMode.pressed.connect(_show_original_menu)
 	OriginalRounds.Rank.load_index()
@@ -176,14 +172,14 @@ func _show_classic_menu(open: bool) -> void:
 	%ClassicRules.visible = open
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
-	%Continue.visible = open
+	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
 	%Continue.disabled = board_number == 0
 	if not open:
 		%ClassicMode.grab_focus()
 	elif %Continue.disabled:
-		%ClassicRules.grab_focus()
+		%ClassicRules/Mixed.button_group.get_pressed_button().grab_focus()
 	else:
 		%Continue.grab_focus()
 
@@ -320,7 +316,7 @@ func _start_game() -> void:
 	if worker.is_started():
 		return
 	view.show_goal_candidates = false
-	classic_rules = %ClassicRules.get_selected_id() as Generator.Rules
+	classic_rules = RULE_CHOICES[%ClassicRules/Mixed.button_group.get_pressed_button().get_index()] as Generator.Rules
 	view.stop_goal_beacon()
 	view.board = null
 	view.positions.clear()

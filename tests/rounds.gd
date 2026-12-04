@@ -83,13 +83,13 @@ func run() -> void:
 	root.add_child(game)
 	view = game.view
 	check(game.next_hard_board.is_started() and game.board_number == 0, "first hard board prepares in main menu")
-	var options: OptionButton = game.get_node("%ClassicRules")
+	var options: HBoxContainer = game.get_node("%ClassicRules")
 	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.HARD, game.Generator.Rules.BASIC]:
 		game.get_node("%ClassicMode").pressed.emit()
-		check(options.is_visible_in_tree() and options.item_count == 4, "classic menu has four choices")
+		check(options.is_visible_in_tree() and options.get_child_count() == 4, "classic menu has four choices")
 		for i in 4:
-			check(options.get_item_text(i) == ["1단계", "2단계", "3단계", "혼합"][i], "short classic labels")
-		options.select(options.get_item_index(setting))
+			check(options.get_child(i).text == ["1단계", "2단계", "3단계", "혼합"][i], "short classic labels")
+		options.get_child(game.RULE_CHOICES.find(setting)).button_pressed = true
 		game.rng.seed = 3845
 		game.get_node("%Start").pressed.emit()
 		if not await idle():
@@ -145,7 +145,7 @@ func run() -> void:
 			var old_board = view.board
 			game._return_to_menu()
 			game.get_node("%ClassicMode").pressed.emit()
-			options.select(options.get_item_index(game.Generator.Rules.MIRRORS))
+			options.get_node("Mirrors").button_pressed = true
 			game.get_node("%Continue").pressed.emit()
 			check(view.board == old_board and game.classic_rules == setting, "continue retains rules")
 		else:
