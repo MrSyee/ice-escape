@@ -355,6 +355,13 @@ func _initialize() -> void:
 	expect(mixed_counts.size() == 2, "mixed rules generate both types")
 	# Same fixed goal, two starting positions, independently certified minima.
 	rng.seed = 1014
+	var records: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/classic-hard.json"))
+	for record: Dictionary in records:
+		var sample := preload("res://scripts/difficulty.gd").restore_round(record)
+		var puzzle: Dictionary = sample.puzzle
+		var verified := solver.solve(sample.board, sample.positions, puzzle.goal_cell, puzzle.goal_piece, 150000)
+		expect(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 11, "hard minimum")
+		replay(sample.board, sample.positions, puzzle)
 	var hard := gen.make_board(rng, Generator.Rules.BASIC)
 	var long_route := solver.solve(hard.board, hard.positions, 36, 1, 100000)
 	expect(long_route.get("minimum") == 11, "generated eleven-move classic puzzle")

@@ -398,7 +398,6 @@ text = "옵션"
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
-tooltip_text = "새로 시작할 클래식 판의 규칙"
 
 [node name="Continue" type="Button" parent="MainMenu/Actions/Buttons"]
 unique_name_in_owner = true

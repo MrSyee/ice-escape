@@ -59,10 +59,11 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
-	%ClassicRules.add_item("1단계 · 반사판 없음", Generator.Rules.BASIC)
-	%ClassicRules.add_item("2단계 · 반사판과 계단", Generator.Rules.MIRRORS)
-	%ClassicRules.add_item("혼합 · 판마다 무작위", Generator.Rules.MIXED)
-	%ClassicRules.select(2)
+	%ClassicRules.add_item("1단계", Generator.Rules.BASIC)
+	%ClassicRules.add_item("2단계", Generator.Rules.MIRRORS)
+	%ClassicRules.add_item("3단계", Generator.Rules.HARD)
+	%ClassicRules.add_item("혼합", Generator.Rules.MIXED)
+	%ClassicRules.select(%ClassicRules.get_item_index(Generator.Rules.MIXED))
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%OriginalMode.pressed.connect(_show_original_menu)
 	OriginalRounds.Rank.load_index()
@@ -259,6 +260,7 @@ func _start_original() -> void:
 	course_index = %Course.get_selected_id()
 	course_span = %CourseSize.get_selected_id()
 	original = true
+	view.show_goal_candidates = true
 	board_number = 0
 	view.selected = -1
 	_show_game()
@@ -267,6 +269,7 @@ func _start_original() -> void:
 
 func _leave_original() -> void:
 	original = false
+	view.show_goal_candidates = false
 	view.stop_goal_beacon()
 	board_number = 0
 	next_round.text = "다음 ▸"
@@ -309,6 +312,7 @@ func _continue_game() -> void:
 func _start_game() -> void:
 	if worker.is_started():
 		return
+	view.show_goal_candidates = false
 	classic_rules = %ClassicRules.get_selected_id() as Generator.Rules
 	view.stop_goal_beacon()
 	view.board = null
@@ -435,15 +439,36 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 	local_rng.seed = seed_value
 	var generator := Generator.new()
 	var puzzle: Dictionary
+	if rules == Generator.Rules.MIXED:
+		if new_board:
+			rules = local_rng.randi_range(Generator.Rules.BASIC, Generator.Rules.HARD) as Generator.Rules
+		elif board.hard_variant >= 0:
+			rules = Generator.Rules.HARD
+		else:
+			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
+	if rules == Generator.Rules.HARD:
+		if not new_board:
+			puzzle = generator.make_puzzle(board, positions, local_rng, 24000, excluded, Generator.HARD_MINIMUM)
+			if not puzzle.is_empty():
+				return {"board": board, "positions": positions, "puzzle": puzzle, "new": false}
+		var records: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/classic-hard.json"))
+		var previous: int = -1 if board == null else board.hard_variant
+		var variant := local_rng.randi_range(0, records.size() - 1 if previous < 0 else records.size() - 2)
+		if previous >= 0 and variant >= previous:
+			variant += 1
+		var hard := OriginalRounds.Rank.restore_round(records[variant])
+		hard.board.hard_variant = variant
+		hard.new = new_board
+		return hard
 	if new_board:
 		while puzzle.is_empty():
 			var layout: Dictionary = generator.make_board(local_rng, rules)
 			board = layout.board
 			positions = layout.positions
-			puzzle = generator.make_puzzle(board, positions, local_rng)
+			puzzle = generator.make_puzzle(board, positions, local_rng, 2400, excluded, 1, Generator.HARD_MINIMUM - 1)
 	else:
 		for budget in [2400, 24000]:
-			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded)
+			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, Generator.HARD_MINIMUM - 1)
 			if not puzzle.is_empty():
 				break
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
@@ -484,8 +509,10 @@ func _open_round(result: Dictionary) -> void:
 		view.start_goal_beacon()
 		%NoNextGoal.popup_centered()
 		return
-	if result.new:
+	var changed_board: bool = view.board != result.board
+	if changed_board or result.new:
 		used_targets.clear()
+	if result.new:
 		board_number += 1
 		round_number = 1
 	else:
@@ -505,7 +532,7 @@ func _open_round(result: Dictionary) -> void:
 	moves = 0
 	_refresh_round_hud()
 	view.queue_redraw()
-	if result.new or original:
+	if changed_board or result.new or original:
 		view.locked = true
 		restart.disabled = true
 		hint.disabled = true
@@ -524,7 +551,8 @@ func _refresh_round_hud() -> void:
 	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index, course_span) if original else 5]
 	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
 	if not original:
-		%Goal.text = "%d단계 %s" % [1 if view.board.mirrors.is_empty() else 2, "고난도" if minimum > 10 else "목표"]
+		var tier := 1 if view.board.mirrors.is_empty() else 2
+		%Goal.text = "%d단계" % (3 if view.board.hard_variant >= 0 else tier)
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"

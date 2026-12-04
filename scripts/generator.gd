@@ -4,7 +4,8 @@ const Board = preload("res://scripts/board.gd")
 const Solver = preload("res://scripts/solver.gd")
 
 
-enum Rules { MIXED, BASIC, MIRRORS }
+enum Rules { MIXED, BASIC, MIRRORS, HARD }
+const HARD_MINIMUM := 11
 
 
 func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionary:
@@ -291,7 +292,8 @@ func guarantees_mobility(board: Board) -> bool:
 # Draw without replacement from the board's fixed targets. Only publish a
 # puzzle when the solver has proved its minimum for these exact positions.
 func make_puzzle(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
-		node_budget := 2400, excluded := PackedInt32Array()) -> Dictionary:
+		node_budget := 2400, excluded := PackedInt32Array(),
+		min_moves := 1, max_moves := Solver.MAX_MOVES) -> Dictionary:
 	var candidates: Array[int] = []
 	for cell: int in board.targets:
 		if not positions.has(cell) and not excluded.has(cell):
@@ -302,7 +304,7 @@ func make_puzzle(board: Board, positions: PackedInt32Array, rng: RandomNumberGen
 		var goal: int = candidates.pop_at(index)
 		var piece := board.targets[goal]
 		var result := solver.solve(board, positions, goal, piece, node_budget)
-		if result.status == "solved" and result.minimum > 0:
+		if result.status == "solved" and result.minimum >= min_moves and result.minimum <= max_moves:
 			result.goal_cell = goal
 			result.goal_piece = piece
 			return result

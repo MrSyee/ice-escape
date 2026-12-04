@@ -81,15 +81,30 @@ func run() -> void:
 	root.add_child(game)
 	view = game.view
 	var options: OptionButton = game.get_node("%ClassicRules")
-	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.BASIC]:
+	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.HARD, game.Generator.Rules.BASIC]:
 		game.get_node("%ClassicMode").pressed.emit()
-		check(options.is_visible_in_tree() and options.item_count == 3, "classic menu has three rules")
+		check(options.is_visible_in_tree() and options.item_count == 4, "classic menu has four choices")
+		for i in 4:
+			check(options.get_item_text(i) == ["1단계", "2단계", "3단계", "혼합"][i], "short classic labels")
 		options.select(options.get_item_index(setting))
 		game.get_node("%Start").pressed.emit()
 		if not await idle():
 			finish()
 			return
 		check(game.classic_rules == setting, "new game uses selected rules")
+		check(not view.show_goal_candidates, "only the active classic goal is drawn")
+		if setting == game.Generator.Rules.HARD:
+			check(game.minimum >= 11 and game.get_node("%Goal").text == "3단계", "hard round")
+			for action: int in game.initial_solution:
+				if not await move(action >> 2, action % 4):
+					finish()
+					return
+			check(game.clear_result.visible, "hard round completed")
+			game.next_round.pressed.emit()
+			if not await idle():
+				finish()
+				return
+			check(game.round_number == 2 and game.minimum >= 11, "next hard round")
 		if setting == game.Generator.Rules.BASIC:
 			check(view.board.mirrors.is_empty(), "basic board has no mirrors")
 			# Changing the new-game selector cannot change the continued session.

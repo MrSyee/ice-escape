@@ -46,6 +46,7 @@ var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
 var choices := PackedInt32Array()
+var show_goal_candidates := true
 var show_guide := true:
 	set(value):
 		show_guide = value
@@ -137,7 +138,7 @@ func _draw() -> void:
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
-	if not preview and rainbow_edges.is_empty():
+	if show_goal_candidates and not preview and rainbow_edges.is_empty():
 		for cell: int in board.targets:
 			if cell == goal_cell:
 				continue
