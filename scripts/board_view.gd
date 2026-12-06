@@ -234,7 +234,7 @@ func _draw() -> void:
 			var code: int = mirrors[cell]
 			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
 			_draw_ridge(rect.position, p, delta.angle(), Vector2(delta.length() * 2.0, s * 0.21),
-				COLORS[code >> 1].lightened(0.24))
+				COLORS[code >> 1].lightened(0.10))
 		if not fixed and cell in [119, 120, 135, 136]:
 			continue
 		var bits: int = 0 if preview else board.walls[cell]
@@ -261,7 +261,7 @@ func _draw() -> void:
 				_draw_ice_rim(edge, tangent, normal, dir, s, cell)
 			else:
 				var angle := PI * 0.5 if dir % 2 == 1 else 0.0
-				_draw_ridge(rect.position, edge, angle, Vector2(s * 1.045, s * 0.195), Color.WHITE)
+				_draw_ridge(rect.position, edge, angle, Vector2(s * 1.045, s * 0.225), Color.WHITE)
 			if (rainbow_edges.get(cell, 0) & (1 << dir)) != 0:
 				var hue := fmod(cell * 0.09 + dir * 0.15, 1.0)
 				draw_line(edge - tangent, edge + tangent, Color.from_hsv(hue, 0.85, 1.0), width, true)
