@@ -39,6 +39,10 @@ const SIDE_PENGUINS := [
 	preload("res://assets/characters/penguin-black-side.png"),
 ]
 
+const LANDING_DUST := preload("res://assets/vfx/ice-landing.png")
+const DROP_SECONDS := 0.58
+const CONTACT := 0.78
+const DIAGONAL_DELAY := 0.09
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
@@ -58,6 +62,9 @@ var board: RefCounted:
 	set(value):
 		if board == value:
 			return
+		if dust_tween:
+			dust_tween.kill()
+		dust_time = -1.0
 		board = value
 		ice_frost = null
 		if board != null and not Engine.is_editor_hint():
@@ -81,6 +88,9 @@ var locked := false:
 var ice_tint := Color("#dcf3ff", 0.25)
 var ice_frost: ImageTexture
 var drop_progress := 1.0
+var dust_time := -1.0
+var dust_tween: Tween
+var dust_anchor := Vector2.ZERO
 var clear_progress := -1.0
 var beacon_progress := 1.0
 var beacon_tween: Tween
@@ -157,9 +167,12 @@ func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
 	if drop_progress >= 1.0:
 		return (grid + Vector2.ONE * 0.5) * side
-	var delay := (grid.x + grid.y) / 30.0 * 0.40
-	var t := clampf((drop_progress - delay) / 0.60, 0.0, 1.0)
-	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
+	var delay := (grid.x + grid.y) / 30.0 * DIAGONAL_DELAY
+	var t := clampf((drop_progress - delay) / CONTACT, 0.0, 1.0)
+	var offset := -side * 3.5 * (1.0 - t * t)
+	if t >= 1.0:
+		var settle := clampf((drop_progress - delay - CONTACT) / (1.0 - CONTACT - DIAGONAL_DELAY), 0.0, 1.0)
+		offset = side * 0.065 * sin(PI * settle) * (1.0 - settle)
 	return (grid + Vector2(0.5, 0.5)) * side + Vector2(0, offset)
 
 
@@ -296,12 +309,12 @@ func _draw() -> void:
 		_draw_piece(rect.position, p, piece_size, piece, travel)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
-	if drop_progress > 0.68 and drop_progress < 1.0:
-		var progress := (drop_progress - 0.68) / 0.32
-		for flake in 24:
-			var y := (rect.size.y / s - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
-			draw_circle(Vector2((flake * 19 % 73) * rect.size.x / 73.0, y), s * 0.08,
-					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
+	if dust_time >= 0.0 and dust_time < 0.8:
+		var frame := mini(int(dust_time * 30.0), 24)
+		var source := Rect2(Vector2(frame % 3, frame / 3) * Vector2(384, 96), Vector2(384, 96))
+		var scale_factor := minf(rect.size.x / 384.0, s / 30.0)
+		var destination := Rect2(dust_anchor * s - Vector2(192, 76) * scale_factor, source.size * scale_factor)
+		draw_texture_rect_region(LANDING_DUST, destination, source)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
 
@@ -580,10 +593,27 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func drop_board() -> void:
+	var extent := Vector2(board.extent) if board != null else Vector2(16, 16)
+	dust_anchor = Vector2(extent.x * 0.5, extent.y)
+	if board != null and not board.fixed_cells.is_empty():
+		var nearest := INF
+		for cell: int in board.fixed_cells:
+			var edge := _grid(cell) + Vector2(0.5, 1.0)
+			var distance := edge.distance_squared_to(Vector2(extent.x * 0.5, extent.y))
+			if edge.y == extent.y and distance < nearest:
+				dust_anchor = edge
+				nearest = distance
+	if dust_tween:
+		dust_tween.kill()
+	dust_time = -1.0
+	var contact_delay := (dust_anchor.x + dust_anchor.y - 1.5) / 30.0 * DIAGONAL_DELAY
+	dust_tween = create_tween()
+	dust_tween.tween_interval((CONTACT + contact_delay) * DROP_SECONDS)
+	dust_tween.tween_method(_set_dust_time, 0.0, 0.8, 0.8)
 	drop_progress = 0
 	queue_redraw()
 	var tween := create_tween()
-	tween.tween_method(_set_drop_progress, 0.0, 1.0, 0.58)
+	tween.tween_method(_set_drop_progress, 0.0, 1.0, DROP_SECONDS)
 	await tween.finished
 
 
@@ -618,6 +648,11 @@ func celebrate(duration := 0.54) -> void:
 	tween.tween_method(_set_clear_progress, 0.0, 1.0, duration)
 	await tween.finished
 	clear_progress = -1.0
+	queue_redraw()
+
+
+func _set_dust_time(value: float) -> void:
+	dust_time = value
 	queue_redraw()
 
 
