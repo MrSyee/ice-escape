@@ -91,7 +91,8 @@ var drop_progress := 1.0
 var drop_diagonals := 30.0
 var dust_time := -1.0
 var dust_tween: Tween
-var dust_anchor := Vector2.ZERO
+var dust_left := Vector2.ZERO
+var dust_right := Vector2.ZERO
 var clear_progress := -1.0
 var beacon_progress := 1.0
 var beacon_tween: Tween
@@ -313,9 +314,12 @@ func _draw() -> void:
 	if dust_time >= 0.0 and dust_time < 0.8:
 		var frame := mini(int(dust_time * 30.0), 24)
 		var source := Rect2(Vector2(frame % 3, frame / 3) * Vector2(384, 96), Vector2(384, 96))
-		var scale_factor := minf(rect.size.x / 384.0, s / 30.0)
-		var destination := Rect2(dust_anchor * s - Vector2(192, 76) * scale_factor, source.size * scale_factor)
-		draw_texture_rect_region(LANDING_DUST, destination, source)
+		var wing_size := Vector2(minf(rect.size.x * 0.48, s * 5.5), minf(s * 2.8, rect.size.y * 0.32))
+		var half_frame := Rect2(source.position, Vector2(192, 96))
+		var lift := Vector2(0, wing_size.y * 76.0 / 96.0)
+		draw_texture_rect_region(LANDING_DUST, Rect2(dust_left * s - lift, wing_size), half_frame)
+		half_frame.position.x += 192
+		draw_texture_rect_region(LANDING_DUST, Rect2(dust_right * s - lift - Vector2(wing_size.x, 0), wing_size), half_frame)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
 
@@ -596,19 +600,22 @@ func _gui_input(event: InputEvent) -> void:
 func drop_board() -> void:
 	var extent := Vector2(board.extent) if board != null else Vector2(16, 16)
 	drop_diagonals = maxf(1.0, extent.x + extent.y - 2.0)
-	dust_anchor = Vector2(extent.x * 0.5, extent.y)
+	dust_left = Vector2(0, extent.y)
+	dust_right = extent
 	if board != null and not board.fixed_cells.is_empty():
-		var nearest := INF
+		dust_left = Vector2(extent.x, 0)
+		dust_right = Vector2.ZERO
 		for cell: int in board.fixed_cells:
-			var edge := _grid(cell) + Vector2(0.5, 1.0)
-			var distance := edge.distance_squared_to(Vector2(extent.x * 0.5, extent.y))
-			if edge.y == extent.y and distance < nearest:
-				dust_anchor = edge
-				nearest = distance
+			var edge := _grid(cell) + Vector2.DOWN
+			if edge.x < dust_left.x or (edge.x == dust_left.x and edge.y > dust_left.y):
+				dust_left = edge
+			edge.x += 1.0
+			if edge.x > dust_right.x or (edge.x == dust_right.x and edge.y > dust_right.y):
+				dust_right = edge
 	if dust_tween:
 		dust_tween.kill()
 	dust_time = -1.0
-	var contact_delay := (dust_anchor.x + dust_anchor.y - 1.5) / drop_diagonals * DIAGONAL_DELAY
+	var contact_delay := (dust_left.x + dust_left.y - 1.0) / drop_diagonals * DIAGONAL_DELAY
 	dust_tween = create_tween()
 	dust_tween.tween_interval((CONTACT + contact_delay) * DROP_SECONDS)
 	dust_tween.tween_method(_set_dust_time, 0.0, 0.8, 0.8)
