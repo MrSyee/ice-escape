@@ -39,6 +39,7 @@ const SIDE_PENGUINS := [
 	preload("res://assets/characters/penguin-black-side.png"),
 ]
 
+const LANDING_DUST_SECONDS := 0.5
 const LANDING_DUST := preload("res://assets/vfx/ice-landing.png")
 const DROP_SECONDS := 0.58
 const CONTACT := 0.52
@@ -311,15 +312,15 @@ func _draw() -> void:
 		_draw_piece(rect.position, p, piece_size, piece, travel)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
-	if dust_time >= 0.0 and dust_time < 0.8:
-		var frame := mini(int(dust_time * 15.0), 12)
+	if dust_time >= 0.0 and dust_time < LANDING_DUST_SECONDS:
+		var frame := mini(int(dust_time * 12.0), 6)
 		var source := Rect2(Vector2(frame % 2, frame / 2) * Vector2(384, 96), Vector2(384, 96))
-		var wing_size := Vector2(minf(rect.size.x * 0.48, s * 5.5), minf(s * 2.8, rect.size.y * 0.32))
+		var wing_size := Vector2(minf(rect.size.x * 0.48, s * 5.5), minf(s * 1.68, rect.size.y * 0.192))
 		var half_frame := Rect2(source.position, Vector2(192, 96))
 		var lift := Vector2(0, wing_size.y * 76.0 / 96.0)
-		draw_texture_rect_region(LANDING_DUST, Rect2(dust_left * s - lift, wing_size), half_frame)
+		draw_texture_rect_region(LANDING_DUST, Rect2(dust_left * s - Vector2(wing_size.x * 0.12, 0) - lift, wing_size), half_frame)
 		half_frame.position.x += 192
-		draw_texture_rect_region(LANDING_DUST, Rect2(dust_right * s - lift - Vector2(wing_size.x, 0), wing_size), half_frame)
+		draw_texture_rect_region(LANDING_DUST, Rect2(dust_right * s - lift - Vector2(wing_size.x * 0.88, 0), wing_size), half_frame)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
 
@@ -618,7 +619,7 @@ func drop_board() -> void:
 	var contact_delay := (dust_left.x + dust_left.y - 1.0) / drop_diagonals * DIAGONAL_DELAY
 	dust_tween = create_tween()
 	dust_tween.tween_interval((CONTACT + contact_delay) * DROP_SECONDS)
-	dust_tween.tween_method(_set_dust_time, 0.0, 0.8, 0.8)
+	dust_tween.tween_method(_set_dust_time, 0.0, LANDING_DUST_SECONDS, LANDING_DUST_SECONDS)
 	drop_progress = 0
 	queue_redraw()
 	var tween := create_tween()
