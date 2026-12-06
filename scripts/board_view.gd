@@ -9,7 +9,7 @@ const YELLOW_EXIT := Color("#f4bc45")
 const YELLOW_EXIT_FACE := Color("#fbd66b")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
-const ICE_TINTS := [Color.WHITE, Color("#f7fcff"), Color("#f2fafb"), Color("#f6fffd")]
+const ICE_SURFACE := preload("res://assets/backgrounds/ice-surface.png")
 const PREVIEW_POS := [37, 91, 171, 210, 54]
 const PREVIEW_MIRRORS := {66: 0, 188: 5}
 const DIRS := [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
@@ -68,7 +68,6 @@ var locked := false:
 		choices.clear()
 		queue_redraw()
 
-var ice_tile: ImageTexture
 var drop_progress := 1.0
 var clear_progress := -1.0
 var beacon_progress := 1.0
@@ -101,29 +100,8 @@ func _ready() -> void:
 		for entry: Dictionary in atlas.frames:
 			var region: Dictionary = entry.frame
 			spray_frames.append(Rect2(region.x, region.y, region.w, region.h))
-	ice_tile = _make_ice_tile()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
-
-
-# A shared tile texture keeps the bevels and glass gradients in one draw per cell.
-func _make_ice_tile() -> ImageTexture:
-	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var uv := Vector2(x, y) / 63.0
-			var light := (uv.x + uv.y) * 0.5
-			var face := Color("#e4f8fb").lerp(Color("#b9dce3"), light)
-			var frost := 1.0 - smoothstep(0.08, 0.36, absf(uv.y + 0.48 * uv.x - 0.32))
-			face = face.lerp(Color.WHITE, frost * 0.21)
-			if y >= 59 or x >= 61:
-				face = Color("#94bec9").lerp(Color("#7faebb"), light)
-			elif x <= 2 or y <= 2:
-				face = Color("#f5ffff")
-			elif x >= 57 or y >= 55:
-				face = face.lerp(Color("#9ac5ce"), 0.44)
-			image.set_pixel(x, y, face)
-	return ImageTexture.create_from_image(image)
 
 
 func _board_rect() -> Rect2:
@@ -160,24 +138,22 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#99c3c7"))
 	if board == null and not Engine.is_editor_hint():
 		return
+	var extent := Vector2i(16, 16) if board == null else Vector2i(board.extent)
+	var source_side := ICE_SURFACE.get_size().x / maxi(extent.x, extent.y)
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
 		if fixed and not board.fixed_cells.has(cell):
 			continue
 		var p := _cell_center(cell, s)
-		var tile := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.38)
+		var face := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
 		if not fixed and cell in [119, 120, 135, 136]:
-			draw_rect(tile, INK)
+			draw_rect(face.grow(-0.38), INK)
 			continue
-		if ice_tile:
-			draw_texture_rect(ice_tile, tile, false, ICE_TINTS[(cell + (cell >> 4)) % 4])
-		if (cell * 17) % 37 == 4:
-			var fracture := PackedVector2Array([
-				p + Vector2(-0.44, 0.07) * s, p + Vector2(-0.27, 0.16) * s,
-				p + Vector2(-0.20, 0.08) * s, p + Vector2(-0.09, 0.14) * s,
-			])
-			draw_polyline(fracture, Color("#87afbb80"), maxf(0.8, s*0.025), true)
+		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
+		draw_texture_rect_region(ICE_SURFACE, face, source)
+		var seam := maxf(0.8, s * 0.012)
+		draw_rect(face.grow(-seam * 0.5), Color("#e3f7ffb0"), false, seam)
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
