@@ -27,6 +27,17 @@ func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionar
 	return {}
 
 
+func make_opening(rng: RandomNumberGenerator, rules: Rules, excluded := PackedInt32Array()) -> Dictionary:
+	while true:
+		var layout := make_board(rng, rules)
+		var puzzle := make_puzzle(layout.board, layout.positions, rng, 2400, excluded, 1, HARD_MINIMUM - 1)
+		if not puzzle.is_empty():
+			layout.puzzle = puzzle
+			layout.new = true
+			return layout
+	return {}
+
+
 func make_hard_board(rng: RandomNumberGenerator, cancel: Semaphore = null) -> Dictionary:
 	while cancel == null or not cancel.try_wait():
 		var layout := make_board(rng, Rules.MIXED)

@@ -21,6 +21,14 @@ const PENGUINS := [
 	preload("res://assets/characters/penguin-black.png"),
 ]
 
+const SLIDING_PENGUINS := [
+	preload("res://assets/characters/penguin-red-up.png"),
+	preload("res://assets/characters/penguin-green-up.png"),
+	preload("res://assets/characters/penguin-blue-up.png"),
+	preload("res://assets/characters/penguin-yellow-up.png"),
+	preload("res://assets/characters/penguin-black-up.png"),
+]
+
 var board: RefCounted
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
@@ -210,12 +218,13 @@ func _draw() -> void:
 		if pieces[piece] < 0:
 			continue
 		var p := _cell_center(pieces[piece], s)
+		var travel := Vector2.ZERO
 		if piece == moving_piece:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
 			var next := mini(idx + 1, motion_path.size() - 1)
 			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
 			if idx != next:
-				var travel := (_cell_center(motion_path[next], s) - _cell_center(motion_path[idx], s)).normalized()
+				travel = (_grid(motion_path[next]) - _grid(motion_path[idx])).normalized()
 				if rainbow_edges.is_empty():
 					draw_line(p - travel * s * 0.58, p, Color("#ffffffb0"), s * 0.10, true)
 				else:
@@ -227,10 +236,10 @@ func _draw() -> void:
 				_mark(_cell_center(motion_path[idx], s), s * 0.21, 0, Color("#ffe08c"))
 		if exit_piece < 0 or piece == exit_piece:
 			_draw_beacon(p, s)
+		var piece_size := s
 		if not rainbow_edges.is_empty() and clear_progress >= 0 and pieces[piece] == goal_cell:
-			_draw_piece(p, s * lerpf(1.0, 0.06, clear_progress), piece)
-		else:
-			_draw_piece(p, s, piece)
+			piece_size *= lerpf(1.0, 0.06, clear_progress)
+		_draw_piece(p, piece_size, piece, travel.y)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
 	if drop_progress > 0.68 and drop_progress < 1.0:
@@ -304,14 +313,18 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 			draw_line(p - Vector2.DOWN*r, p + Vector2.DOWN*r, color, r*0.62, true)
 
 
-func _draw_piece(p: Vector2, s: float, piece: int) -> void:
+func _draw_piece(p: Vector2, s: float, piece: int, vertical: float) -> void:
 	var coat: Color = COLORS[piece]
 	draw_circle(p + Vector2(0.07, 0.14) * s, s * 0.32, Color("#31536240"), true, -1.0, true)
 	if selected == piece and not locked:
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
-	draw_texture_rect(PENGUINS[piece], Rect2(p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22), extent), false)
+	var sprite: Texture2D = PENGUINS[piece] if vertical == 0.0 else SLIDING_PENGUINS[piece]
+	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
+	if vertical > 0.0:
+		extent.y = -extent.y
+	draw_texture_rect(sprite, Rect2(origin, extent), false)
 
 
 func bounce_piece(piece: int) -> void:

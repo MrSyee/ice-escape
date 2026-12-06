@@ -456,17 +456,12 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 		result.new = new_board
 		return result
 	if new_board:
-		while puzzle.is_empty():
-			var layout: Dictionary = generator.make_board(local_rng, rules)
-			board = layout.board
-			positions = layout.positions
-			puzzle = generator.make_puzzle(board, positions, local_rng, 2400, excluded, 1, Generator.HARD_MINIMUM - 1)
-	else:
-		var max_moves := Solver.MAX_MOVES if rules == Generator.Rules.HARD else Generator.HARD_MINIMUM - 1
-		for budget in [2400, 24000]:
-			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, max_moves)
-			if not puzzle.is_empty():
-				break
+		return generator.make_opening(local_rng, rules, excluded)
+	var max_moves := Solver.MAX_MOVES if rules == Generator.Rules.HARD else Generator.HARD_MINIMUM - 1
+	for budget in [2400, 24000]:
+		puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, max_moves)
+		if not puzzle.is_empty():
+			break
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
 
 

@@ -3,6 +3,7 @@ extends ColorRect
 signal closed
 const Catalog = preload("res://scripts/map_catalog.gd")
 const FeverMaps = preload("res://scripts/fever_maps.gd")
+const Generator = preload("res://scripts/generator.gd")
 var picks_file := "user://fever-picks.cfg"
 const GAME_MS := 120000
 const BURST_MS := 6000
@@ -23,8 +24,6 @@ var burst_end := 0
 var pause_started := 0
 var pause_length := 0
 var burst_clears := 0
-var next_tap := 0
-var pending_taps := 0
 var charge := 0
 var activations := 0
 var normal_score := 0
@@ -118,7 +117,7 @@ func _toggle_pick() -> void:
 	if mode != Mode.PRACTICE or Catalog.minima[key] < 1:
 		return
 	var had := favorites.has(key)
-	if not had and not Catalog.Rank.grades.has(key):
+	if not had and not _can_pick():
 		return
 	if had:
 		favorites.erase(key)
@@ -135,11 +134,16 @@ func _toggle_pick() -> void:
 	_update_pick()
 
 
+func _can_pick() -> bool:
+	var tier: int = Catalog.Rank.grades.get(key, 0)
+	return tier >= 1 and tier <= 4
+
+
 func _update_pick() -> void:
 	%Pick.text = "후보에서 빼기" if favorites.has(key) else "피버 후보에 추가"
-	%Pick.disabled = Catalog.minima[key] < 1 or (not favorites.has(key) and not Catalog.Rank.grades.has(key))
+	%Pick.disabled = Catalog.minima[key] < 1 or (not favorites.has(key) and not _can_pick())
 	if %Pick.disabled and Catalog.minima[key] > 0:
-		%Pick.text = "연구판 · 연습 전용"
+		%Pick.text = "연습 전용" if Catalog.Rank.grades.has(key) else "연구판 · 연습 전용"
 
 
 func _show_play() -> void:
@@ -165,13 +169,14 @@ func _load_board(map_id: int, data: Dictionary) -> void:
 	ice.board = data.board
 	ice.positions = data.positions.duplicate()
 	ice.selected = 0 if mode == Mode.NORMAL else -1
+	ice.show_goal_candidates = mode == Mode.PRACTICE
 	ice.goal_cell = data.puzzle.goal_cell
 	ice.goal_piece = data.puzzle.goal_piece
 	ice.rainbow_edges.clear()
 	ice.locked = false
 	ice.start_goal_beacon()
 	ice.queue_redraw()
-	%MapName.text = Catalog.title(key)
+	%MapName.text = Catalog.Rank.NAMES[5] if key == -1 else Catalog.title(key)
 	if mode == Mode.PRACTICE:
 		%Score.text = "이동 0회"
 
@@ -248,11 +253,19 @@ func start_fever() -> void:
 func _next_normal() -> void:
 	mode = Mode.NORMAL
 	color = Color("#d4eded")
-	pending_taps = 0
 	%Beat.stop()
 	get_parent().get_node("Music").stream_paused = false
 	_show_play()
 	var stage := mini(4, floori(float(normal_score) / CLEARS_PER_TIER))
+	if stage == 4:
+		var local_rng := RandomNumberGenerator.new()
+		local_rng.seed = get_parent().rng.randi()
+		var started := Time.get_ticks_msec()
+		var opening := Generator.new().make_opening(local_rng, Generator.Rules.BASIC)
+		deadline += Time.get_ticks_msec() - started
+		_load_board(-1, opening)
+		_update_hud(Time.get_ticks_msec())
+		return
 	var next := Catalog.id(Catalog.HANDMADE, 4, 0)
 	if normal_score > 0:
 		var pool := Catalog.Rank.pools[stage]
@@ -284,8 +297,6 @@ func _start_burst() -> void:
 func _enter_burst(now: int) -> void:
 	mode = Mode.BURST
 	burst_end = now + BURST_MS
-	next_tap = 0
-	pending_taps = 0
 	if DisplayServer.get_name() != "headless":
 		%Beat.play()
 	%Beat.volume_db = -3.0
@@ -320,14 +331,12 @@ func _on_ice_input(event: InputEvent) -> void:
 	if not ice._board_rect().has_point(click.position):
 		return
 	ice.accept_event()
-	pending_taps += 1
-	update_clock(Time.get_ticks_msec())
+	if not busy and Time.get_ticks_msec() < mini(deadline, burst_end):
+		_advance_burst()
 
 
-func _advance_burst(now: int) -> void:
-	pending_taps -= 1
+func _advance_burst() -> void:
 	busy = true
-	next_tap = now + 600
 	var piece: int = ice.goal_piece
 	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, FeverMaps.burst_direction(bonus_score))
 	_sound(preload("res://assets/audio/slide.wav"))
@@ -353,7 +362,6 @@ func _pause_transition(next_mode: Mode, now: int) -> void:
 	mode = next_mode
 	pause_started = now
 	pause_length = 850 if mode == Mode.INTRO else 650
-	pending_taps = 0
 	ice.locked = true
 	%Clock.text = _clock_text(now)
 	%Curtain.show()
@@ -417,8 +425,6 @@ func update_clock(now: int) -> void:
 		%EndScore.text = "일반 %d + 피버 %d = 총 %d점" % [normal_score, bonus_score, normal_score + bonus_score]
 		%Replay.grab_focus()
 		return
-	if mode == Mode.BURST and pending_taps > 0 and not busy and now >= next_tap:
-		_advance_burst(now)
 	_update_hud(now)
 
 

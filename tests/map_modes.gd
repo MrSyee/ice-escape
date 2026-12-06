@@ -55,7 +55,13 @@ func clear_current() -> bool:
 	var r: Dictionary = screen.current
 	if screen.mode == screen.Mode.NORMAL:
 		var tier := mini(5, 1 + floori(screen.normal_score / 2.0))
-		check(Catalog.Rank.grades[screen.key] == tier, "Sequential fever difficulty")
+		if tier == 5:
+			check(screen.key == -1 and r.board.fixed_cells.is_empty() and r.board.mirrors.is_empty(),
+				"Tier five uses a mirrorless 16x16 classic opening")
+			check(r.puzzle.minimum <= game.Generator.HARD_MINIMUM - 1 and not screen.ice.show_goal_candidates,
+				"Tier five shows only the current goal and uses the classic move limit")
+		else:
+			check(Catalog.Rank.grades[screen.key] == tier, "Sequential fever difficulty")
 		check(r.positions.size() == [1, 1, 2, 3, 5][tier - 1], "Fever penguin count by tier")
 		check(screen.ice.selected == 0, "Red penguin is selected on each normal board")
 	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
@@ -76,7 +82,11 @@ func finish_pause(expected: int) -> void:
 	screen.update_clock(pause_end - 1)
 	check(screen.mode == expected and screen.get_node("%Clock").text == clock, "Transition holds clock and input")
 	screen.update_clock(pause_end)
-	check(screen.deadline - pause_end == remaining, "Paused milliseconds restored")
+	var restored: int = screen.deadline - pause_end
+	if expected == screen.Mode.OUTRO and screen.mode == screen.Mode.NORMAL and screen.key == -1:
+		check(restored >= remaining, "Classic generation does not consume the restored time")
+	else:
+		check(restored == remaining, "Paused milliseconds restored")
 
 
 func run() -> void:
@@ -171,6 +181,16 @@ func run() -> void:
 	await clear_current()
 	check(screen.cleared and screen.moves == 6, "Practice map completes")
 	press(screen,"Leave")
+	var old_classic: int = Catalog.Rank.pools[4][0]
+	screen.open_map(old_classic)
+	check(screen.get_node("%Pick").disabled and screen.ice.show_goal_candidates,
+		"Catalog tier five stays available for practice")
+	screen.favorites[old_classic] = true
+	screen._update_pick()
+	check(not screen.get_node("%Pick").disabled, "Existing classic favorite can be removed")
+	press(screen,"Pick")
+	check(not screen.favorites.has(old_classic), "Old classic favorite removed")
+	press(screen,"Leave")
 	var intro: int = Catalog.Rank.pools[0][1]
 	screen.open_map(intro)
 	press(screen,"Pick")
@@ -220,7 +240,6 @@ func run() -> void:
 			check(screen.ice.goal_piece == piece and screen.ice.board.targets.size() == 5
 				and route.size() == 7 and route[-1] == screen.ice.goal_cell,
 				"Five penguins per direction, in right-left-up-down order")
-			screen.next_tap = 0
 			if i == 0:
 				touch_cell(0)
 			else:
@@ -228,7 +247,6 @@ func run() -> void:
 			check(screen.busy and screen.ice.moving_piece == piece, "One board tap starts one penguin")
 			while screen.busy:
 				await process_frame
-			screen.next_tap = 0
 			await process_frame
 			check(screen.bonus_score == scored + 1 and screen.ice.moving_piece == -1,
 				"The next penguin stays until another tap")
@@ -240,6 +258,18 @@ func run() -> void:
 	for i in 6:
 		await clear_current()
 	check(screen.activations == 3 and screen.charge == 0, "Maximum three activations")
+	game.rng.seed = 3845
+	var seed_value: int = game.rng.randi()
+	var classic: Dictionary = game._build(true, null, PackedInt32Array(), seed_value,
+		PackedInt32Array(), game.Generator.Rules.BASIC)
+	game.rng.seed = 3845
+	screen._next_normal()
+	check(screen.ice.board.walls == classic.board.walls and screen.ice.positions == classic.positions
+		and screen.current.puzzle == classic.puzzle, "Fever tier five reuses the exact classic basic generator")
+	var opening: Dictionary = screen.current
+	press(screen,"Reset")
+	check(screen.ice.board == opening.board and screen.ice.positions == opening.positions,
+		"Reset keeps the generated classic opening")
 	# Expire an in-flight winning move before its tween arrives.
 	screen._load_board(Catalog.id(30,4,0),Catalog.Courses.build(0))
 	screen._select(0)
@@ -266,22 +296,23 @@ func run() -> void:
 	click_cell(0)
 	click_cell(0)
 	click_cell(0)
-	check(screen.busy and screen.pending_taps == 2, "Each rapid tap queues one penguin")
-	for expected in range(1, 4):
-		while screen.busy:
-			await process_frame
-		check(screen.bonus_score == expected, "One score per rapid tap")
-		screen.next_tap = 0
-		screen.update_clock(Time.get_ticks_msec())
-	check(not screen.busy and screen.pending_taps == 0, "Rapid taps start exactly three penguins")
-	click_cell(0)
+	check(screen.busy and screen.ice.moving_piece == 0, "Rapid taps start only the first penguin")
+	while screen.busy:
+		await process_frame
+	screen.update_clock(Time.get_ticks_msec() + 650)
+	await process_frame
+	check(not screen.busy and screen.bonus_score == 1, "No deferred launch after rapid taps")
+	touch_cell(0)
+	check(screen.busy and screen.ice.moving_piece == 1, "A fresh touch starts the second penguin immediately")
+	while screen.busy:
+		await process_frame
+	check(screen.bonus_score == 2, "Fresh touch scores once")
 	click_cell(0)
 	screen.burst_end = Time.get_ticks_msec()
 	while screen.busy:
 		await process_frame
 	finish_pause(screen.Mode.OUTRO)
-	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 3 and screen.pending_taps == 0,
-		"No score for a late arrival or queued tap after time runs out")
+	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 2, "No score for a late arrival")
 	screen._start_burst()
 	finish_pause(screen.Mode.INTRO)
 	screen.deadline = Time.get_ticks_msec()
