@@ -9,6 +9,9 @@ const YELLOW_EXIT := Color("#f4bc45")
 const YELLOW_EXIT_FACE := Color("#fbd66b")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
+const DEFAULT_TILE_FALL_TIME := 0.348
+const DEFAULT_TILE_FALL_INTERVAL := 0.232 / 30.0
+const FROST_TEXTURE_SIZE := 192
 const ICE_GROOVE := preload("res://assets/backgrounds/ice-tile-groove.svg")
 const ICE_SURFACE := preload("res://assets/backgrounds/ice-surface.png")
 const PREVIEW_POS := [37, 91, 171, 210, 54]
@@ -53,7 +56,15 @@ var motion_tuning := DEFAULT_MOTION_TUNING:
 
 var ice_spray_scale := DEFAULT_ICE_SPRAY_SCALE
 var slide_speed := 1.0
-var board: RefCounted
+var board: RefCounted:
+	set(value):
+		if board == value:
+			return
+		board = value
+		ice_frost = null
+		if board != null and not Engine.is_editor_hint():
+			set_ice_frost(hash(board.get_instance_id()))
+		queue_redraw()
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
 var goal_cell := -1
@@ -70,7 +81,10 @@ var locked := false:
 		queue_redraw()
 
 var ice_tint := Color("#dcf3ff", 0.25)
+var ice_frost: ImageTexture
 var drop_progress := 1.0
+var _fall_fraction := 0.60
+var _fall_interval_fraction := 0.40 / 30.0
 var clear_progress := -1.0
 var beacon_progress := 1.0
 var beacon_tween: Tween
@@ -106,6 +120,32 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
+func set_ice_frost(art_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = art_seed
+	var left := Vector2(rng.randf_range(245, 310), rng.randf_range(270, 485))
+	var right := Vector2(rng.randf_range(470, 525), rng.randf_range(280, 475))
+	var small_y := rng.randf_range(184, 218) if rng.randf() < 0.5 else rng.randf_range(540, 581)
+	var small := Vector2(rng.randf_range(340, 445), small_y)
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi_range(0, 2147483647)
+	noise.frequency = 0.018
+	var frost := Color("#ecfaff")
+	var image := Image.create_empty(FROST_TEXTURE_SIZE, FROST_TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+	for y in FROST_TEXTURE_SIZE:
+		for x in FROST_TEXTURE_SIZE:
+			var point := Vector2(x, y) * (768.0 / FROST_TEXTURE_SIZE)
+			var left_fade := ((point - left) / (Vector2(166, 166) * 1.3)).length()
+			var right_fade := ((point - right) / (Vector2(155, 175) * 1.3)).length()
+			var small_fade := ((point - small) / (Vector2(166, 166) * 0.7)).length()
+			var fade := 1.0 - smoothstep(0.15, 1.0, minf(left_fade, minf(right_fade, small_fade)))
+			var grain := smoothstep(-0.28, 0.36, noise.get_noise_2d(point.x, point.y))
+			frost.a = fade * grain * 0.54
+			image.set_pixel(x, y, frost)
+	ice_frost = ImageTexture.create_from_image(image)
+	queue_redraw()
+
+
 func _board_rect() -> Rect2:
 	var side := maxf(0.0, minf(size.x, size.y) - 8.0)
 	var extent := Vector2(16, 16) if board == null else Vector2(board.extent)
@@ -121,8 +161,8 @@ func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
 	if drop_progress >= 1.0:
 		return (grid + Vector2.ONE * 0.5) * side
-	var delay := (grid.x + grid.y) / 30.0 * 0.40
-	var t := clampf((drop_progress - delay) / 0.60, 0.0, 1.0)
+	var delay := (grid.x + grid.y) * _fall_interval_fraction
+	var t := clampf((drop_progress - delay) / _fall_fraction, 0.0, 1.0)
 	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
 	return (grid + Vector2(0.5, 0.5)) * side + Vector2(0, offset)
 
@@ -138,6 +178,7 @@ func _draw() -> void:
 		return
 	var extent := Vector2i(16, 16) if board == null else Vector2i(board.extent)
 	var source_side := ICE_SURFACE.get_size().x / maxi(extent.x, extent.y)
+	var frost_cell_size := Vector2.ONE * FROST_TEXTURE_SIZE / Vector2(extent)
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
@@ -150,6 +191,9 @@ func _draw() -> void:
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
 		draw_texture_rect_region(ICE_SURFACE, face, source)
+		if ice_frost:
+			var frost_region := Rect2(_grid(cell) * frost_cell_size, frost_cell_size)
+			draw_texture_rect_region(ice_frost, face, frost_region)
 		draw_rect(face, ice_tint)
 		draw_texture_rect(ICE_GROOVE, face, false)
 	if not fixed and drop_progress >= 1.0:
@@ -539,11 +583,15 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 
 
-func drop_board() -> void:
+func drop_board(fall_time := DEFAULT_TILE_FALL_TIME,
+		interval := DEFAULT_TILE_FALL_INTERVAL) -> void:
+	var duration := fall_time + 30.0 * interval
+	_fall_fraction = fall_time / duration
+	_fall_interval_fraction = interval / duration
 	drop_progress = 0
 	queue_redraw()
 	var tween := create_tween()
-	tween.tween_method(_set_drop_progress, 0.0, 1.0, 0.58)
+	tween.tween_method(_set_drop_progress, 0.0, 1.0, duration)
 	await tween.finished
 
 
