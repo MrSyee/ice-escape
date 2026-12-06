@@ -2,6 +2,7 @@ extends Control
 
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
+const MovementDemo = preload("res://scenes/movement_demo.tscn")
 const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
@@ -48,6 +49,7 @@ var settings := ConfigFile.new()
 var overlay: Control
 var options_opener: Control
 var map_modes: Control
+var movement_demo: Control
 var original := false
 var course_index := 0
 var course_span := 6
@@ -87,6 +89,8 @@ func _ready() -> void:
 	%BrowseMaps.pressed.connect(_open_map_modes.bind(false))
 	%FeverStart.pressed.connect(_open_map_modes.bind(true))
 	%FeverMode.pressed.connect(_show_fever_menu)
+	%DeveloperMode.pressed.connect(_show_developer_menu)
+	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
@@ -100,6 +104,9 @@ func _ready() -> void:
 	%SfxVolume.value_changed.connect(_set_volume.bind("SFX", %SfxValue))
 	%MusicVolume.value_changed.connect(_set_volume.bind("Music", %MusicValue))
 	settings.load(SETTINGS_PATH)
+	var tuning: Variant = settings.get_value("motion", "tuning", view.DEFAULT_MOTION_TUNING)
+	if tuning is Vector4:
+		view.motion_tuning = tuning
 	%Guide.set_pressed_no_signal(settings.get_value("play", "guide", true))
 	_apply_guide(%Guide.button_pressed)
 	for entry in [[%SfxVolume, "SFX", %SfxValue, 65], [%MusicVolume, "Music", %MusicValue, 35]]:
@@ -119,6 +126,8 @@ func _layout_game() -> void:
 		if display_safe.has_area():
 			safe = safe.intersection(get_viewport().get_stretch_transform().affine_inverse() * display_safe)
 	var area := safe.grow(-16)
+	if is_instance_valid(movement_demo):
+		movement_demo.fit_area(area)
 	var header: Control = %Header
 	var stats: Control = %Stats
 	var actions: Control = %Actions
@@ -172,6 +181,8 @@ func _show_classic_menu(open: bool) -> void:
 	%ClassicRules.visible = open
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
+	%DeveloperMode.visible = not open
+	%MovementDemoButton.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
@@ -195,12 +206,47 @@ func _show_fever_menu() -> void:
 	%FeverStart.grab_focus()
 
 
+func _show_developer_menu() -> void:
+	_show_classic_menu(true)
+	%Title.text = "개발자 모드"
+	%ClassicRules.hide()
+	%Continue.hide()
+	%Start.hide()
+	%MovementDemoButton.show()
+	%MovementDemoButton.grab_focus()
+
+
+func _open_movement_demo() -> void:
+	if is_instance_valid(movement_demo):
+		return
+	%MainMenu.hide()
+	movement_demo = MovementDemo.instantiate()
+	add_child(movement_demo)
+	movement_demo.set_tuning(view.motion_tuning)
+	movement_demo.closed.connect(_close_movement_demo)
+	_layout_game()
+
+
+func _close_movement_demo() -> void:
+	var tuning: Vector4 = movement_demo.ice.motion_tuning
+	if view.motion_tuning != tuning:
+		view.motion_tuning = tuning
+		settings.set_value("motion", "tuning", tuning)
+		settings.save(SETTINGS_PATH)
+	movement_demo.hide()
+	movement_demo.queue_free()
+	movement_demo = null
+	%MainMenu.show()
+	_show_developer_menu()
+
+
 func _open_map_modes(fever: bool) -> void:
 	if is_instance_valid(map_modes):
 		return
 	map_modes = preload("res://scenes/map_modes.tscn").instantiate()
 	add_child(map_modes)
 	map_modes.ice.show_guide = view.show_guide
+	map_modes.ice.motion_tuning = view.motion_tuning
 	%MainMenu.hide()
 	_start_music()
 	map_modes.closed.connect(func() -> void:
@@ -372,7 +418,9 @@ func _input(event: InputEvent) -> void:
 	if is_instance_valid(map_modes):
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if overlay != null:
+		if is_instance_valid(movement_demo):
+			_close_movement_demo()
+		elif overlay != null:
 			_close_overlay()
 		elif %MainMenu.visible and %ModeBack.visible:
 			_show_classic_menu(false)

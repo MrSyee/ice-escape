@@ -29,6 +29,18 @@ const SLIDING_PENGUINS := [
 	preload("res://assets/characters/penguin-black-up.png"),
 ]
 
+const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
+const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
+const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
+
+static var spray_frames: Array[Rect2] = []
+static var spray_pivot := Vector2.ZERO
+
+# Acceleration fraction, braking fraction, blur strength, ice spray strength.
+var motion_tuning := DEFAULT_MOTION_TUNING:
+	set(value):
+		motion_tuning = value.clamp(Vector4(0.05, 0.05, 0.0, 0.0), Vector4(0.45, 0.45, 1.0, 1.0))
+
 var board: RefCounted
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
@@ -53,6 +65,7 @@ var beacon_tween: Tween
 var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
+var motion_speed := 0.0
 var choices := PackedInt32Array()
 var show_goal_candidates := true
 var show_guide := true:
@@ -66,6 +79,13 @@ var bounce_scale := 1.0
 
 
 func _ready() -> void:
+	if spray_frames.is_empty():
+		var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ICE_SPRAY_ATLAS))
+		var pivot: Array = atlas.meta.pixelfx.pivot
+		spray_pivot = Vector2(pivot[0], pivot[1])
+		for entry: Dictionary in atlas.frames:
+			var region: Dictionary = entry.frame
+			spray_frames.append(Rect2(region.x, region.y, region.w, region.h))
 	ice_tile = _make_ice_tile()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
@@ -222,12 +242,10 @@ func _draw() -> void:
 		if piece == moving_piece:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
 			var next := mini(idx + 1, motion_path.size() - 1)
-			p = _cell_center(motion_path[idx], s).lerp(_cell_center(motion_path[next], s), motion_progress - idx)
+			p = _motion_position(motion_progress, s)
 			if idx != next:
 				travel = (_grid(motion_path[next]) - _grid(motion_path[idx])).normalized()
-				if rainbow_edges.is_empty():
-					draw_line(p - travel * s * 0.58, p, Color("#ffffffb0"), s * 0.10, true)
-				else:
+				if not rainbow_edges.is_empty():
 					for band in 6:
 						var stripe := travel.orthogonal() * s * (band - 2.5) * 0.072
 						draw_line(p + stripe - travel * s * minf(1.7, motion_progress), p + stripe,
@@ -239,7 +257,7 @@ func _draw() -> void:
 		var piece_size := s
 		if not rainbow_edges.is_empty() and clear_progress >= 0 and pieces[piece] == goal_cell:
 			piece_size *= lerpf(1.0, 0.06, clear_progress)
-		_draw_piece(p, piece_size, piece, travel.y)
+		_draw_piece(rect.position, p, piece_size, piece, travel)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
 	if drop_progress > 0.68 and drop_progress < 1.0:
@@ -313,18 +331,45 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 			draw_line(p - Vector2.DOWN*r, p + Vector2.DOWN*r, color, r*0.62, true)
 
 
-func _draw_piece(p: Vector2, s: float, piece: int, vertical: float) -> void:
+func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel: Vector2) -> void:
 	var coat: Color = COLORS[piece]
 	draw_circle(p + Vector2(0.07, 0.14) * s, s * 0.32, Color("#31536240"), true, -1.0, true)
 	if selected == piece and not locked:
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
-	var sprite: Texture2D = PENGUINS[piece] if vertical == 0.0 else SLIDING_PENGUINS[piece]
+	var sprite: Texture2D = PENGUINS[piece] if travel.y == 0.0 else SLIDING_PENGUINS[piece]
 	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
-	if vertical > 0.0:
+	if travel.y > 0.0:
 		extent.y = -extent.y
+	if travel != Vector2.ZERO and motion_tuning.z > 0.0 and motion_speed > 0.0:
+		var trail := minf(motion_progress, motion_speed * 0.033 * motion_tuning.z)
+		var strength := minf(motion_speed / 35.0, 1.0) * motion_tuning.z
+		for sample in range(24, 0, -1):
+			var ratio := sample / 24.0
+			var offset := _motion_position(motion_progress - trail * ratio, s) - p
+			var alpha := 0.23 * strength * pow(1.0 - ratio, 1.4)
+			draw_texture_rect(sprite, Rect2(origin + offset, extent), false, Color(1, 1, 1, alpha))
+	if travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
+		_draw_ice_spray(board_origin, p, s, travel)
 	draw_texture_rect(sprite, Rect2(origin, extent), false)
+
+
+func _draw_ice_spray(board_origin: Vector2, p: Vector2, side: float, travel: Vector2) -> void:
+	var phase := fposmod(motion_progress / 3.0, 1.0)
+	var frame := spray_frames[floori(phase * spray_frames.size())]
+	var strength := motion_tuning.w * minf(motion_speed / 30.0, 1.0)
+	var scale_factor := side / 55.0 * lerpf(0.60, 1.10, strength)
+	draw_set_transform(board_origin + p - travel * side * 0.42, travel.angle())
+	draw_texture_rect_region(ICE_SPRAY, Rect2(-spray_pivot * scale_factor, frame.size * scale_factor),
+		frame, Color(1, 1, 1, strength))
+	draw_set_transform(board_origin)
+
+
+func _motion_position(progress: float, side: float) -> Vector2:
+	var index := mini(floori(progress), motion_path.size() - 1)
+	var next := mini(index + 1, motion_path.size() - 1)
+	return _cell_center(motion_path[index], side).lerp(_cell_center(motion_path[next], side), progress - index)
 
 
 func bounce_piece(piece: int) -> void:
@@ -492,11 +537,15 @@ func animate_move(piece: int, route: PackedInt32Array) -> void:
 	moving_piece = piece
 	motion_path = PackedInt32Array([positions[piece]])
 	motion_path.append_array(route)
-	motion_progress = 0
-	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(_set_motion_progress, 0.0, float(route.size()), clampf(route.size()*0.032, 0.14, 0.48))
+	motion_progress = 0.0
+	motion_speed = 0.0
+	var duration := clampf(route.size() * 0.032, 0.14, 0.48)
+	var average_speed := route.size() / duration
+	var tween := create_tween()
+	tween.tween_method(_set_motion_progress.bind(motion_tuning.x, motion_tuning.y, average_speed), 0.0, 1.0, duration)
 	await tween.finished
 	moving_piece = -1
+	motion_speed = 0.0
 	queue_redraw()
 
 
@@ -515,8 +564,23 @@ func _set_drop_progress(value: float) -> void:
 	queue_redraw()
 
 
-func _set_motion_progress(value: float) -> void:
-	motion_progress = value
+# Integrate the velocity ramps so the slide covers exactly one route.
+static func slide_profile(time: float, acceleration: float, braking: float) -> Vector2:
+	var area := 1.0 - (acceleration + braking) * 0.5
+	if time < acceleration:
+		var speed := time / acceleration
+		return Vector2(time * speed * 0.5 / area, speed / area)
+	var remaining := 1.0 - time
+	if remaining < braking:
+		var speed := remaining / braking
+		return Vector2(1.0 - remaining * speed * 0.5 / area, speed / area)
+	return Vector2((time - acceleration * 0.5) / area, 1.0 / area)
+
+
+func _set_motion_progress(time: float, acceleration: float, braking: float, average_speed: float) -> void:
+	var profile := slide_profile(time, acceleration, braking)
+	motion_progress = profile.x * (motion_path.size() - 1)
+	motion_speed = profile.y * average_speed
 	queue_redraw()
 
 

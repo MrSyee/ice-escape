@@ -1,0 +1,567 @@
+{
+ "frames": [
+  {
+   "filename": "ice-slide 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 1",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 2",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 3",
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 4",
+   "frame": {
+    "x": 0,
+    "y": 40,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 5",
+   "frame": {
+    "x": 80,
+    "y": 40,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 6",
+   "frame": {
+    "x": 160,
+    "y": 40,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 7",
+   "frame": {
+    "x": 240,
+    "y": 40,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 8",
+   "frame": {
+    "x": 0,
+    "y": 80,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 9",
+   "frame": {
+    "x": 80,
+    "y": 80,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 10",
+   "frame": {
+    "x": 160,
+    "y": 80,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 11",
+   "frame": {
+    "x": 240,
+    "y": 80,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 12",
+   "frame": {
+    "x": 0,
+    "y": 120,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 13",
+   "frame": {
+    "x": 80,
+    "y": 120,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 14",
+   "frame": {
+    "x": 160,
+    "y": 120,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 15",
+   "frame": {
+    "x": 240,
+    "y": 120,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 16",
+   "frame": {
+    "x": 0,
+    "y": 160,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 17",
+   "frame": {
+    "x": 80,
+    "y": 160,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 18",
+   "frame": {
+    "x": 160,
+    "y": 160,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 19",
+   "frame": {
+    "x": 240,
+    "y": 160,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 20",
+   "frame": {
+    "x": 0,
+    "y": 200,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 21",
+   "frame": {
+    "x": 80,
+    "y": 200,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 22",
+   "frame": {
+    "x": 160,
+    "y": 200,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  },
+  {
+   "filename": "ice-slide 23",
+   "frame": {
+    "x": 240,
+    "y": 200,
+    "w": 80,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 80,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 80,
+    "h": 40
+   },
+   "duration": 25
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "ice-slide.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 320,
+   "h": 240
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "ice-slide",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "ice/ice-slide",
+   "name": "Ice slide",
+   "fps": 40,
+   "loop": true,
+   "frames": 24,
+   "frameSize": [
+    80,
+    40
+   ],
+   "pivot": [
+    68,
+    20
+   ],
+   "columns": 4
+  }
+ }
+}

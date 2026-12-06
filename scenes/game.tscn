@@ -413,6 +413,19 @@ custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "옵션"
 
+[node name="DeveloperMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "개발자 모드"
+
+[node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "이동 데모"
+
 [node name="ClassicRules" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false

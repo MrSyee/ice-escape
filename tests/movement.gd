@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Board := preload("res://scripts/board.gd")
+const BoardView := preload("res://scripts/board_view.gd")
 var passed := 0
 var failed := 0
 
@@ -52,6 +53,21 @@ func _initialize() -> void:
 	for color in 4:
 		black_board.mirrors[142] = color * 2
 		check(black_board.stop(pieces, 4, 1), 14, "black reflects on color %d" % color)
+
+	var start := BoardView.slide_profile(0.0, 0.30, 0.32)
+	var speeding_up := BoardView.slide_profile(0.15, 0.30, 0.32)
+	var cruising := BoardView.slide_profile(0.50, 0.30, 0.32)
+	var braking := BoardView.slide_profile(0.85, 0.30, 0.32)
+	var stop := BoardView.slide_profile(1.0, 0.30, 0.32)
+	check(start, Vector2.ZERO, "animation starts at rest")
+	check(stop, Vector2(1.0, 0.0), "animation ends at rest on the destination")
+	check(speeding_up.y > 0.0 and speeding_up.y < cruising.y and braking.y > 0.0 and braking.y < cruising.y,
+		true, "velocity rises and falls")
+	var previous := start.x
+	for i in range(1, 101):
+		var sample := BoardView.slide_profile(i / 100.0, 0.45, 0.05)
+		check(sample.x >= previous and sample.x <= 1.0, true, "asymmetric slide stays on its route")
+		previous = sample.x
 
 	var cycle_board := Board.new()
 	var cycle_pieces := PackedInt32Array([35])

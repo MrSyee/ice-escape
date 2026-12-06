@@ -1,0 +1,137 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/movement_demo.gd" id="demo"]
+[ext_resource type="Script" path="res://scripts/board_view.gd" id="board"]
+
+[node name="MovementDemo" type="ColorRect"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.8314, 0.9294, 0.9294, 1)
+script = ExtResource("demo")
+
+[node name="DemoContent" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="DemoContent"]
+theme_override_constants/separation = 12
+
+[node name="DemoBack" type="Button" parent="DemoContent/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+text = "뒤로"
+
+[node name="Title" type="Label" parent="DemoContent/Header"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "이동 데모"
+
+[node name="Body" type="BoxContainer" parent="DemoContent"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+vertical = true
+
+[node name="Tuning" type="GridContainer" parent="DemoContent/Body"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 5
+columns = 3
+
+[node name="AccelerationLabel" type="Label" parent="DemoContent/Body/Tuning"]
+text = "가속 구간"
+
+[node name="Acceleration" type="HSlider" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 5.0
+max_value = 45.0
+
+[node name="AccelerationValue" type="Label" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+horizontal_alignment = 2
+
+[node name="BrakingLabel" type="Label" parent="DemoContent/Body/Tuning"]
+text = "감속 구간"
+
+[node name="Braking" type="HSlider" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 5.0
+max_value = 45.0
+
+[node name="BrakingValue" type="Label" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+horizontal_alignment = 2
+
+[node name="BlurLabel" type="Label" parent="DemoContent/Body/Tuning"]
+text = "블러 강도"
+
+[node name="Blur" type="HSlider" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.0
+max_value = 100.0
+
+[node name="BlurValue" type="Label" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+horizontal_alignment = 2
+
+[node name="IceSprayLabel" type="Label" parent="DemoContent/Body/Tuning"]
+text = "얼음 조각"
+
+[node name="IceSpray" type="HSlider" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.0
+max_value = 100.0
+
+[node name="IceSprayValue" type="Label" parent="DemoContent/Body/Tuning"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+horizontal_alignment = 2
+
+[node name="Preview" type="VBoxContainer" parent="DemoContent/Body"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="DemoIce" type="Control" parent="DemoContent/Body/Preview"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+clip_contents = true
+script = ExtResource("board")
+
+[node name="Actions" type="HBoxContainer" parent="DemoContent/Body/Preview"]
+theme_override_constants/separation = 8
+
+[node name="PlayHorizontal" type="Button" parent="DemoContent/Body/Preview/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+text = "가로 재생"
+
+[node name="PlayVertical" type="Button" parent="DemoContent/Body/Preview/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+text = "세로 재생"
+
+[node name="ResetMotion" type="Button" parent="DemoContent/Body/Preview/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+text = "기본값"
