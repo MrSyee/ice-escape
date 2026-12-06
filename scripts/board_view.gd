@@ -41,8 +41,8 @@ const SIDE_PENGUINS := [
 
 const LANDING_DUST := preload("res://assets/vfx/ice-landing.png")
 const DROP_SECONDS := 0.58
-const CONTACT := 0.78
-const DIAGONAL_DELAY := 0.09
+const CONTACT := 0.52
+const DIAGONAL_DELAY := 0.40
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
@@ -88,6 +88,7 @@ var locked := false:
 var ice_tint := Color("#dcf3ff", 0.25)
 var ice_frost: ImageTexture
 var drop_progress := 1.0
+var drop_diagonals := 30.0
 var dust_time := -1.0
 var dust_tween: Tween
 var dust_anchor := Vector2.ZERO
@@ -167,7 +168,7 @@ func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
 	if drop_progress >= 1.0:
 		return (grid + Vector2.ONE * 0.5) * side
-	var delay := (grid.x + grid.y) / 30.0 * DIAGONAL_DELAY
+	var delay := (grid.x + grid.y) / drop_diagonals * DIAGONAL_DELAY
 	var t := clampf((drop_progress - delay) / CONTACT, 0.0, 1.0)
 	var offset := -side * 3.5 * (1.0 - t * t)
 	if t >= 1.0:
@@ -594,6 +595,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func drop_board() -> void:
 	var extent := Vector2(board.extent) if board != null else Vector2(16, 16)
+	drop_diagonals = maxf(1.0, extent.x + extent.y - 2.0)
 	dust_anchor = Vector2(extent.x * 0.5, extent.y)
 	if board != null and not board.fixed_cells.is_empty():
 		var nearest := INF
@@ -606,7 +608,7 @@ func drop_board() -> void:
 	if dust_tween:
 		dust_tween.kill()
 	dust_time = -1.0
-	var contact_delay := (dust_anchor.x + dust_anchor.y - 1.5) / 30.0 * DIAGONAL_DELAY
+	var contact_delay := (dust_anchor.x + dust_anchor.y - 1.5) / drop_diagonals * DIAGONAL_DELAY
 	dust_tween = create_tween()
 	dust_tween.tween_interval((CONTACT + contact_delay) * DROP_SECONDS)
 	dust_tween.tween_method(_set_dust_time, 0.0, 0.8, 0.8)
