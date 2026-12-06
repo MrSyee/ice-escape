@@ -4,7 +4,6 @@ signal closed
 
 const Board = preload("res://scripts/board.gd")
 const View = preload("res://scripts/board_view.gd")
-const PLAYBACK_RATES := [1.0, 0.5, 0.25, 0.1]
 
 var playback: Tween
 var playback_time := 0.0
@@ -24,7 +23,10 @@ func _ready() -> void:
 	%DemoBack.pressed.connect(func(): closed.emit())
 	%PlayHorizontal.pressed.connect(_play.bind(true))
 	%PlayVertical.pressed.connect(_play.bind(false))
-	%ResetMotion.pressed.connect(set_tuning.bind(View.DEFAULT_MOTION_TUNING))
+	%ResetMotion.pressed.connect(_reset_tuning)
+	%IceSize.value_changed.connect(_update_ice_size)
+	for i in range(1, 11):
+		%PlaybackRate.add_item("%.1f배 이동" % (i / 10.0))
 	%PlaybackRate.item_selected.connect(_set_playback_rate)
 	%EffectPreview.item_selected.connect(_preview_effects)
 	%Timeline.value_changed.connect(_seek)
@@ -46,6 +48,28 @@ func set_tuning(tuning: Vector4) -> void:
 	for i in sliders.size():
 		sliders[i].set_value_no_signal(tuning[i] * 100.0)
 	_update_tuning(0.0)
+
+
+func set_ice_spray_scale(value: float) -> void:
+	%IceSize.set_value_no_signal(value)
+	_update_ice_size(%IceSize.value)
+
+
+func set_preview_speed(rate: float) -> void:
+	var index := clampi(roundi(rate * 10.0) - 1, 0, 9)
+	%PlaybackRate.select(index)
+	_set_playback_rate(index)
+
+
+func _reset_tuning() -> void:
+	set_tuning(View.DEFAULT_MOTION_TUNING)
+	set_ice_spray_scale(View.DEFAULT_ICE_SPRAY_SCALE)
+
+
+func _update_ice_size(value: float) -> void:
+	ice.ice_spray_scale = value
+	%IceSizeValue.text = "%.1f배" % value
+	ice.queue_redraw()
 
 
 func _update_tuning(_value: float) -> void:
@@ -78,7 +102,7 @@ func _play(horizontal: bool) -> void:
 
 func _set_frame(time: float) -> void:
 	playback_time = time
-	ice.set_slide_frame(time, ice.motion_tuning.x, ice.motion_tuning.y)
+	ice.set_slide_frame(time, ice.motion_tuning.x, ice.motion_tuning.y, ice.slide_speed)
 	ice.positions[0] = ice.motion_path[-1] if time >= 1.0 else ice.motion_path[0]
 	%Timeline.set_value_no_signal(time)
 	%TimelineValue.text = "%d%%" % roundi(time * 100.0)
@@ -105,7 +129,7 @@ func _stop_playback() -> void:
 
 
 func _resume_playback() -> void:
-	playback = create_tween().set_speed_scale(PLAYBACK_RATES[%PlaybackRate.selected])
+	playback = create_tween().set_speed_scale(ice.slide_speed)
 	playback.tween_method(_set_frame, playback_time, 1.0, ice.motion_duration * (1.0 - playback_time))
 	playback.finished.connect(func():
 		playback = null
@@ -130,8 +154,10 @@ func _update_pause_button() -> void:
 
 
 func _set_playback_rate(index: int) -> void:
+	ice.slide_speed = (index + 1) / 10.0
 	if playback != null:
-		playback.set_speed_scale(PLAYBACK_RATES[index])
+		playback.set_speed_scale(ice.slide_speed)
+	_set_frame(playback_time)
 
 
 func _preview_effects(index: int) -> void:

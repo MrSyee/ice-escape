@@ -689,6 +689,24 @@ text = "보이기"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(90, 0)
 
+[node name="SlideSpeedRow" type="HBoxContainer" parent="Options/Center/Card/Inset/Content"]
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Caption" type="Label" parent="Options/Center/Card/Inset/Content/SlideSpeedRow"]
+size_flags_horizontal = 3
+text = "펭귄 이동 속도"
+
+[node name="SlideSpeed" type="OptionButton" parent="Options/Center/Card/Inset/Content/SlideSpeedRow"]
+unique_name_in_owner = true
+item_count = 3
+selected = 0
+popup/item_0/text = "느리게 · 0.3배"
+popup/item_0/id = 0
+popup/item_1/text = "보통 · 0.6배"
+popup/item_1/id = 1
+popup/item_2/text = "빠르게 · 1.0배"
+popup/item_2/id = 2
+
 [node name="SfxRow" type="HBoxContainer" parent="Options/Center/Card/Inset/Content"]
 
 [node name="Caption" type="Label" parent="Options/Center/Card/Inset/Content/SfxRow"]

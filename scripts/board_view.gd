@@ -29,9 +29,18 @@ const SLIDING_PENGUINS := [
 	preload("res://assets/characters/penguin-black-up.png"),
 ]
 
+const SIDE_PENGUINS := [
+	preload("res://assets/characters/penguin-red-side.png"),
+	preload("res://assets/characters/penguin-green-side.png"),
+	preload("res://assets/characters/penguin-blue-side.png"),
+	preload("res://assets/characters/penguin-yellow-side.png"),
+	preload("res://assets/characters/penguin-black-side.png"),
+]
+
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
+const DEFAULT_ICE_SPRAY_SCALE := 1.3
 
 static var spray_frames: Array[Rect2] = []
 static var spray_pivot := Vector2.ZERO
@@ -41,6 +50,8 @@ var motion_tuning := DEFAULT_MOTION_TUNING:
 	set(value):
 		motion_tuning = value.clamp(Vector4(0.05, 0.05, 0.0, 0.0), Vector4(0.45, 0.45, 1.0, 1.0))
 
+var ice_spray_scale := DEFAULT_ICE_SPRAY_SCALE
+var slide_speed := 1.0
 var board: RefCounted
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
@@ -66,6 +77,7 @@ var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
 var motion_speed := 0.0
+var motion_reference_speed := 0.0
 var motion_duration := 0.0
 var show_motion_blur := true
 var show_ice_spray := true
@@ -341,8 +353,14 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
-	var sprite: Texture2D = PENGUINS[piece] if travel.y == 0.0 else SLIDING_PENGUINS[piece]
+	var sprite: Texture2D = PENGUINS[piece]
+	if travel.x != 0.0:
+		sprite = SIDE_PENGUINS[piece]
+	elif travel.y != 0.0:
+		sprite = SLIDING_PENGUINS[piece]
 	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
+	if travel.x < 0.0:
+		extent.x = -extent.x
 	if travel.y > 0.0:
 		extent.y = -extent.y
 	if show_motion_blur and travel != Vector2.ZERO and motion_tuning.z > 0.0 and motion_speed > 0.0:
@@ -361,8 +379,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 func _draw_ice_spray(board_origin: Vector2, p: Vector2, side: float, travel: Vector2) -> void:
 	var phase := fposmod(motion_progress / 3.0, 1.0)
 	var frame := spray_frames[floori(phase * spray_frames.size())]
-	var strength := motion_tuning.w * minf(motion_speed / 30.0, 1.0)
-	var scale_factor := side / 55.0 * lerpf(0.60, 1.10, strength)
+	var strength := motion_tuning.w * minf(motion_reference_speed / 30.0, 1.0)
+	var scale_factor := ice_spray_scale * side / 55.0 * lerpf(0.60, 1.10, strength)
 	draw_set_transform(board_origin + p - travel * side * 0.42, travel.angle())
 	draw_texture_rect_region(ICE_SPRAY, Rect2(-spray_pivot * scale_factor, frame.size * scale_factor),
 		frame, Color(1, 1, 1, strength))
@@ -540,6 +558,7 @@ func prepare_slide(piece: int, route: PackedInt32Array) -> void:
 	motion_path.append_array(route)
 	motion_progress = 0.0
 	motion_speed = 0.0
+	motion_reference_speed = 0.0
 	motion_duration = clampf(route.size() * 0.032, 0.14, 0.48)
 
 
@@ -547,11 +566,13 @@ func animate_move(piece: int, route: PackedInt32Array) -> void:
 	if route.is_empty():
 		return
 	prepare_slide(piece, route)
-	var tween := create_tween()
-	tween.tween_method(set_slide_frame.bind(motion_tuning.x, motion_tuning.y), 0.0, 1.0, motion_duration)
+	var tween := create_tween().set_speed_scale(slide_speed)
+	tween.tween_method(set_slide_frame.bind(motion_tuning.x, motion_tuning.y, slide_speed),
+		0.0, 1.0, motion_duration)
 	await tween.finished
 	moving_piece = -1
 	motion_speed = 0.0
+	motion_reference_speed = 0.0
 	queue_redraw()
 
 
@@ -583,11 +604,12 @@ static func slide_profile(time: float, acceleration: float, braking: float) -> V
 	return Vector2((time - acceleration * 0.5) / area, 1.0 / area)
 
 
-func set_slide_frame(time: float, acceleration: float, braking: float) -> void:
+func set_slide_frame(time: float, acceleration: float, braking: float, speed_scale: float) -> void:
 	var profile := slide_profile(time, acceleration, braking)
 	var steps := motion_path.size() - 1
 	motion_progress = profile.x * steps
-	motion_speed = profile.y * steps / motion_duration
+	motion_reference_speed = profile.y * steps / motion_duration
+	motion_speed = motion_reference_speed * speed_scale
 	queue_redraw()
 
 

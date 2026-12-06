@@ -8,6 +8,7 @@ const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 const SETTINGS_PATH := "user://options.cfg"
+const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
 const HUD_TOP_SPACE := 18.0
 
 @export_group("Round flag")
@@ -101,12 +102,18 @@ func _ready() -> void:
 	%PlayOptions.pressed.connect(_open_options.bind(%PlayOptions))
 	%CloseOptions.pressed.connect(_close_overlay)
 	%Guide.toggled.connect(_set_guide)
+	%SlideSpeed.item_selected.connect(_set_slide_speed)
 	%SfxVolume.value_changed.connect(_set_volume.bind("SFX", %SfxValue))
 	%MusicVolume.value_changed.connect(_set_volume.bind("Music", %MusicValue))
 	settings.load(SETTINGS_PATH)
 	var tuning: Variant = settings.get_value("motion", "tuning", view.DEFAULT_MOTION_TUNING)
 	if tuning is Vector4:
 		view.motion_tuning = tuning
+	var spray_scale: float = settings.get_value("motion", "ice_spray_scale", view.DEFAULT_ICE_SPRAY_SCALE)
+	view.ice_spray_scale = clampf(spray_scale, 0.5, 2.0)
+	var speed_preset := clampi(settings.get_value("motion", "speed_preset", 0), 0, SLIDE_SPEEDS.size() - 1)
+	%SlideSpeed.select(speed_preset)
+	view.slide_speed = SLIDE_SPEEDS[speed_preset]
 	%Guide.set_pressed_no_signal(settings.get_value("play", "guide", true))
 	_apply_guide(%Guide.button_pressed)
 	for entry in [[%SfxVolume, "SFX", %SfxValue, 65], [%MusicVolume, "Music", %MusicValue, 35]]:
@@ -223,15 +230,20 @@ func _open_movement_demo() -> void:
 	movement_demo = MovementDemo.instantiate()
 	add_child(movement_demo)
 	movement_demo.set_tuning(view.motion_tuning)
+	movement_demo.set_ice_spray_scale(view.ice_spray_scale)
+	movement_demo.set_preview_speed(view.slide_speed)
 	movement_demo.closed.connect(_close_movement_demo)
 	_layout_game()
 
 
 func _close_movement_demo() -> void:
 	var tuning: Vector4 = movement_demo.ice.motion_tuning
-	if view.motion_tuning != tuning:
+	var spray_scale: float = movement_demo.ice.ice_spray_scale
+	if view.motion_tuning != tuning or not is_equal_approx(view.ice_spray_scale, spray_scale):
 		view.motion_tuning = tuning
+		view.ice_spray_scale = spray_scale
 		settings.set_value("motion", "tuning", tuning)
+		settings.set_value("motion", "ice_spray_scale", spray_scale)
 		settings.save(SETTINGS_PATH)
 	movement_demo.hide()
 	movement_demo.queue_free()
@@ -247,6 +259,8 @@ func _open_map_modes(fever: bool) -> void:
 	add_child(map_modes)
 	map_modes.ice.show_guide = view.show_guide
 	map_modes.ice.motion_tuning = view.motion_tuning
+	map_modes.ice.ice_spray_scale = view.ice_spray_scale
+	map_modes.ice.slide_speed = view.slide_speed
 	%MainMenu.hide()
 	_start_music()
 	map_modes.closed.connect(func() -> void:
@@ -433,7 +447,7 @@ func _input(event: InputEvent) -> void:
 			return
 		var controls: Array[Node] = modal.find_children("*", "BaseButton", true, false)
 		if modal == %Options:
-			controls = [%Guide, %SfxVolume, %MusicVolume, %CloseOptions]
+			controls = [%Guide, %SlideSpeed, %SfxVolume, %MusicVolume, %CloseOptions]
 		var current := controls.find(get_viewport().gui_get_focus_owner())
 		var direction := -1 if event.is_action_pressed("ui_focus_prev") else 1
 		(controls[posmod(current + direction, controls.size())] as Control).grab_focus()
@@ -448,6 +462,12 @@ func _apply_guide(visible_paths: bool) -> void:
 func _set_guide(visible_paths: bool) -> void:
 	_apply_guide(visible_paths)
 	settings.set_value("play", "guide", visible_paths)
+	settings.save(SETTINGS_PATH)
+
+
+func _set_slide_speed(index: int) -> void:
+	view.slide_speed = SLIDE_SPEEDS[index]
+	settings.set_value("motion", "speed_preset", index)
 	settings.save(SETTINGS_PATH)
 
 
