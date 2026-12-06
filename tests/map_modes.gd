@@ -115,9 +115,11 @@ func run() -> void:
 	game = Game.instantiate()
 	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
+	game.view.slide_speed = 1.0
 	press(game,"OriginalMode")
 	press(game,"BrowseMaps")
 	screen = game.map_modes
+	check(is_equal_approx(screen.ice.slide_speed, 1.0), "Practice follows the chosen slide speed")
 	var browser = screen.get_node("%Browser")
 	check(Catalog.minima.size() == 32431 and browser.matches.size() == 29599, "Complete map inventory")
 	for tier in range(1, 6):
@@ -201,8 +203,15 @@ func run() -> void:
 	await process_frame
 	press(game,"ModeBack")
 	press(game,"FeverMode")
+	game.view.slide_speed = 0.3
+	press(game,"FeverStart")
+	check(is_equal_approx(game.map_modes.ice.slide_speed, 0.6), "Fever ignores the slow option")
+	game.map_modes.closed.emit()
+	await process_frame
+	game.view.slide_speed = 1.0
 	press(game,"FeverStart")
 	screen = game.map_modes
+	check(is_equal_approx(screen.ice.slide_speed, 0.6), "Fever ignores the fast option")
 	screen.picks_file = saved_path
 	screen.load_favorites()
 	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "2:00", "Two-minute eight-cell opening")
@@ -227,6 +236,7 @@ func run() -> void:
 			quit(1)
 			return
 		check(screen.burst_end - (screen.pause_started + screen.pause_length) == 6000, "Six-second burst")
+		check(is_equal_approx(screen.ice.slide_speed, 0.6), "The burst also runs at normal speed")
 		check(screen.activations == activation and screen.charge == 0,"Burst count")
 		await process_frame
 		var wave_taps: int = [7, 6, 8][activation - 1]
@@ -280,6 +290,7 @@ func run() -> void:
 		await process_frame
 	check(screen.mode == screen.Mode.FINISHED and screen.normal_score == scored,"Deadline prevents late points")
 	press(screen,"Replay")
+	check(is_equal_approx(screen.ice.slide_speed, 0.6), "Replay keeps normal speed")
 	check(screen.normal_score == 0 and screen.bonus_score == 0 and screen.activations == 0,"Fresh replay")
 	# The first board also has a three-slide detour. Two extra slides earn one point.
 	var detour: PackedInt32Array = screen.current.puzzle.solution.duplicate()

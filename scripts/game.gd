@@ -9,6 +9,7 @@ const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 const SETTINGS_PATH := "user://options.cfg"
 const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
+const NORMAL_SLIDE_SPEED_PRESET := 1
 const HUD_TOP_SPACE := 18.0
 
 @export_group("Round flag")
@@ -111,7 +112,8 @@ func _ready() -> void:
 		view.motion_tuning = tuning
 	var spray_scale: float = settings.get_value("motion", "ice_spray_scale", view.DEFAULT_ICE_SPRAY_SCALE)
 	view.ice_spray_scale = clampf(spray_scale, 0.5, 2.0)
-	var speed_preset := clampi(settings.get_value("motion", "speed_preset", 0), 0, SLIDE_SPEEDS.size() - 1)
+	var speed_preset := clampi(settings.get_value("motion", "speed_preset", NORMAL_SLIDE_SPEED_PRESET),
+		0, SLIDE_SPEEDS.size() - 1)
 	%SlideSpeed.select(speed_preset)
 	view.slide_speed = SLIDE_SPEEDS[speed_preset]
 	%Guide.set_pressed_no_signal(settings.get_value("play", "guide", true))
@@ -260,7 +262,7 @@ func _open_map_modes(fever: bool) -> void:
 	map_modes.ice.show_guide = view.show_guide
 	map_modes.ice.motion_tuning = view.motion_tuning
 	map_modes.ice.ice_spray_scale = view.ice_spray_scale
-	map_modes.ice.slide_speed = view.slide_speed
+	map_modes.ice.slide_speed = SLIDE_SPEEDS[NORMAL_SLIDE_SPEED_PRESET] if fever else view.slide_speed
 	%MainMenu.hide()
 	_start_music()
 	map_modes.closed.connect(func() -> void:
