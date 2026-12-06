@@ -6,7 +6,8 @@ signal route_pressed(dir: int)
 
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const YELLOW_EXIT := Color("#f4bc45")
-const YELLOW_EXIT_FACE := Color("#fbd66b")
+const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
+const ICE_EXIT := preload("res://assets/backgrounds/ice-exit.svg")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
 const FROST_TEXTURE_SIZE := 192
@@ -232,12 +233,8 @@ func _draw() -> void:
 		if cell in mirrors:
 			var code: int = mirrors[cell]
 			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
-			var cast := Vector2(0.05, 0.07) * s
-			draw_line(p - delta + cast, p + delta + cast, Color("#314f6373"), s * 0.19, true)
-			draw_line(p - delta, p + delta, INK, s * 0.18, true)
-			draw_line(p - delta, p + delta, COLORS[code >> 1].lightened(0.22), s * 0.11, true)
-			draw_line(p - delta * 0.91 - cast * 0.32, p + delta * 0.87 - cast * 0.32,
-				Color("#efffffe6"), s * 0.037, true)
+			_draw_ridge(rect.position, p, delta.angle(), Vector2(delta.length() * 2.0, s * 0.21),
+				COLORS[code >> 1].lightened(0.24))
 		if not fixed and cell in [119, 120, 135, 136]:
 			continue
 		var bits: int = 0 if preview else board.walls[cell]
@@ -263,12 +260,8 @@ func _draw() -> void:
 			if rim:
 				_draw_ice_rim(edge, tangent, normal, dir, s, cell)
 			else:
-				var shift := Vector2(0.025, 0.035) * s
-				draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
-				draw_line(edge - tangent, edge + tangent, INK, width, true)
-				draw_circle(edge - tangent, width * 0.5, INK, true, -1.0, true)
-				draw_circle(edge + tangent, width * 0.5, INK, true, -1.0, true)
-				draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
+				var angle := PI * 0.5 if dir % 2 == 1 else 0.0
+				_draw_ridge(rect.position, edge, angle, Vector2(s * 1.045, s * 0.195), Color.WHITE)
 			if (rainbow_edges.get(cell, 0) & (1 << dir)) != 0:
 				var hue := fmod(cell * 0.09 + dir * 0.15, 1.0)
 				draw_line(edge - tangent, edge + tangent, Color.from_hsv(hue, 0.85, 1.0), width, true)
@@ -323,6 +316,12 @@ func _draw() -> void:
 		draw_texture_rect_region(LANDING_DUST, Rect2(dust_right * s - lift - Vector2(wing_size.x * 0.88, 0), wing_size), half_frame)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
+
+
+func _draw_ridge(origin: Vector2, center: Vector2, angle: float, extent: Vector2, tint: Color) -> void:
+	draw_set_transform(origin + center, angle)
+	draw_texture_rect(ICE_RIDGE, Rect2(-extent * 0.5, extent), false, tint)
+	draw_set_transform(origin)
 
 
 func _draw_ice_rim(edge: Vector2, tangent: Vector2, normal: Vector2, dir: int, side: float, cell: int) -> void:
@@ -465,12 +464,8 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
 	if piece == 3:
 		tint = YELLOW_EXIT
-	var lip := Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88)
-	draw_rect(Rect2(lip.position + Vector2(0.03, 0.07) * s, lip.size), Color("#30526083"))
-	draw_rect(lip, tint.darkened(0.08))
-	draw_rect(lip.grow(-s * 0.10), YELLOW_EXIT_FACE if piece == 3 else tint.darkened(0.34))
-	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
-	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
+	var extent := Vector2.ONE * s * 0.96
+	draw_texture_rect(ICE_EXIT, Rect2(p - extent * 0.5, extent), false, tint.lightened(0.72))
 	if not rainbow_edges.is_empty():
 		for band in 7:
 			draw_arc(p, s * 0.28, TAU * band / 7.0, TAU * (band + 1) / 7.0,
@@ -479,7 +474,7 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 		for i in 4:
 			draw_arc(p, s*0.19, PI/2*i, PI/2*(i+1), 8, COLORS[i].lightened(0.32), s*0.1, true)
 	else:
-		_mark(p, s*0.21, piece, PAPER)
+		_mark(p, s * 0.23, piece, tint.lightened(0.62))
 
 
 # The same clock and tint pair the active exit with its eligible penguin(s).

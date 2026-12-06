@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+ <defs><linearGradient id="lip" x2=".35" y2="1"><stop stop-color="#70a0b4"/><stop offset=".47" stop-color="#b5e1ee"/><stop offset="1" stop-color="#f0faff"/></linearGradient>
+ <linearGradient id="water" x2=".25" y2="1"><stop stop-color="#142f45"/><stop offset=".52" stop-color="#28536b"/><stop offset="1" stop-color="#497d92"/></linearGradient></defs>
+ <path d="m8 39 22-24 48-6 34 7 23 26-3 43-11 31-34 17-37-3-36-18-8-33Z" fill="url(#lip)"/>
+ <path d="m14 41 20-22 44-6 31 9 19 23-2 37-11 30-31 13-33-3-32-15-8-31Z" fill="#557f95"/>
+ <path d="m17 49 21-22 41-6 29 10 16 20-3 35-10 23-27 12-32-3-30-14-7-29Z" fill="url(#water)"/>
+ <path d="m8 40 22-25 21-2-22 10Zm81 91 30-16 10-27-16 21Z" fill="#effbff" opacity=".82"/>
+ <path d="m16 82 6 22 29 13-25-19Zm88-54 18 21-2 29-4-27Z" fill="#80acbd" opacity=".37"/>
+ <path d="m37 22 3 8-5 9m78 69 5 5 9 2" fill="none" stroke="#99bdcf" stroke-width="1.8"/>
+</svg>
