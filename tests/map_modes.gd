@@ -25,16 +25,30 @@ func choose(button: OptionButton, id: int) -> void:
 	button.select(index)
 	button.item_selected.emit(index)
 
-func click_cell(cell: int) -> void:
+func cell_position(cell: int) -> Vector2:
 	var view: Control = screen.ice
 	var rect: Rect2 = view._board_rect()
 	var center: Vector2 = view._cell_center(cell, rect.size.x / view.board.extent.x)
+	return view.get_global_transform_with_canvas() * (rect.position + center)
+
+
+func click_cell(cell: int) -> void:
 	var event := InputEventMouseButton.new()
-	event.position = view.get_global_transform_with_canvas() * (rect.position + center)
+	event.position = cell_position(cell)
 	event.button_index = MOUSE_BUTTON_LEFT
 	for down in [true, false]:
 		event.pressed = down
 		root.push_input(event, true)
+
+
+func touch_cell(cell: int) -> void:
+	for down in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = root.get_stretch_transform() * cell_position(cell)
+		event.window_id = root.get_window_id()
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
 
 
 func clear_current() -> bool:
@@ -58,7 +72,7 @@ func finish_pause(expected: int) -> void:
 	var remaining: int = screen.deadline - screen.pause_started
 	var clock: String = screen.get_node("%Clock").text
 	var pause_end: int = screen.pause_started + screen.pause_length
-	screen._burst_tap()
+	click_cell(0)
 	screen.update_clock(pause_end - 1)
 	check(screen.mode == expected and screen.get_node("%Clock").text == clock, "Transition holds clock and input")
 	screen.update_clock(pause_end)
@@ -194,18 +208,31 @@ func run() -> void:
 			return
 		check(screen.burst_end - (screen.pause_started + screen.pause_length) == 6000, "Six-second burst")
 		check(screen.activations == activation and screen.charge == 0,"Burst count")
-		var bonus: int = screen.bonus_score
-		screen._burst_tap()
-		screen._burst_tap()
-		screen._burst_tap()
-		while screen.busy:
+		await process_frame
+		var wave_taps: int = [7, 6, 8][activation - 1]
+		for i in wave_taps:
+			var scored: int = screen.bonus_score
+			var direction: int = [1, 3, 0, 2][floori(scored / 5.0) % 4]
+			var piece := scored % 5
+			var route: PackedInt32Array = screen.ice.board.trace(screen.ice.positions, piece, direction)
+			check(screen.ice.positions.size() == 5 and screen.ice.positions.count(-1) == piece,
+				"Five lanes, with cleared progress carried across activations")
+			check(screen.ice.goal_piece == piece and screen.ice.board.targets.size() == 5
+				and route.size() == 7 and route[-1] == screen.ice.goal_cell,
+				"Five penguins per direction, in right-left-up-down order")
+			screen.next_tap = 0
+			if i == 0:
+				touch_cell(0)
+			else:
+				click_cell(0)
+			check(screen.busy and screen.ice.moving_piece == piece, "One board tap starts one penguin")
+			while screen.busy:
+				await process_frame
+			screen.next_tap = 0
 			await process_frame
-		check(screen.bonus_score == bonus + 1 and screen.queued, "One scored, one tap buffered")
-		screen.next_tap = 0
-		screen.update_clock(Time.get_ticks_msec())
-		while screen.busy:
-			await process_frame
-		check(screen.bonus_score == bonus + 2, "Buffered tap scores once")
+			check(screen.bonus_score == scored + 1 and screen.ice.moving_piece == -1,
+				"The next penguin stays until another tap")
+		check(screen.burst_clears == wave_taps, "Each tap earns one bonus point")
 		screen.burst_end = Time.get_ticks_msec()
 		screen.update_clock(Time.get_ticks_msec())
 		finish_pause(screen.Mode.OUTRO)
@@ -235,28 +262,32 @@ func run() -> void:
 	check(screen.charge == 1, "Longer clear still scores")
 	screen._start_burst()
 	finish_pause(screen.Mode.INTRO)
-	screen._burst_tap()
+	await process_frame
+	click_cell(0)
+	click_cell(0)
+	click_cell(0)
+	check(screen.busy and screen.pending_taps == 2, "Each rapid tap queues one penguin")
+	for expected in range(1, 4):
+		while screen.busy:
+			await process_frame
+		check(screen.bonus_score == expected, "One score per rapid tap")
+		screen.next_tap = 0
+		screen.update_clock(Time.get_ticks_msec())
+	check(not screen.busy and screen.pending_taps == 0, "Rapid taps start exactly three penguins")
+	click_cell(0)
+	click_cell(0)
 	screen.burst_end = Time.get_ticks_msec()
 	while screen.busy:
 		await process_frame
 	finish_pause(screen.Mode.OUTRO)
-	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 0, "No score for a late burst arrival")
+	check(screen.mode == screen.Mode.NORMAL and screen.bonus_score == 3 and screen.pending_taps == 0,
+		"No score for a late arrival or queued tap after time runs out")
 	screen._start_burst()
 	finish_pause(screen.Mode.INTRO)
 	screen.deadline = Time.get_ticks_msec()
 	screen.update_clock(screen.deadline)
 	finish_pause(screen.Mode.OUTRO)
 	check(screen.mode == screen.Mode.FINISHED and screen.get_node("%Clock").text == "0:00", "Session ends after final burst outro")
-	var ring := Catalog.build(Catalog.id(18, 8, 0))
-	var edges := FeverMaps.outer_edges(ring.board)
-	var has_inner := false
-	for cell: int in ring.board.fixed_cells:
-		var x := cell % 16
-		var y := cell >> 4
-		if x > 0 and y > 0 and x < 7 and y < 7 and ring.board.walls[cell] != 0:
-			has_inner = true
-			check(not edges.has(cell), "Enclosed hole excluded from rainbow")
-	check(has_inner,"Ring fixture has inner rim")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved_path))
 	print("Map browser and fever checks: %d failures" % failed)
 	quit(1 if failed else 0)

@@ -206,11 +206,6 @@ unique_name_in_owner = true
 text = "피버 후보에 추가"
 custom_minimum_size = Vector2(0, 42)
 
-[node name="Burst" type="Button" parent="Play/Controls"]
-unique_name_in_owner = true
-text = "FEVER!"
-custom_minimum_size = Vector2(0, 42)
-
 [node name="End" type="VBoxContainer" parent="Play"]
 unique_name_in_owner = true
 theme_override_constants/separation = 8

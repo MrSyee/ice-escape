@@ -24,13 +24,11 @@ var pause_started := 0
 var pause_length := 0
 var burst_clears := 0
 var next_tap := 0
-var queued := false
+var pending_taps := 0
 var charge := 0
 var activations := 0
 var normal_score := 0
 var bonus_score := 0
-var burst_index := 0
-var burst_boards: Array[Dictionary] = []
 var previous_normal := -1
 @onready var ice = %Ice
 
@@ -60,11 +58,11 @@ func _ready() -> void:
 	)
 	%Reset.pressed.connect(_restart)
 	%Pick.pressed.connect(_toggle_pick)
-	%Burst.pressed.connect(_burst_tap)
 	%Replay.pressed.connect(start_fever)
 	%Compare.item_selected.connect(func(index: int): _practice(same_setup[index]))
 	ice.piece_pressed.connect(_select)
 	ice.route_pressed.connect(_move)
+	ice.gui_input.connect(_on_ice_input)
 	set_process(false)
 
 
@@ -151,12 +149,10 @@ func _show_play() -> void:
 	%End.hide()
 	%Gauge.visible = mode != Mode.PRACTICE
 	%Ice.show()
-	%Controls.show()
+	%Controls.visible = mode != Mode.BURST
 	%Compare.visible = mode == Mode.PRACTICE
 	%Pick.visible = mode == Mode.PRACTICE
 	%Clock.visible = mode != Mode.PRACTICE
-	%Burst.visible = mode == Mode.BURST
-	%Reset.visible = mode != Mode.BURST
 	%Leave.text = "목록" if mode == Mode.PRACTICE else "나가기"
 
 
@@ -172,9 +168,8 @@ func _load_board(map_id: int, data: Dictionary) -> void:
 	ice.goal_cell = data.puzzle.goal_cell
 	ice.goal_piece = data.puzzle.goal_piece
 	ice.rainbow_edges.clear()
-	ice.locked = mode == Mode.BURST
-	if mode != Mode.BURST:
-		ice.start_goal_beacon()
+	ice.locked = false
+	ice.start_goal_beacon()
 	ice.queue_redraw()
 	%MapName.text = Catalog.title(key)
 	if mode == Mode.PRACTICE:
@@ -244,8 +239,6 @@ func start_fever() -> void:
 	normal_score = 0
 	bonus_score = 0
 	previous_normal = -1
-	if burst_boards.is_empty():
-		burst_boards = FeverMaps.burst_pool()
 	deadline = Time.get_ticks_msec() + GAME_MS
 	_next_normal()
 	set_process(true)
@@ -255,7 +248,7 @@ func start_fever() -> void:
 func _next_normal() -> void:
 	mode = Mode.NORMAL
 	color = Color("#d4eded")
-	queued = false
+	pending_taps = 0
 	%Beat.stop()
 	get_parent().get_node("Music").stream_paused = false
 	_show_play()
@@ -292,54 +285,67 @@ func _enter_burst(now: int) -> void:
 	mode = Mode.BURST
 	burst_end = now + BURST_MS
 	next_tap = 0
-	queued = false
-	burst_index = randi_range(0, burst_boards.size() - 1)
+	pending_taps = 0
 	if DisplayServer.get_name() != "headless":
 		%Beat.play()
 	%Beat.volume_db = -3.0
 	_show_play()
+	%MapName.text = ""
 	_load_burst()
-	%Burst.grab_focus()
 
 
 func _load_burst() -> void:
-	var stage := burst_boards[burst_index]
-	_load_board(stage.key, stage.round)
-	ice.rainbow_edges = stage.edges.duplicate()
-	var piece: int = stage.action >> 2
-	ice.goal_cell = ice.board.stop(ice.positions, piece, stage.action % 4)
-	ice.goal_piece = -1
-	ice.queue_redraw()
-	%MapName.text = "무지개 골 · %d연속!" % burst_clears if burst_clears else "무지개 골 · FEVER!"
+	var layout := FeverMaps.burst_board(FeverMaps.burst_direction(bonus_score))
+	ice.board = layout.board
+	ice.positions = layout.positions
+	ice.rainbow_edges = layout.edges
+	ice.selected = -1
+	for piece in bonus_score % FeverMaps.LANES:
+		ice.positions[piece] = -1
+	_aim_burst()
 
 
-func _burst_tap() -> void:
-	var now := Time.get_ticks_msec()
-	if mode != Mode.BURST or now >= burst_end or now >= deadline:
+func _aim_burst() -> void:
+	ice.goal_piece = bonus_score % FeverMaps.LANES
+	ice.goal_cell = ice.board.stop(ice.positions, ice.goal_piece, FeverMaps.burst_direction(bonus_score))
+	ice.start_goal_beacon()
+
+
+func _on_ice_input(event: InputEvent) -> void:
+	if mode != Mode.BURST or not event is InputEventMouseButton:
 		return
-	if busy or now < next_tap:
-		queued = true
+	var click := event as InputEventMouseButton
+	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	queued = false
+	if not ice._board_rect().has_point(click.position):
+		return
+	ice.accept_event()
+	pending_taps += 1
+	update_clock(Time.get_ticks_msec())
+
+
+func _advance_burst(now: int) -> void:
+	pending_taps -= 1
 	busy = true
 	next_tap = now + 600
-	var action: int = burst_boards[burst_index].action
-	var piece := action >> 2
-	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, action % 4)
+	var piece: int = ice.goal_piece
+	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, FeverMaps.burst_direction(bonus_score))
 	_sound(preload("res://assets/audio/slide.wav"))
 	await ice.animate_move(piece, route)
-	var arrived := Time.get_ticks_msec()
-	if mode == Mode.BURST and arrived < mini(deadline, burst_end):
+	if mode == Mode.BURST and Time.get_ticks_msec() < mini(deadline, burst_end):
 		ice.positions[piece] = route[-1]
 		bonus_score += 1
 		burst_clears += 1
-		%MapName.text = "무지개 골 · %d연속!" % burst_clears
+		%MapName.text = "%d연속!" % burst_clears
 		_sound(preload("res://assets/audio/clear.wav"))
 		await ice.celebrate(0.22)
+		if mode == Mode.BURST and Time.get_ticks_msec() < mini(deadline, burst_end):
+			ice.positions[piece] = -1
+			if bonus_score % FeverMaps.LANES == 0:
+				_load_burst()
+			else:
+				_aim_burst()
 	busy = false
-	if mode == Mode.BURST and Time.get_ticks_msec() < mini(deadline, burst_end):
-		burst_index = (burst_index + 1) % burst_boards.size()
-		_load_burst()
 	update_clock(Time.get_ticks_msec())
 
 
@@ -347,7 +353,7 @@ func _pause_transition(next_mode: Mode, now: int) -> void:
 	mode = next_mode
 	pause_started = now
 	pause_length = 850 if mode == Mode.INTRO else 650
-	queued = false
+	pending_taps = 0
 	ice.locked = true
 	%Clock.text = _clock_text(now)
 	%Curtain.show()
@@ -402,23 +408,23 @@ func update_clock(now: int) -> void:
 		%Ice.hide()
 		%Controls.hide()
 		%Clock.text = "0:00"
-		%Score.text = "총 %d판" % (normal_score + bonus_score)
+		%Score.text = "총 %d점" % (normal_score + bonus_score)
 		%MapName.text = ""
 		%Status.text = ""
 		%Gauge.hide()
 		%Play.alignment = BoxContainer.ALIGNMENT_CENTER
 		%End.show()
-		%EndScore.text = "일반 %d판 + 피버 %d판 = 총 %d판" % [normal_score, bonus_score, normal_score + bonus_score]
+		%EndScore.text = "일반 %d + 피버 %d = 총 %d점" % [normal_score, bonus_score, normal_score + bonus_score]
 		%Replay.grab_focus()
 		return
-	if mode == Mode.BURST and queued and not busy and now >= next_tap:
-		_burst_tap()
+	if mode == Mode.BURST and pending_taps > 0 and not busy and now >= next_tap:
+		_advance_burst(now)
 	_update_hud(now)
 
 
 func _update_hud(now: int) -> void:
 	%Clock.text = _clock_text(now)
-	%Score.text = "총 %d판" % (normal_score + bonus_score)
+	%Score.text = "총 %d점" % (normal_score + bonus_score)
 	if mode == Mode.BURST:
 		%Gauge.max_value = BURST_MS
 		%Gauge.value = maxi(0,burst_end - now)

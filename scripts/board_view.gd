@@ -198,11 +198,17 @@ func _draw() -> void:
 		var exit_center := _cell_center(exit_cell, s)
 		_draw_goal(exit_center, s, exit_piece)
 		_draw_beacon(exit_center, s)
+	if not rainbow_edges.is_empty():
+		for cell: int in board.targets:
+			if cell != goal_cell:
+				_draw_goal(_cell_center(cell, s), s, board.targets[cell])
 	if not show_guide:
 		for dir: int in routes:
 			_draw_direction(_cell_center(routes[dir][0], s), dir, s)
 	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
 	for piece in pieces.size():
+		if pieces[piece] < 0:
+			continue
 		var p := _cell_center(pieces[piece], s)
 		if piece == moving_piece:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
