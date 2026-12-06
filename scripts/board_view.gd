@@ -7,6 +7,9 @@ signal route_pressed(dir: int)
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const YELLOW_EXIT := Color("#f4bc45")
 const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
+const ICE_MIRROR := preload("res://assets/backgrounds/ice-mirror.svg")
+# Dominant coat colors in the front-facing penguin sprites.
+const PENGUIN_COATS := [Color("#ff4859"), Color("#92d73f"), Color("#32a7ff"), Color("#ffd400"), Color("#1b1a1a")]
 const ICE_EXIT := preload("res://assets/backgrounds/ice-exit.svg")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
@@ -234,7 +237,7 @@ func _draw() -> void:
 			var code: int = mirrors[cell]
 			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
 			_draw_ridge(rect.position, p, delta.angle(), Vector2(delta.length() * 2.0, s * 0.21),
-				COLORS[code >> 1].lightened(0.10))
+				PENGUIN_COATS[code >> 1], ICE_MIRROR)
 		if not fixed and cell in [119, 120, 135, 136]:
 			continue
 		var bits: int = 0 if preview else board.walls[cell]
@@ -318,9 +321,9 @@ func _draw() -> void:
 		_draw_choices(rect.size)
 
 
-func _draw_ridge(origin: Vector2, center: Vector2, angle: float, extent: Vector2, tint: Color) -> void:
+func _draw_ridge(origin: Vector2, center: Vector2, angle: float, extent: Vector2, tint: Color, texture: Texture2D = ICE_RIDGE) -> void:
 	draw_set_transform(origin + center, angle)
-	draw_texture_rect(ICE_RIDGE, Rect2(-extent * 0.5, extent), false, tint)
+	draw_texture_rect(texture, Rect2(-extent * 0.5, extent), false, tint)
 	draw_set_transform(origin)
 
 
