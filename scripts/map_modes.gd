@@ -4,7 +4,7 @@ signal closed
 const Catalog = preload("res://scripts/map_catalog.gd")
 const FeverMaps = preload("res://scripts/fever_maps.gd")
 var picks_file := "user://fever-picks.cfg"
-const GAME_MS := 60000
+const GAME_MS := 120000
 const BURST_MS := 6000
 const CLEARS_PER_TIER := 2
 const THRESHOLD := 7
@@ -168,7 +168,7 @@ func _load_board(map_id: int, data: Dictionary) -> void:
 	ice.stop_goal_beacon()
 	ice.board = data.board
 	ice.positions = data.positions.duplicate()
-	ice.selected = -1
+	ice.selected = 0 if mode == Mode.NORMAL else -1
 	ice.goal_cell = data.puzzle.goal_cell
 	ice.goal_piece = data.puzzle.goal_piece
 	ice.rainbow_edges.clear()
@@ -275,7 +275,7 @@ func _next_normal() -> void:
 			index = (index + 1) % pool.size()
 		next = pool[index]
 	previous_normal = next
-	_load_board(next, Catalog.build(next))
+	_load_board(next, FeverMaps.normal_round(next))
 	_update_hud(Time.get_ticks_msec())
 
 

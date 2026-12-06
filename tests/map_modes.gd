@@ -40,7 +40,10 @@ func click_cell(cell: int) -> void:
 func clear_current() -> bool:
 	var r: Dictionary = screen.current
 	if screen.mode == screen.Mode.NORMAL:
-		check(Catalog.Rank.grades[screen.key] == mini(5, 1 + floori(screen.normal_score / 2.0)), "Sequential fever difficulty")
+		var tier := mini(5, 1 + floori(screen.normal_score / 2.0))
+		check(Catalog.Rank.grades[screen.key] == tier, "Sequential fever difficulty")
+		check(r.positions.size() == [1, 1, 2, 3, 5][tier - 1], "Fever penguin count by tier")
+		check(screen.ice.selected == 0, "Red penguin is selected on each normal board")
 	var solution := Solver.new().solve(r.board, r.positions.duplicate(), r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
 	if solution.status != "solved":
 		check(false, "Test puzzle must have a route")
@@ -63,6 +66,27 @@ func finish_pause(expected: int) -> void:
 
 
 func run() -> void:
+	Catalog.load_index()
+	for key in Catalog.Rank.pools[3]:
+		var r := FeverMaps.normal_round(key)
+		var solution := Solver.new().solve(r.board, r.positions, r.puzzle.goal_cell, r.puzzle.goal_piece, 100000)
+		check(r.positions.size() == 3 and solution.get("minimum", -1) == r.puzzle.minimum,
+			"Three-penguin shortest route for fever board %d" % key)
+		check(r.puzzle.minimum >= Catalog.minima[key], "Advanced fever route is at least as long as the practice route")
+		check(not Catalog.Rank.can_solve_alone(r.board, r.positions, r.puzzle.goal_cell, 0),
+			"Advanced fever board requires a helper")
+		var play: PackedInt32Array = r.positions.duplicate()
+		var used := 0
+		for action: int in r.puzzle.solution:
+			var piece := action >> 2
+			var dest: int = r.board.stop(play, piece, action % 4)
+			check(dest >= 0, "Certified fever move is playable")
+			if dest < 0:
+				break
+			play[piece] = dest
+			used |= 1 << piece
+		check(used == 7 and r.board.wins(play, r.puzzle.goal_cell, r.puzzle.goal_piece),
+			"Certified shortest route moves all three penguins")
 	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
 	game.hard_store.directory = reserve_dir.get_current_dir()
@@ -147,14 +171,14 @@ func run() -> void:
 	screen = game.map_modes
 	screen.picks_file = saved_path
 	screen.load_favorites()
-	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "1:00", "Timed eight-cell opening")
+	check(screen.key == Catalog.id(30,4,0) and screen.get_node("%Clock").text == "2:00", "Two-minute eight-cell opening")
+	check(screen.ice.selected == 0, "Opening starts with the red penguin selected")
 	await process_frame
 	check(Catalog.Rank.distance(screen.ice.positions[0], screen.ice.goal_cell) == 4, "Opening spans opposite corners")
 	for action: int in screen.current.puzzle.solution:
-		var start: int = screen.ice.positions[0]
 		var dest: int = screen.ice.board.stop(screen.ice.positions, 0, action)
-		click_cell(start)
 		click_cell(dest)
+		check(screen.busy, "Tapping the route slides the red penguin immediately")
 		while screen.busy:
 			await process_frame
 	check(screen.get_node("%Gauge").max_value == 7 and screen.get_node("%Status").text.contains("/ 7"), "Seven-point gauge")

@@ -398,7 +398,7 @@ text = "맵 둘러보기"
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
-text = "1분 도전 시작"
+text = "2분 도전 시작"
 
 [node name="FeverInfo" type="Label" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
