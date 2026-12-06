@@ -66,6 +66,9 @@ var moving_piece := -1
 var motion_path := PackedInt32Array()
 var motion_progress := 0.0
 var motion_speed := 0.0
+var motion_duration := 0.0
+var show_motion_blur := true
+var show_ice_spray := true
 var choices := PackedInt32Array()
 var show_goal_candidates := true
 var show_guide := true:
@@ -342,7 +345,7 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
 	if travel.y > 0.0:
 		extent.y = -extent.y
-	if travel != Vector2.ZERO and motion_tuning.z > 0.0 and motion_speed > 0.0:
+	if show_motion_blur and travel != Vector2.ZERO and motion_tuning.z > 0.0 and motion_speed > 0.0:
 		var trail := minf(motion_progress, motion_speed * 0.033 * motion_tuning.z)
 		var strength := minf(motion_speed / 35.0, 1.0) * motion_tuning.z
 		for sample in range(24, 0, -1):
@@ -350,7 +353,7 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 			var offset := _motion_position(motion_progress - trail * ratio, s) - p
 			var alpha := 0.23 * strength * pow(1.0 - ratio, 1.4)
 			draw_texture_rect(sprite, Rect2(origin + offset, extent), false, Color(1, 1, 1, alpha))
-	if travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
+	if show_ice_spray and travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
 		_draw_ice_spray(board_origin, p, s, travel)
 	draw_texture_rect(sprite, Rect2(origin, extent), false)
 
@@ -531,18 +534,21 @@ func drop_board() -> void:
 	await tween.finished
 
 
-func animate_move(piece: int, route: PackedInt32Array) -> void:
-	if route.is_empty():
-		return
+func prepare_slide(piece: int, route: PackedInt32Array) -> void:
 	moving_piece = piece
 	motion_path = PackedInt32Array([positions[piece]])
 	motion_path.append_array(route)
 	motion_progress = 0.0
 	motion_speed = 0.0
-	var duration := clampf(route.size() * 0.032, 0.14, 0.48)
-	var average_speed := route.size() / duration
+	motion_duration = clampf(route.size() * 0.032, 0.14, 0.48)
+
+
+func animate_move(piece: int, route: PackedInt32Array) -> void:
+	if route.is_empty():
+		return
+	prepare_slide(piece, route)
 	var tween := create_tween()
-	tween.tween_method(_set_motion_progress.bind(motion_tuning.x, motion_tuning.y, average_speed), 0.0, 1.0, duration)
+	tween.tween_method(set_slide_frame.bind(motion_tuning.x, motion_tuning.y), 0.0, 1.0, motion_duration)
 	await tween.finished
 	moving_piece = -1
 	motion_speed = 0.0
@@ -577,10 +583,11 @@ static func slide_profile(time: float, acceleration: float, braking: float) -> V
 	return Vector2((time - acceleration * 0.5) / area, 1.0 / area)
 
 
-func _set_motion_progress(time: float, acceleration: float, braking: float, average_speed: float) -> void:
+func set_slide_frame(time: float, acceleration: float, braking: float) -> void:
 	var profile := slide_profile(time, acceleration, braking)
-	motion_progress = profile.x * (motion_path.size() - 1)
-	motion_speed = profile.y * average_speed
+	var steps := motion_path.size() - 1
+	motion_progress = profile.x * steps
+	motion_speed = profile.y * steps / motion_duration
 	queue_redraw()
 
 

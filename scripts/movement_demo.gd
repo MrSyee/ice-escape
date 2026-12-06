@@ -4,6 +4,10 @@ signal closed
 
 const Board = preload("res://scripts/board.gd")
 const View = preload("res://scripts/board_view.gd")
+const PLAYBACK_RATES := [1.0, 0.5, 0.25, 0.1]
+
+var playback: Tween
+var playback_time := 0.0
 
 @onready var ice: View = %DemoIce
 @onready var sliders: Array[HSlider] = [%Acceleration, %Braking, %Blur, %IceSpray]
@@ -21,6 +25,12 @@ func _ready() -> void:
 	%PlayHorizontal.pressed.connect(_play.bind(true))
 	%PlayVertical.pressed.connect(_play.bind(false))
 	%ResetMotion.pressed.connect(set_tuning.bind(View.DEFAULT_MOTION_TUNING))
+	%PlaybackRate.item_selected.connect(_set_playback_rate)
+	%EffectPreview.item_selected.connect(_preview_effects)
+	%Timeline.value_changed.connect(_seek)
+	%PausePlayback.pressed.connect(_toggle_pause)
+	_prepare_route(true)
+	_update_pause_button()
 	%PlayHorizontal.grab_focus()
 
 
@@ -44,11 +54,10 @@ func _update_tuning(_value: float) -> void:
 		values[i].text = "%d%%" % int(sliders[i].value)
 		tuning[i] = sliders[i].value / 100.0
 	ice.motion_tuning = tuning
+	_set_frame(playback_time)
 
 
-func _play(horizontal: bool) -> void:
-	if ice.moving_piece >= 0:
-		return
+func _prepare_route(horizontal: bool) -> void:
 	var direction := 1 if horizontal else 0
 	var start := 48 if horizontal else 100
 	var finish := 56 if horizontal else 4
@@ -57,6 +66,75 @@ func _play(horizontal: bool) -> void:
 		direction = (direction + 2) % 4
 	ice.positions[0] = start
 	var route: PackedInt32Array = ice.board.trace(ice.positions, 0, direction)
-	await ice.animate_move(0, route)
-	ice.positions[0] = route[-1]
+	ice.prepare_slide(0, route)
+	_set_frame(0.0)
+
+
+func _play(horizontal: bool) -> void:
+	_stop_playback()
+	_prepare_route(horizontal)
+	_resume_playback()
+
+
+func _set_frame(time: float) -> void:
+	playback_time = time
+	ice.set_slide_frame(time, ice.motion_tuning.x, ice.motion_tuning.y)
+	ice.positions[0] = ice.motion_path[-1] if time >= 1.0 else ice.motion_path[0]
+	%Timeline.set_value_no_signal(time)
+	%TimelineValue.text = "%d%%" % roundi(time * 100.0)
+	var phase := "일정 속도"
+	if time <= 0.0 or time >= 1.0:
+		phase = "정지"
+	elif time < ice.motion_tuning.x:
+		phase = "가속"
+	elif time > 1.0 - ice.motion_tuning.y:
+		phase = "감속"
+	%SpeedReadout.text = "%s · %.1f칸/초" % [phase, ice.motion_speed]
+
+
+func _seek(time: float) -> void:
+	_stop_playback()
+	_set_frame(time)
+	_update_pause_button()
+
+
+func _stop_playback() -> void:
+	if playback != null:
+		playback.kill()
+		playback = null
+
+
+func _resume_playback() -> void:
+	playback = create_tween().set_speed_scale(PLAYBACK_RATES[%PlaybackRate.selected])
+	playback.tween_method(_set_frame, playback_time, 1.0, ice.motion_duration * (1.0 - playback_time))
+	playback.finished.connect(func():
+		playback = null
+		_update_pause_button()
+	)
+	_update_pause_button()
+
+
+func _toggle_pause() -> void:
+	if playback == null:
+		_resume_playback()
+	elif playback.is_running():
+		playback.pause()
+	else:
+		playback.play()
+	_update_pause_button()
+
+
+func _update_pause_button() -> void:
+	%PausePlayback.disabled = playback_time >= 1.0
+	%PausePlayback.text = "일시정지" if playback != null and playback.is_running() else "계속 재생"
+
+
+func _set_playback_rate(index: int) -> void:
+	if playback != null:
+		playback.set_speed_scale(PLAYBACK_RATES[index])
+
+
+func _preview_effects(index: int) -> void:
+	ice.show_motion_blur = index in [0, 1]
+	ice.show_ice_spray = index in [0, 2]
 	ice.queue_redraw()

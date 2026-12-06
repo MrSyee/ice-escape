@@ -110,11 +110,63 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 10
 
+[node name="PlaybackOptions" type="HBoxContainer" parent="DemoContent/Body/Preview"]
+theme_override_constants/separation = 8
+
+[node name="PlaybackRate" type="OptionButton" parent="DemoContent/Body/Preview/PlaybackOptions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+size_flags_horizontal = 3
+item_count = 4
+selected = 2
+popup/item_0/text = "1× 실제 속도"
+popup/item_0/id = 0
+popup/item_1/text = "0.5× 재생"
+popup/item_1/id = 1
+popup/item_2/text = "0.25× 재생"
+popup/item_2/id = 2
+popup/item_3/text = "0.1× 재생"
+popup/item_3/id = 3
+
+[node name="EffectPreview" type="OptionButton" parent="DemoContent/Body/Preview/PlaybackOptions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+size_flags_horizontal = 3
+item_count = 4
+selected = 0
+popup/item_0/text = "전체 효과"
+popup/item_0/id = 0
+popup/item_1/text = "블러만"
+popup/item_1/id = 1
+popup/item_2/text = "얼음 조각만"
+popup/item_2/id = 2
+popup/item_3/text = "효과 없이"
+popup/item_3/id = 3
+
 [node name="DemoIce" type="Control" parent="DemoContent/Body/Preview"]
 unique_name_in_owner = true
 size_flags_vertical = 3
 clip_contents = true
 script = ExtResource("board")
+
+[node name="Readout" type="HBoxContainer" parent="DemoContent/Body/Preview"]
+theme_override_constants/separation = 10
+
+[node name="SpeedReadout" type="Label" parent="DemoContent/Body/Preview/Readout"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "정지 · 0.0칸/초"
+
+[node name="TimelineValue" type="Label" parent="DemoContent/Body/Preview/Readout"]
+unique_name_in_owner = true
+text = "0%"
+horizontal_alignment = 2
+
+[node name="Timeline" type="HSlider" parent="DemoContent/Body/Preview"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+max_value = 1.0
+step = 0.005
 
 [node name="Actions" type="HBoxContainer" parent="DemoContent/Body/Preview"]
 theme_override_constants/separation = 8
@@ -130,6 +182,11 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 size_flags_horizontal = 3
 text = "세로 재생"
+
+[node name="PausePlayback" type="Button" parent="DemoContent/Body/Preview/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 44)
+text = "계속 재생"
 
 [node name="ResetMotion" type="Button" parent="DemoContent/Body/Preview/Actions"]
 unique_name_in_owner = true
