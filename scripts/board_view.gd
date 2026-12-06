@@ -10,6 +10,7 @@ const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
 const ICE_MIRROR := preload("res://assets/backgrounds/ice-mirror.svg")
 # Dominant coat colors in the front-facing penguin sprites.
 const PENGUIN_COATS := [Color("#ff4859"), Color("#92d73f"), Color("#32a7ff"), Color("#ffd400"), Color("#1b1a1a")]
+const GOAL_FLAGS := preload("res://assets/backgrounds/goal-flags.svg")
 const ICE_EXIT := preload("res://assets/backgrounds/ice-exit.svg")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
@@ -322,6 +323,10 @@ func _draw() -> void:
 
 
 func _draw_ridge(origin: Vector2, center: Vector2, angle: float, extent: Vector2, tint: Color, texture: Texture2D = ICE_RIDGE) -> void:
+	if texture == ICE_RIDGE:
+		var shadow_offset := Vector2(0.045, 0.060) * extent.x
+		draw_set_transform(origin + center + shadow_offset, angle)
+		draw_texture_rect(texture, Rect2(-extent * 0.5, extent), false, Color("#204e695e"))
 	draw_set_transform(origin + center, angle)
 	draw_texture_rect(texture, Rect2(-extent * 0.5, extent), false, tint)
 	draw_set_transform(origin)
@@ -464,6 +469,14 @@ func _set_bounce_scale(value: float) -> void:
 
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
+	if piece >= 0 and piece < 4 and rainbow_edges.is_empty():
+		var hole_size := Vector2(0.77, 0.62) * s
+		var hole_center := p + Vector2(-0.03, 0.14) * s
+		draw_texture_rect(ICE_EXIT, Rect2(hole_center - hole_size * 0.5, hole_size), false)
+		var frame_size := Vector2.ONE * GOAL_FLAGS.get_height()
+		draw_texture_rect_region(GOAL_FLAGS, Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s),
+				Rect2(Vector2.RIGHT * frame_size.x * piece, frame_size))
+		return
 	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
 	if piece == 3:
 		tint = YELLOW_EXIT
