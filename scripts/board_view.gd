@@ -10,7 +10,7 @@ const YELLOW_EXIT_FACE := Color("#fbd66b")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
 const DEFAULT_TILE_FALL_TIME := 0.348
-const DEFAULT_TILE_FALL_INTERVAL := 0.232 / 30.0
+const DEFAULT_TILE_FALL_INTERVAL := 0.004
 const FROST_TEXTURE_SIZE := 192
 const ICE_GROOVE := preload("res://assets/backgrounds/ice-tile-groove.svg")
 const ICE_SURFACE := preload("res://assets/backgrounds/ice-surface.png")
@@ -83,8 +83,9 @@ var locked := false:
 var ice_tint := Color("#dcf3ff", 0.25)
 var ice_frost: ImageTexture
 var drop_progress := 1.0
-var _fall_fraction := 0.60
-var _fall_interval_fraction := 0.40 / 30.0
+var _fall_fraction := 1.0
+var _fall_interval_fraction := 0.0
+var _fall_order := PackedInt32Array()
 var clear_progress := -1.0
 var beacon_progress := 1.0
 var beacon_tween: Tween
@@ -157,11 +158,15 @@ func _grid(cell: int) -> Vector2:
 	return Vector2(cell % 16, cell >> 4)
 
 
+func _tile_has_started(cell: int) -> bool:
+	return drop_progress >= 1.0 or drop_progress >= _fall_order[cell] * _fall_interval_fraction
+
+
 func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
 	if drop_progress >= 1.0:
 		return (grid + Vector2.ONE * 0.5) * side
-	var delay := (grid.x + grid.y) * _fall_interval_fraction
+	var delay := _fall_order[cell] * _fall_interval_fraction
 	var t := clampf((drop_progress - delay) / _fall_fraction, 0.0, 1.0)
 	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
 	return (grid + Vector2(0.5, 0.5)) * side + Vector2(0, offset)
@@ -182,7 +187,7 @@ func _draw() -> void:
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
-		if fixed and not board.fixed_cells.has(cell):
+		if (fixed and not board.fixed_cells.has(cell)) or not _tile_has_started(cell):
 			continue
 		var p := _cell_center(cell, s)
 		var face := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
@@ -199,7 +204,7 @@ func _draw() -> void:
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
-	if show_goal_candidates and not preview and rainbow_edges.is_empty():
+	if drop_progress >= 1.0 and show_goal_candidates and not preview and rainbow_edges.is_empty():
 		for cell: int in board.targets:
 			if cell == goal_cell:
 				continue
@@ -209,12 +214,12 @@ func _draw() -> void:
 				_mark(center, s * 0.16, piece, Color(COLORS[piece], 0.45))
 			else:
 				draw_arc(center, s * 0.15, 0, TAU, 16, Color(INK, 0.48), s * 0.065, true)
-	var routes := _routes()
+	var routes := _routes() if drop_progress >= 1.0 else {}
 	if show_guide:
 		for dir in routes:
 			_draw_route(routes[dir], s)
 	for cell in 256:
-		if fixed and not board.fixed_cells.has(cell):
+		if (fixed and not board.fixed_cells.has(cell)) or not _tile_has_started(cell):
 			continue
 		var p := _cell_center(cell, s)
 		if cell in mirrors:
@@ -260,6 +265,14 @@ func _draw() -> void:
 			if (rainbow_edges.get(cell, 0) & (1 << dir)) != 0:
 				var hue := fmod(cell * 0.09 + dir * 0.15, 1.0)
 				draw_line(edge - tangent, edge + tangent, Color.from_hsv(hue, 0.85, 1.0), width, true)
+	if drop_progress > 0.68 and drop_progress < 1.0:
+		var progress := (drop_progress - 0.68) / 0.32
+		for flake in 24:
+			var y := (rect.size.y / s - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
+			draw_circle(Vector2((flake * 19 % 73) * rect.size.x / 73.0, y), s * 0.08,
+					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
+	if drop_progress < 1.0:
+		return
 	var exit_cell := 38 if preview else goal_cell
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:
@@ -300,12 +313,6 @@ func _draw() -> void:
 		_draw_piece(rect.position, p, piece_size, piece, travel)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
-	if drop_progress > 0.68 and drop_progress < 1.0:
-		var progress := (drop_progress - 0.68) / 0.32
-		for flake in 24:
-			var y := (rect.size.y / s - sin(progress * PI) * (0.35 + float(flake % 4) * 0.21)) * s
-			draw_circle(Vector2((flake * 19 % 73) * rect.size.x / 73.0, y), s * 0.08,
-					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
 
@@ -585,7 +592,17 @@ func _gui_input(event: InputEvent) -> void:
 
 func drop_board(fall_time := DEFAULT_TILE_FALL_TIME,
 		interval := DEFAULT_TILE_FALL_INTERVAL) -> void:
-	var duration := fall_time + 30.0 * interval
+	# Fill bottom rows first, so later tiles never travel through settled ice.
+	_fall_order.resize(256)
+	var count := 0
+	for row in range(15, -1, -1):
+		for column in 16:
+			var cell := row * 16 + column
+			if board != null and not board.fixed_cells.is_empty() and not board.fixed_cells.has(cell):
+				continue
+			_fall_order[cell] = count
+			count += 1
+	var duration := fall_time + maxi(0, count - 1) * interval
 	_fall_fraction = fall_time / duration
 	_fall_interval_fraction = interval / duration
 	drop_progress = 0
