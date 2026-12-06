@@ -162,13 +162,17 @@ func _tile_has_started(cell: int) -> bool:
 	return drop_progress >= 1.0 or drop_progress >= _fall_order[cell] * _fall_interval_fraction
 
 
+func _tile_has_landed(cell: int) -> bool:
+	return drop_progress >= 1.0 or drop_progress >= _fall_order[cell] * _fall_interval_fraction + _fall_fraction
+
+
 func _cell_center(cell: int, side: float) -> Vector2:
 	var grid := _grid(cell)
 	if drop_progress >= 1.0:
 		return (grid + Vector2.ONE * 0.5) * side
 	var delay := _fall_order[cell] * _fall_interval_fraction
 	var t := clampf((drop_progress - delay) / _fall_fraction, 0.0, 1.0)
-	var offset := -side * 3.5 * pow(1.0 - t, 2.0)
+	var offset := -side * 0.85 * pow(1.0 - t, 2.0)
 	return (grid + Vector2(0.5, 0.5)) * side + Vector2(0, offset)
 
 
@@ -186,9 +190,18 @@ func _draw() -> void:
 	var frost_cell_size := Vector2.ONE * FROST_TEXTURE_SIZE / Vector2(extent)
 	var preview := board == null
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
+	# Paint moving ice first so a falling tile passes behind its settled neighbor.
+	var falling := PackedInt32Array()
+	var settled := PackedInt32Array()
 	for cell in 256:
 		if (fixed and not board.fixed_cells.has(cell)) or not _tile_has_started(cell):
 			continue
+		if _tile_has_landed(cell):
+			settled.append(cell)
+		else:
+			falling.append(cell)
+	falling.append_array(settled)
+	for cell in falling:
 		var p := _cell_center(cell, s)
 		var face := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
 		if not fixed and cell in [119, 120, 135, 136]:
@@ -218,9 +231,7 @@ func _draw() -> void:
 	if show_guide:
 		for dir in routes:
 			_draw_route(routes[dir], s)
-	for cell in 256:
-		if (fixed and not board.fixed_cells.has(cell)) or not _tile_has_started(cell):
-			continue
+	for cell in settled:
 		var p := _cell_center(cell, s)
 		if cell in mirrors:
 			var code: int = mirrors[cell]
@@ -592,17 +603,16 @@ func _gui_input(event: InputEvent) -> void:
 
 func drop_board(fall_time := DEFAULT_TILE_FALL_TIME,
 		interval := DEFAULT_TILE_FALL_INTERVAL) -> void:
-	# Fill bottom rows first, so later tiles never travel through settled ice.
+	var tiles: Array[int] = []
+	var fixed: bool = board != null and not board.fixed_cells.is_empty()
+	for cell in 256:
+		if not fixed or board.fixed_cells.has(cell):
+			tiles.append(cell)
+	tiles.shuffle()
 	_fall_order.resize(256)
-	var count := 0
-	for row in range(15, -1, -1):
-		for column in 16:
-			var cell := row * 16 + column
-			if board != null and not board.fixed_cells.is_empty() and not board.fixed_cells.has(cell):
-				continue
-			_fall_order[cell] = count
-			count += 1
-	var duration := fall_time + maxi(0, count - 1) * interval
+	for index in tiles.size():
+		_fall_order[tiles[index]] = index
+	var duration := fall_time + maxi(0, tiles.size() - 1) * interval
 	_fall_fraction = fall_time / duration
 	_fall_interval_fraction = interval / duration
 	drop_progress = 0
