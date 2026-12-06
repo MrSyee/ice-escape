@@ -69,7 +69,7 @@ var locked := false:
 		choices.clear()
 		queue_redraw()
 
-var ice_tint := Color("#dcf3ff", 0.26)
+var ice_tint := Color("#dcf3ff", 0.25)
 var drop_progress := 1.0
 var clear_progress := -1.0
 var beacon_progress := 1.0
