@@ -69,6 +69,7 @@ var locked := false:
 		choices.clear()
 		queue_redraw()
 
+var ice_tint := Color("#dcf3ff", 0.26)
 var drop_progress := 1.0
 var clear_progress := -1.0
 var beacon_progress := 1.0
@@ -149,6 +150,7 @@ func _draw() -> void:
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
 		draw_texture_rect_region(ICE_SURFACE, face, source)
+		draw_rect(face, ice_tint)
 		draw_texture_rect(ICE_GROOVE, face, false)
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
