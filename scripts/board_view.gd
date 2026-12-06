@@ -40,7 +40,7 @@ const SIDE_PENGUINS := [
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
-const DEFAULT_ICE_SPRAY_SCALE := 1.3
+const DEFAULT_ICE_SPRAY_SCALE := 1.7
 
 static var spray_frames: Array[Rect2] = []
 static var spray_pivot := Vector2.ZERO
