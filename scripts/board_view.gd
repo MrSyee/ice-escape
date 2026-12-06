@@ -6,12 +6,12 @@ signal route_pressed(dir: int)
 
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const YELLOW_EXIT := Color("#f4bc45")
+const YELLOW_EXIT_FACE := Color("#fbd66b")
 const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
 const ICE_MIRROR := preload("res://assets/backgrounds/ice-mirror.svg")
 # Dominant coat colors in the front-facing penguin sprites.
 const PENGUIN_COATS := [Color("#ff4859"), Color("#92d73f"), Color("#32a7ff"), Color("#ffd400"), Color("#1b1a1a")]
-const GOAL_FLAGS := preload("res://assets/backgrounds/goal-flags.svg")
-const ICE_EXIT := preload("res://assets/backgrounds/ice-exit.svg")
+const GOAL_SUITS := preload("res://assets/backgrounds/goal-suits.svg")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
 const FROST_TEXTURE_SIZE := 192
@@ -409,7 +409,10 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 
 func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel: Vector2) -> void:
 	var coat: Color = COLORS[piece]
-	draw_circle(p + Vector2(0.07, 0.14) * s, s * 0.32, Color("#31536240"), true, -1.0, true)
+	draw_set_transform(board_origin + p + Vector2(0.055, 0.38) * s, 0.0, Vector2(1.0, 0.32))
+	draw_circle(Vector2.ZERO, s * 0.38, Color("#24495e42"), true, -1.0, true)
+	draw_circle(Vector2.LEFT * s * 0.025, s * 0.28, Color("#24495e40"), true, -1.0, true)
+	draw_set_transform(board_origin)
 	if selected == piece and not locked:
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
@@ -469,19 +472,15 @@ func _set_bounce_scale(value: float) -> void:
 
 
 func _draw_goal(p: Vector2, s: float, piece: int) -> void:
-	if piece >= 0 and piece < 4 and rainbow_edges.is_empty():
-		var hole_size := Vector2(0.77, 0.62) * s
-		var hole_center := p + Vector2(-0.03, 0.14) * s
-		draw_texture_rect(ICE_EXIT, Rect2(hole_center - hole_size * 0.5, hole_size), false)
-		var frame_size := Vector2.ONE * GOAL_FLAGS.get_height()
-		draw_texture_rect_region(GOAL_FLAGS, Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s),
-				Rect2(Vector2.RIGHT * frame_size.x * piece, frame_size))
-		return
 	var tint: Color = Color("#526284") if piece < 0 else COLORS[piece]
 	if piece == 3:
 		tint = YELLOW_EXIT
-	var extent := Vector2.ONE * s * 0.96
-	draw_texture_rect(ICE_EXIT, Rect2(p - extent * 0.5, extent), false, tint.lightened(0.72))
+	var lip := Rect2(p - Vector2.ONE * s * 0.44, Vector2.ONE * s * 0.88)
+	draw_rect(Rect2(lip.position + Vector2(0.03, 0.07) * s, lip.size), Color("#30526083"))
+	draw_rect(lip, tint.darkened(0.08))
+	draw_rect(lip.grow(-s * 0.10), YELLOW_EXIT_FACE if piece == 3 else tint.darkened(0.34))
+	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
+	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
 	if not rainbow_edges.is_empty():
 		for band in 7:
 			draw_arc(p, s * 0.28, TAU * band / 7.0, TAU * (band + 1) / 7.0,
@@ -489,8 +488,13 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	elif piece < 0:
 		for i in 4:
 			draw_arc(p, s*0.19, PI/2*i, PI/2*(i+1), 8, COLORS[i].lightened(0.32), s*0.1, true)
+	elif piece < 4:
+		var frame_size := Vector2.ONE * GOAL_SUITS.get_height()
+		var size := Vector2.ONE * s * 0.48
+		draw_texture_rect_region(GOAL_SUITS, Rect2(p - size * 0.5, size),
+				Rect2(Vector2.RIGHT * frame_size.x * piece, frame_size), PAPER)
 	else:
-		_mark(p, s * 0.23, piece, tint.lightened(0.62))
+		_mark(p, s*0.21, piece, PAPER)
 
 
 # The same clock and tint pair the active exit with its eligible penguin(s).

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="144" viewBox="0 0 144 36" fill="#fff">
+  <path transform="translate(-40 -6)" d="M58 37C54 33 43 27 43 19C43 11 53 10 58 16C63 10 73 11 73 19C73 27 62 34 58 37Z"/>
+  <path transform="translate(-4 -6)" d="M58 11C50 11 49 19 52 22C42 17 37 28 44 32C48 35 53 32 56 29L53 37H63L60 29C65 35 73 34 75 28C77 21 69 18 64 22C67 16 64 11 58 11Z"/>
+  <path transform="translate(32 -6)" d="M58 10C52 17 42 21 42 27C42 34 50 37 56 29L53 37H63L60 29C66 37 74 34 74 27C74 21 64 16 58 10Z"/>
+  <path transform="translate(68 -6)" d="M58 10L73 24L58 38L43 24Z"/>
+</svg>
