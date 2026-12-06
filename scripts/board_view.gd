@@ -132,10 +132,6 @@ func _draw() -> void:
 	if s < 1:
 		return
 	draw_set_transform(rect.position)
-	if not fixed:
-		draw_rect(Rect2(Vector2(-3, 0), rect.size + Vector2(6, 6)), Color("#769fa5"))
-		draw_rect(Rect2(Vector2(-3, -3), rect.size + Vector2(6, 6)), Color("#ecfaf4"))
-		draw_rect(Rect2(Vector2.ZERO, rect.size), Color("#99c3c7"))
 	if board == null and not Engine.is_editor_hint():
 		return
 	var extent := Vector2i(16, 16) if board == null else Vector2i(board.extent)
@@ -152,8 +148,8 @@ func _draw() -> void:
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
 		draw_texture_rect_region(ICE_SURFACE, face, source)
-		var seam := maxf(0.8, s * 0.012)
-		draw_rect(face.grow(-seam * 0.5), Color("#e3f7ffb0"), false, seam)
+		var seam := maxf(0.65, s * 0.009)
+		draw_rect(face.grow(-seam * 0.5), Color("#4b99b565"), false, seam)
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
@@ -190,7 +186,11 @@ func _draw() -> void:
 		if preview and cell % 31 == 7:
 			bits = 3
 		for dir in 4:
-			if not (bits & (1 << dir)):
+			var neighbor := Vector2i(_grid(cell)) + Vector2i(DIRS[dir])
+			var rim := not Rect2i(Vector2i.ZERO, extent).has_point(neighbor)
+			if fixed and not rim:
+				rim = not board.fixed_cells.has(neighbor.y * 16 + neighbor.x)
+			if not rim and not (bits & (1 << dir)):
 				continue
 			# Shared edges are painted only once when both tiles have landed.
 			if not preview and not fixed and drop_progress >= 1.0:
@@ -201,13 +201,16 @@ func _draw() -> void:
 			var normal: Vector2 = DIRS[dir]
 			var edge := p + normal * s * 0.5
 			var tangent := normal.orthogonal() * s * 0.5
-			var shift := Vector2(0.025, 0.035) * s
-			draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
 			var width := maxf(2, s * 0.12)
-			draw_line(edge - tangent, edge + tangent, INK, width, true)
-			draw_circle(edge - tangent, width * 0.5, INK, true, -1.0, true)
-			draw_circle(edge + tangent, width * 0.5, INK, true, -1.0, true)
-			draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
+			if rim:
+				_draw_ice_rim(edge, tangent, normal, dir, s, cell)
+			else:
+				var shift := Vector2(0.025, 0.035) * s
+				draw_line(edge - tangent + shift, edge + tangent + shift, Color("#28526495"), maxf(2, s * 0.15))
+				draw_line(edge - tangent, edge + tangent, INK, width, true)
+				draw_circle(edge - tangent, width * 0.5, INK, true, -1.0, true)
+				draw_circle(edge + tangent, width * 0.5, INK, true, -1.0, true)
+				draw_line(edge - tangent - shift, edge + tangent - shift, Color("#7697a4"), maxf(0.85, s * 0.034))
 			if (rainbow_edges.get(cell, 0) & (1 << dir)) != 0:
 				var hue := fmod(cell * 0.09 + dir * 0.15, 1.0)
 				draw_line(edge - tangent, edge + tangent, Color.from_hsv(hue, 0.85, 1.0), width, true)
@@ -259,6 +262,20 @@ func _draw() -> void:
 					Color(1.0, 1.0, 1.0, 1.0 - progress), true, -1.0, true)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
+
+
+func _draw_ice_rim(edge: Vector2, tangent: Vector2, normal: Vector2, dir: int, side: float, cell: int) -> void:
+	# Keep the visible cross section inside the playable silhouette, including concave edges.
+	var depth := maxf(1.6, side * (0.095 if dir == 2 else 0.04))
+	var start := edge - tangent
+	var end := edge + tangent
+	var inset := normal * depth
+	var face := PackedVector2Array([start, end, end - inset, start - inset])
+	draw_colored_polygon(face, Color("#6cb9d5") if dir == 2 else Color("#8accdf"))
+	if dir == 2:
+		var split := start.lerp(end, 0.3 + (cell % 5) * 0.08)
+		draw_colored_polygon(PackedVector2Array([start - inset, split, end - inset]), Color("#a1dfed"))
+	draw_line(start, end, Color("#4289a8"), maxf(1.2, side * 0.019), true)
 
 
 func _draw_ice_crystal(p: Vector2, s: float) -> void:
