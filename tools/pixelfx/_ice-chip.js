@@ -1,20 +1,19 @@
-// Shared flat, softly rounded ice flake, drawn in local PixelFX coordinates.
+// Both effects use the same stepped silhouette and a single bright facet.
 import { fit } from "../../core/index.js";
 
-const [rim, fill] = fit(["#7cbcd6", "#e1faff"], 2);
+const [edge, ice, glint] = fit(["#579ebc", "#b5e9f7", "#effdff"], 3);
 
 export function drawIceChip(p, x, y, radius, angle, alpha) {
   const cs = Math.cos(angle), sn = Math.sin(angle);
-  const reach = Math.ceil(radius * 1.5 + 1);
+  const reach = Math.ceil(radius * 1.5);
+  const cx = Math.round(x), cy = Math.round(y);
   for (let dy = -reach; dy <= reach; dy++) {
     for (let dx = -reach; dx <= reach; dx++) {
-      const along = dx * cs + dy * sn;
-      const across = dy * cs - dx * sn;
-      const depth = radius - Math.hypot(along / 1.32, across / 0.77)
-        - 0.19 * Math.abs(along + across);
-      if (depth <= -0.5) continue;
-      p.blend(x + dx, y + dy, rim, alpha * Math.min(1, depth + 0.5));
-      if (depth > 0.45) p.blend(x + dx, y + dy, fill, alpha * Math.min(1, depth - 0.45));
+      const along = dx * cs + dy * sn, across = dy * cs - dx * sn;
+      const depth = radius - Math.abs(along) / 1.45 - Math.abs(across) / 0.82;
+      if (depth <= 0) continue;
+      const color = depth < 0.75 ? edge : (across < -0.35 ? glint : ice);
+      p.blend(cx + dx, cy + dy, color, alpha);
     }
   }
 }

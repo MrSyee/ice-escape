@@ -312,8 +312,8 @@ func _draw() -> void:
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
 	if dust_time >= 0.0 and dust_time < 0.8:
-		var frame := mini(int(dust_time * 30.0), 24)
-		var source := Rect2(Vector2(frame % 3, frame / 3) * Vector2(384, 96), Vector2(384, 96))
+		var frame := mini(int(dust_time * 15.0), 12)
+		var source := Rect2(Vector2(frame % 2, frame / 2) * Vector2(384, 96), Vector2(384, 96))
 		var wing_size := Vector2(minf(rect.size.x * 0.48, s * 5.5), minf(s * 2.8, rect.size.y * 0.32))
 		var half_frame := Rect2(source.position, Vector2(192, 96))
 		var lift := Vector2(0, wing_size.y * 76.0 / 96.0)

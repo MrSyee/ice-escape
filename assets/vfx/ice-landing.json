@@ -20,7 +20,7 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 1",
@@ -42,32 +42,10 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 2",
-   "frame": {
-    "x": 768,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 3",
    "frame": {
     "x": 0,
     "y": 96,
@@ -86,10 +64,10 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
-   "filename": "ice-landing 4",
+   "filename": "ice-landing 3",
    "frame": {
     "x": 384,
     "y": 96,
@@ -108,13 +86,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
-   "filename": "ice-landing 5",
+   "filename": "ice-landing 4",
    "frame": {
-    "x": 768,
-    "y": 96,
+    "x": 0,
+    "y": 192,
     "w": 384,
     "h": 96
    },
@@ -130,13 +108,35 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
+  },
+  {
+   "filename": "ice-landing 5",
+   "frame": {
+    "x": 384,
+    "y": 192,
+    "w": 384,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 96
+   },
+   "duration": 67
   },
   {
    "filename": "ice-landing 6",
    "frame": {
     "x": 0,
-    "y": 192,
+    "y": 288,
     "w": 384,
     "h": 96
    },
@@ -152,13 +152,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 7",
    "frame": {
     "x": 384,
-    "y": 192,
+    "y": 288,
     "w": 384,
     "h": 96
    },
@@ -174,13 +174,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 8",
    "frame": {
-    "x": 768,
-    "y": 192,
+    "x": 0,
+    "y": 384,
     "w": 384,
     "h": 96
    },
@@ -196,13 +196,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 9",
    "frame": {
-    "x": 0,
-    "y": 288,
+    "x": 384,
+    "y": 384,
     "w": 384,
     "h": 96
    },
@@ -218,13 +218,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 10",
    "frame": {
-    "x": 384,
-    "y": 288,
+    "x": 0,
+    "y": 480,
     "w": 384,
     "h": 96
    },
@@ -240,13 +240,13 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 11",
    "frame": {
-    "x": 768,
-    "y": 288,
+    "x": 384,
+    "y": 480,
     "w": 384,
     "h": 96
    },
@@ -262,144 +262,12 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
+   "duration": 67
   },
   {
    "filename": "ice-landing 12",
    "frame": {
     "x": 0,
-    "y": 384,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 13",
-   "frame": {
-    "x": 384,
-    "y": 384,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 14",
-   "frame": {
-    "x": 768,
-    "y": 384,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 15",
-   "frame": {
-    "x": 0,
-    "y": 480,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 16",
-   "frame": {
-    "x": 384,
-    "y": 480,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 17",
-   "frame": {
-    "x": 768,
-    "y": 480,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 18",
-   "frame": {
-    "x": 0,
     "y": 576,
     "w": 384,
     "h": 96
@@ -416,139 +284,7 @@
     "w": 384,
     "h": 96
    },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 19",
-   "frame": {
-    "x": 384,
-    "y": 576,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 20",
-   "frame": {
-    "x": 768,
-    "y": 576,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 21",
-   "frame": {
-    "x": 0,
-    "y": 672,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 22",
-   "frame": {
-    "x": 384,
-    "y": 672,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 23",
-   "frame": {
-    "x": 768,
-    "y": 672,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
-  },
-  {
-   "filename": "ice-landing 24",
-   "frame": {
-    "x": 0,
-    "y": 768,
-    "w": 384,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 96
-   },
-   "duration": 33
+   "duration": 67
   }
  ],
  "meta": {
@@ -557,24 +293,24 @@
   "image": "ice-landing.png",
   "format": "RGBA8888",
   "size": {
-   "w": 1152,
-   "h": 864
+   "w": 768,
+   "h": 672
   },
   "scale": "1",
   "frameTags": [
    {
     "name": "ice-landing",
     "from": 0,
-    "to": 24,
+    "to": 12,
     "direction": "forward"
    }
   ],
   "pixelfx": {
    "id": "ice/ice-landing",
    "name": "Ice landing",
-   "fps": 30,
+   "fps": 15,
    "loop": false,
-   "frames": 25,
+   "frames": 13,
    "frameSize": [
     384,
     96
@@ -583,7 +319,7 @@
     192,
     76
    ],
-   "columns": 3
+   "columns": 2
   }
  }
 }

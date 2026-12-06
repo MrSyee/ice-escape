@@ -11,7 +11,7 @@ export const meta = {
   origin: [68, 20],
   duration: 0.6,
   loop: true,
-  fps: 40,
+  fps: 20,
   bg: "light",
   options: { palette: ["#407c99", "#70b3cd", "#b9e9f5", "#f7fdff"], seed: 17 },
 };

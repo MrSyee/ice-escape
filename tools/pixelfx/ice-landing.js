@@ -7,7 +7,7 @@ import { drawIceChip } from "./_ice-chip.js";
 export const meta = {
   name: "Ice landing", desc: "Cold powder rolls outward as small ice splinters skip up from the impact.",
   tags: ["ice", "dust", "impact"], size: [384, 96], origin: [192, 76],
-  duration: 0.8, fps: 30, loop: false, bg: "none",
+  duration: 0.8, fps: 15, loop: false, bg: "none",
   options: { palette: ["#a0eeff", "#edffff"], seed: 73 },
 };
 
