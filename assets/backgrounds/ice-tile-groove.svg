@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Each edge supplies one side of the groove where two ice tiles meet. -->
+  <path fill="#e5faff" fill-opacity=".74"
+        d="M0 0H128L125 1.1 7 1.8Q2.4 2 2 7L1.1 122 0 128Z"/>
+  <path fill="#4095ba" fill-opacity=".36"
+        d="M128 0V128H0L4 126.4 120 126.8Q125.5 126.4 126.2 121L127 5Z"/>
+  <path fill="#bcecff" fill-opacity=".62"
+        d="M0 0H6L2.4 2.3 0 8ZM128 128H121L125.5 125.3 128 119Z"/>
+</svg>

@@ -9,6 +9,7 @@ const YELLOW_EXIT := Color("#f4bc45")
 const YELLOW_EXIT_FACE := Color("#fbd66b")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
+const ICE_GROOVE := preload("res://assets/backgrounds/ice-tile-groove.svg")
 const ICE_SURFACE := preload("res://assets/backgrounds/ice-surface.png")
 const PREVIEW_POS := [37, 91, 171, 210, 54]
 const PREVIEW_MIRRORS := {66: 0, 188: 5}
@@ -148,8 +149,7 @@ func _draw() -> void:
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
 		draw_texture_rect_region(ICE_SURFACE, face, source)
-		var seam := maxf(0.65, s * 0.009)
-		draw_rect(face.grow(-seam * 0.5), Color("#4b99b565"), false, seam)
+		draw_texture_rect(ICE_GROOVE, face, false)
 	if not fixed and drop_progress >= 1.0:
 		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
 		_draw_ice_crystal(Vector2.ONE * s * 8, s)
