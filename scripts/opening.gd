@@ -7,6 +7,13 @@ const ART_CENTER := Vector2(1032, 1660)
 # Pixel at the base of the arch in the 1536 × 1024 lake painting.
 const TUNNEL_MOUTH := Vector2(864, 485)
 const ARRIVAL_ORDER := ["Red", "Green", "Blue", "Yellow", "Black"]
+# Bézier handles relative to the tunnel and the landing point, in illustration pixels.
+const ARC_HANDLES := {
+	"Green": [Vector2(40, 520), Vector2(590, 35)],
+	"Blue": [Vector2(-540, 530), Vector2(-440, -130)],
+	"Yellow": [Vector2(-440, 175), Vector2(-260, -90)],
+	"Black": [Vector2(-320, 820), Vector2(-450, 1080)],
+}
 const LAUNCH_INTERVAL := 0.54
 const SLIDE_TIME := 1.10
 
@@ -58,19 +65,26 @@ func _slide(elapsed: float) -> void:
 	slide_time = elapsed
 	var start := art.transform.affine_inverse() * (lake.transform * TUNNEL_MOUTH)
 	for index in ARRIVAL_ORDER.size():
-		var bird: Sprite2D = art.get_node(ARRIVAL_ORDER[index])
+		var color: String = ARRIVAL_ORDER[index]
+		var bird: Sprite2D = art.get_node(color)
 		var t := clampf((elapsed - index * LAUNCH_INTERVAL) / SLIDE_TIME, 0.0, 1.0)
 		bird.visible = t > 0.0
-		# Keep the feet on the ice as the penguin grows and banks into its spot.
-		var bounds := bird.get_rect()
-		var feet := bounds.position + bounds.size * Vector2(0.5, 0.96)
+		var center := bird.get_rect().get_center()
+		var finish := center
+		if color == "Black":
+			finish.y -= 340.0
 		var travel := smoothstep(0.0, 1.0, t)
-		var glide := start.lerp(feet, travel)
-		var turn := sin(PI * travel)
-		glide.x -= (feet.x - start.x) * 0.22 * turn
+		var glide := start.lerp(finish, travel)
+		var tangent := finish - start
+		if ARC_HANDLES.has(color):
+			var handles: Array = ARC_HANDLES[color]
+			var first: Vector2 = start + handles[0]
+			var last: Vector2 = finish + handles[1]
+			glide = start.bezier_interpolate(first, last, finish, travel)
+			tangent = start.bezier_derivative(first, last, finish, travel)
 		bird.scale = Vector2.ONE * lerpf(0.045, 1.0, travel)
-		bird.rotation = signf(feet.x - start.x) * 0.10 * turn
-		bird.position = glide - bird.transform.basis_xform(feet)
+		bird.rotation = tangent.normalized().x * 0.18 * sin(PI * travel)
+		bird.position = glide - bird.transform.basis_xform(center)
 
 
 func _reveal() -> void:
