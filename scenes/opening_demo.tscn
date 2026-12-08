@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/opening_demo.gd" id="demo"]
+[ext_resource type="FontFile" path="res://assets/fonts/Jua-Regular.ttf" id="jua"]
+
+[sub_resource type="Theme" id="Theme"]
+default_font = ExtResource("jua")
+default_font_size = 22
+
+[node name="OpeningDemo" type="ColorRect"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.055, 0.11, 0.18, 1)
+theme = SubResource("Theme")
+script = ExtResource("demo")
+
+[node name="Content" type="VBoxContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 16.0
+offset_right = -20.0
+offset_bottom = -16.0
+theme_override_constants/separation = 10
+
+[node name="Previews" type="HBoxContainer" parent="Content"]
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Actions" type="HBoxContainer" parent="Content"]
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Restart" type="Button" parent="Content/Actions"]
+custom_minimum_size = Vector2(0, 44)
+text = "처음부터 재생"
+
+[node name="Loop" type="CheckButton" parent="Content/Actions"]
+button_pressed = true
+text = "반복"
+
+[node name="Back" type="Button" parent="Content/Actions"]
+custom_minimum_size = Vector2(0, 44)
+text = "뒤로"

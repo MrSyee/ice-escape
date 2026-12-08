@@ -3,6 +3,7 @@ extends Control
 const Board = preload("res://scripts/board.gd")
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
+const OpeningDemo := preload("res://scenes/opening_demo.tscn")
 const MovementDemo = preload("res://scenes/movement_demo.tscn")
 const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
@@ -106,6 +107,7 @@ func _ready() -> void:
 	%FeverMode.pressed.connect(_show_fever_menu)
 	%DeveloperMode.pressed.connect(_show_developer_menu)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
+	%OpeningDemoButton.pressed.connect(_open_opening_demo)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
@@ -217,6 +219,7 @@ func _show_classic_menu(open: bool) -> void:
 	%MainOptions.visible = not open
 	%DeveloperMode.visible = not open
 	%MovementDemoButton.hide()
+	%OpeningDemoButton.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
@@ -247,7 +250,19 @@ func _show_developer_menu() -> void:
 	%Continue.hide()
 	%Start.hide()
 	%MovementDemoButton.show()
+	%OpeningDemoButton.show()
 	%MovementDemoButton.grab_focus()
+
+
+func _open_opening_demo() -> void:
+	%MainMenu.hide()
+	var demo := OpeningDemo.instantiate()
+	add_child(demo)
+	demo.closed.connect(func() -> void:
+		demo.hide()
+		demo.queue_free()
+		%MainMenu.show()
+		%OpeningDemoButton.grab_focus())
 
 
 func _open_movement_demo() -> void:

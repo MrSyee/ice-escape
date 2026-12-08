@@ -14,8 +14,12 @@ const ARC_HANDLES := {
 	"Yellow": [Vector2(-440, 175), Vector2(-260, -90)],
 	"Black": [Vector2(-160, 455), Vector2(-205, 485)],
 }
+const ORIGINAL_ORDER := ["Red", "Green", "Blue", "Yellow", "Black"]
+const ORIGINAL_SLIDE_TIME := 1.10
 const LAUNCH_INTERVAL := 0.54
 const SLIDE_TIME := 1.35
+
+@export var original_motion := false
 
 @onready var lake: Sprite2D = $Lake
 @onready var art: Node2D = $Illustration
@@ -37,7 +41,8 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 
-	var duration := SLIDE_TIME + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
+	var slide_duration := ORIGINAL_SLIDE_TIME if original_motion else SLIDE_TIME
+	var duration := slide_duration + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
 	var gather := create_tween()
 	gather.tween_method(_slide, 0.0, duration, duration)
 	gather.tween_callback(_reveal)
@@ -64,20 +69,31 @@ func _layout() -> void:
 func _slide(elapsed: float) -> void:
 	slide_time = elapsed
 	var start := art.transform.affine_inverse() * (lake.transform * TUNNEL_MOUTH)
-	for index in ARRIVAL_ORDER.size():
-		var color: String = ARRIVAL_ORDER[index]
+	var order := ORIGINAL_ORDER if original_motion else ARRIVAL_ORDER
+	var duration := ORIGINAL_SLIDE_TIME if original_motion else SLIDE_TIME
+	for index in order.size():
+		var color: String = order[index]
 		var bird: Sprite2D = art.get_node(color)
-		var t := clampf((elapsed - index * LAUNCH_INTERVAL) / SLIDE_TIME, 0.0, 1.0)
+		var t := clampf((elapsed - index * LAUNCH_INTERVAL) / duration, 0.0, 1.0)
 		bird.visible = t > 0.0
 		var center := bird.get_rect().get_center()
 		var travel := smoothstep(0.0, 1.0, t)
+		bird.scale = Vector2.ONE * lerpf(0.045, 1.0, travel)
+		if original_motion:
+			var bounds := bird.get_rect()
+			var feet := bounds.position + bounds.size * Vector2(0.5, 0.96)
+			var original_glide := start.lerp(feet, travel)
+			var turn := sin(PI * travel)
+			original_glide.x -= (feet.x - start.x) * 0.22 * turn
+			bird.rotation = signf(feet.x - start.x) * 0.10 * turn
+			bird.position = original_glide - bird.transform.basis_xform(feet)
+			continue
 		var glide := start.lerp(center, travel)
 		if ARC_HANDLES.has(color):
 			var handles: Array = ARC_HANDLES[color]
 			var first: Vector2 = start + handles[0]
 			var last: Vector2 = center + handles[1]
 			glide = start.bezier_interpolate(first, last, center, travel)
-		bird.scale = Vector2.ONE * lerpf(0.045, 1.0, travel)
 		bird.modulate.a = smoothstep(0.0, 0.12, t)
 		bird.rotation = start.direction_to(center).x * 0.045 * sin(PI * travel)
 		bird.position = glide - bird.transform.basis_xform(center)
