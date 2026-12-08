@@ -136,6 +136,8 @@ func _ready() -> void:
 		var slider: HSlider = entry[0]
 		slider.set_value_no_signal(settings.get_value("sound", entry[1], entry[3]))
 		_apply_volume(slider.value, entry[1], entry[2])
+	if DisplayServer.get_name() != "headless":
+		$Music.play()
 	resized.connect(_layout_game)
 	_layout_game()
 	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
@@ -305,7 +307,6 @@ func _open_map_modes(fever: bool) -> void:
 	map_modes.ice.ice_spray_scale = view.ice_spray_scale
 	map_modes.ice.slide_speed = SLIDE_SPEEDS[NORMAL_SLIDE_SPEED_PRESET] if fever else view.slide_speed
 	%MainMenu.hide()
-	_start_music()
 	map_modes.closed.connect(func() -> void:
 		map_modes.hide()
 		map_modes.queue_free()
@@ -407,7 +408,6 @@ func _show_game() -> void:
 	%MainMenu.hide()
 	%Layout.show()
 	%Menu.grab_focus()
-	_start_music()
 
 
 func _continue_game() -> void:
@@ -433,11 +433,6 @@ func _start_game() -> void:
 	_show_game()
 
 
-func _start_music() -> void:
-	if DisplayServer.get_name() != "headless" and not $Music.playing:
-		$Music.play()
-
-
 func _show_overlay(panel: Control, focus: Control) -> void:
 	if overlay != null or (%Layout.visible and (view.locked or clear_result.visible)):
 		return
@@ -450,7 +445,6 @@ func _open_options(opener: Control) -> void:
 	_show_overlay(%Options, %Guide)
 	if overlay == %Options:
 		options_opener = opener
-		_start_music()
 
 
 func _close_overlay() -> void:
