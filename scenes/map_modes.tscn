@@ -64,7 +64,7 @@ visible = false
 unique_name_in_owner = true
 alignment = 1
 
-[node name="BrowserBack" type="Button" parent="Browser/Nav"]
+[node name="BrowserBack" type="Button" parent="Browser/Nav" groups=["menu_back"]]
 unique_name_in_owner = true
 text = "뒤로"
 custom_minimum_size = Vector2(0, 42)
@@ -126,7 +126,7 @@ theme_override_colors/font_selected_color = Color(1, 1, 1, 1)
 unique_name_in_owner = true
 alignment = 1
 
-[node name="Prev" type="Button" parent="Browser/Pages"]
+[node name="Prev" type="Button" parent="Browser/Pages" groups=["menu_back"]]
 unique_name_in_owner = true
 text = "이전"
 custom_minimum_size = Vector2(0, 42)
@@ -136,12 +136,12 @@ unique_name_in_owner = true
 text = ""
 horizontal_alignment = 1
 
-[node name="Next" type="Button" parent="Browser/Pages"]
+[node name="Next" type="Button" parent="Browser/Pages" groups=["menu_enter"]]
 unique_name_in_owner = true
 text = "다음"
 custom_minimum_size = Vector2(0, 42)
 
-[node name="Open" type="Button" parent="Browser"]
+[node name="Open" type="Button" parent="Browser" groups=["menu_enter"]]
 unique_name_in_owner = true
 text = "선택한 판 열기"
 custom_minimum_size = Vector2(0, 42)
@@ -150,7 +150,7 @@ custom_minimum_size = Vector2(0, 42)
 unique_name_in_owner = true
 alignment = 1
 
-[node name="Leave" type="Button" parent="Play/PlayNav"]
+[node name="Leave" type="Button" parent="Play/PlayNav" groups=["menu_back"]]
 unique_name_in_owner = true
 text = "목록"
 custom_minimum_size = Vector2(0, 42)
@@ -220,7 +220,7 @@ unique_name_in_owner = true
 text = ""
 horizontal_alignment = 1
 
-[node name="Replay" type="Button" parent="Play/End"]
+[node name="Replay" type="Button" parent="Play/End" groups=["menu_enter"]]
 unique_name_in_owner = true
 text = "다시 도전"
 custom_minimum_size = Vector2(0, 42)

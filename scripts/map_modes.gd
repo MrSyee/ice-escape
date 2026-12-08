@@ -50,7 +50,11 @@ func _ready() -> void:
 	%Browser.open_requested.connect(open_map)
 	%Browser.back_requested.connect(func(): closed.emit())
 	%Leave.pressed.connect(_leave)
-	%ExitRace.confirmed.connect(func(): closed.emit())
+	%ExitRace.confirmed.connect(func():
+		get_parent()._play_menu_back()
+		closed.emit()
+	)
+	%ExitRace.canceled.connect(func(): get_parent()._play_menu_back())
 	%Beat.finished.connect(func():
 		if mode == Mode.BURST:
 			%Beat.play()
@@ -467,6 +471,8 @@ func _leave() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+		if mode != Mode.PRACTICE or not busy:
+			get_parent()._play_menu_back()
 		if mode == Mode.LIST:
 			closed.emit()
 		else:

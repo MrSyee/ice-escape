@@ -8,6 +8,9 @@ const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://sounds/ice-slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
+const MENU_CLICK := preload("res://sounds/menu-click.wav")
+const MENU_ENTER := preload("res://sounds/menu-enter.wav")
+const MENU_BACK := preload("res://sounds/menu-back.wav")
 # Matches the piece order in BoardView.PENGUINS.
 const PENGUIN_SELECT_SOUNDS := [
 	preload("res://assets/audio/penguin-red-select.wav"),
@@ -71,6 +74,7 @@ var classic_session: Dictionary = {}
 
 func _ready() -> void:
 	rng.randomize()
+	_connect_button_sounds(self)
 	view.piece_pressed.connect(_select)
 	view.route_pressed.connect(_move)
 	hint.pressed.connect(_hint_pressed)
@@ -135,7 +139,6 @@ func _ready() -> void:
 	_layout_game()
 	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
 	%Opening.dismissed.connect(_open_main_menu)
-	_connect_button_sounds(self)
 	_prepare_hard_reserve()
 
 
@@ -469,6 +472,7 @@ func _input(event: InputEvent) -> void:
 			_show_classic_menu(false)
 		else:
 			return
+		_play_menu_back()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev"):
 		var modal: Control = overlay if overlay != null else (clear_result if clear_result.visible else null)
@@ -524,11 +528,27 @@ func _play_sound(sound: AudioStream) -> void:
 
 func _connect_button_sounds(screen: Node) -> void:
 	for button: BaseButton in screen.find_children("*", "BaseButton", true, false):
-		button.pressed.connect(_play_menu_click)
+		button.pressed.connect(_play_button_sound.bind(button))
 
 
-func _play_menu_click() -> void:
+func _play_button_sound(button: BaseButton) -> void:
+	var returns_from_course := button == next_round and original \
+		and round_number == OriginalRounds.course_length(course_index, course_span)
+	if button.is_in_group(&"menu_back") or returns_from_course:
+		_play_menu_back()
+	elif button.is_in_group(&"menu_enter"):
+		_play_menu_sound(MENU_ENTER)
+	else:
+		_play_menu_sound(MENU_CLICK)
+
+
+func _play_menu_back() -> void:
+	_play_menu_sound(MENU_BACK)
+
+
+func _play_menu_sound(sound: AudioStream) -> void:
 	if DisplayServer.get_name() != "headless":
+		$MenuClickSound.stream = sound
 		$MenuClickSound.play()
 
 

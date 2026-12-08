@@ -18,7 +18,7 @@ theme_override_constants/separation = 10
 [node name="Header" type="HBoxContainer" parent="DemoContent"]
 theme_override_constants/separation = 12
 
-[node name="DemoBack" type="Button" parent="DemoContent/Header"]
+[node name="DemoBack" type="Button" parent="DemoContent/Header" groups=["menu_back"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 text = "뒤로"

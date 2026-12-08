@@ -5,7 +5,6 @@
 [ext_resource type="Texture2D" path="res://assets/backgrounds/snowy-ridge.jpg" id="snow"]
 [ext_resource type="Texture2D" path="res://assets/characters/penguin-red.png" id="penguin"]
 [ext_resource type="AudioStream" path="res://assets/audio/snow-loop.wav" id="music"]
-[ext_resource type="AudioStream" path="res://sounds/menu-click.wav" id="menu_click"]
 [ext_resource type="AudioStream" path="res://sounds/wall-bump.wav" id="wall_bump"]
 [ext_resource type="Texture2D" path="res://assets/ui/undo.png" id="undo"]
 [ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
@@ -221,13 +220,13 @@ theme_override_colors/font_color = Color(1.0, 0.9686, 0.8706, 1)
 unique_name_in_owner = true
 theme_override_constants/separation = 8
 
-[node name="Menu" type="Button" parent="Layout/Header"]
+[node name="Menu" type="Button" parent="Layout/Header" groups=["menu_back"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 48)
 size_flags_horizontal = 0
 text = "메뉴"
 
-[node name="PlayOptions" type="Button" parent="Layout/Header"]
+[node name="PlayOptions" type="Button" parent="Layout/Header" groups=["menu_enter"]]
 tooltip_text = "옵션"
 accessibility_name = "옵션"
 unique_name_in_owner = true
@@ -347,7 +346,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text = "빙판 탈출"
 
-[node name="ClassicMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="ClassicMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
@@ -355,12 +354,12 @@ text = "클래식 모드"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="OriginalMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="OriginalMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 text = "오리지널 모드"
 
-[node name="FeverMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="FeverMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 text = "피버 모드"
@@ -376,19 +375,19 @@ unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
 
-[node name="PlayCourse" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="PlayCourse" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(240, 48)
 text = "시작"
 
-[node name="BrowseMaps" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="BrowseMaps" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
 text = "맵 둘러보기"
 
-[node name="FeverStart" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="FeverStart" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -401,19 +400,19 @@ horizontal_alignment = 1
 text = "일반판 2개를 깨면 다음 단계로 올라가요.
 7점을 모으면 6초 동안 피버 타임!"
 
-[node name="MainOptions" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="MainOptions" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "옵션"
 
-[node name="DeveloperMode" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="DeveloperMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "개발자 모드"
 
-[node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -470,7 +469,7 @@ theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
 theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 button_pressed = true
 
-[node name="Continue" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="Continue" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -478,7 +477,7 @@ size_flags_horizontal = 3
 disabled = true
 text = "이어서 하기"
 
-[node name="Start" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="Start" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -487,7 +486,7 @@ text = "새로 하기"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="ModeBack" type="Button" parent="MainMenu/Center/Card/Buttons"]
+[node name="ModeBack" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_back"]]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 48)
@@ -567,13 +566,13 @@ unique_name_in_owner = true
 [node name="Actions" type="HBoxContainer" parent="ClearResult/Center/ClearPanel/Inset/Content"]
 theme_override_constants/separation = 8
 
-[node name="Retry" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions"]
+[node name="Retry" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "다시 시도"
 
-[node name="NextRound" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions"]
+[node name="NextRound" type="Button" parent="ClearResult/Center/ClearPanel/Inset/Content/Actions" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
@@ -616,13 +615,13 @@ text = "메인 메뉴로 돌아갈까요?"
 [node name="Choices" type="HBoxContainer" parent="ReturnDialog/Center/Card/Inset/Content"]
 theme_override_constants/separation = 8
 
-[node name="Stay" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices"]
+[node name="Stay" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices" groups=["menu_back"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "아니"
 
-[node name="Leave" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices"]
+[node name="Leave" type="Button" parent="ReturnDialog/Center/Card/Inset/Content/Choices" groups=["menu_back"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
@@ -739,7 +738,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 30)
 value = 35.0
 
-[node name="CloseOptions" type="Button" parent="Options/Center/Card/Inset/Content"]
+[node name="CloseOptions" type="Button" parent="Options/Center/Card/Inset/Content" groups=["menu_back"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
@@ -758,7 +757,6 @@ bus = &"SFX"
 bus = &"SFX"
 
 [node name="MenuClickSound" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("menu_click")
 bus = &"SFX"
 
 [node name="WallBumpSound" type="AudioStreamPlayer" parent="."]
