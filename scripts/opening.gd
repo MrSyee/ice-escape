@@ -5,7 +5,7 @@ signal dismissed
 
 const ART_CENTER := Vector2(1032, 1660)
 # Pixel at the base of the arch in the 1536 × 1024 lake painting.
-const TUNNEL_MOUTH := Vector2(864, 485)
+const TUNNEL_MOUTH := Vector2(818, 482)
 const ARRIVAL_ORDER := ["Red", "Green", "Blue", "Yellow", "Black"]
 const LAUNCH_INTERVAL := 0.54
 const SLIDE_TIME := 1.10
