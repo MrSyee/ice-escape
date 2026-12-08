@@ -124,11 +124,23 @@ func _ready() -> void:
 		_apply_volume(slider.value, entry[1], entry[2])
 	resized.connect(_layout_game)
 	_layout_game()
-	%ClassicMode.grab_focus()
+	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
+	%Opening.dismissed.connect(_open_main_menu)
 	_prepare_hard_reserve()
 
 
+func _open_main_menu() -> void:
+	var menu: Control = %MainMenu/Center
+	menu.modulate.a = 0.0
+	menu.show()
+	create_tween().tween_property(menu, "modulate:a", 1.0, 0.22)
+	%ClassicMode.grab_focus()
+
+
 func _layout_game() -> void:
+	var menu: CenterContainer = %MainMenu/Center
+	menu.anchor_right = 0.5 if size.x > size.y * 1.2 else 1.0
+	menu.anchor_bottom = 0.63 if size.y > size.x * 1.15 else 1.0
 	var safe := Rect2(Vector2.ZERO, size)
 	if OS.has_feature("mobile"):
 		var display_safe := Rect2(DisplayServer.get_display_safe_area())
@@ -431,6 +443,9 @@ func _return_to_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if %Opening.is_visible_in_tree() and %Opening.consume_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(map_modes):
 		return
 	if event.is_action_pressed("ui_cancel"):

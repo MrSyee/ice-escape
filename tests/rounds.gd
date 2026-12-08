@@ -81,6 +81,7 @@ func run() -> void:
 	game = Game.instantiate()
 	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
+	await preload("res://tests/opening.gd").enter_menu(game)
 	view = game.view
 	check(game.next_hard_board.is_started() and game.board_number == 0, "first hard board prepares in main menu")
 	var options: HBoxContainer = game.get_node("%ClassicRules")

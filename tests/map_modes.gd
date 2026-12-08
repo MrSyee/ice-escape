@@ -115,6 +115,7 @@ func run() -> void:
 	game = Game.instantiate()
 	game.hard_store.directory = reserve_dir.get_current_dir()
 	root.add_child(game)
+	await preload("res://tests/opening.gd").enter_menu(game)
 	game.view.slide_speed = 1.0
 	press(game,"OriginalMode")
 	press(game,"BrowseMaps")

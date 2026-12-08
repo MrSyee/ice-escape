@@ -12,6 +12,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/round-pennant.png" id="round-pennant"]
 [ext_resource type="Texture2D" path="res://assets/ui/round-pole.png" id="round-pole"]
 
+[ext_resource type="PackedScene" path="res://scenes/opening.tscn" id="opening"]
+
 [sub_resource type="StyleBoxFlat" id="Paper"]
 content_margin_left = 10.0
 content_margin_right = 10.0
@@ -316,17 +318,13 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.9529, 0.9255, 0.8588, 1)
+color = Color(0.94, 0.98, 0.98, 1)
 
-[node name="BackgroundArt" type="TextureRect" parent="MainMenu"]
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-texture = ExtResource("snow")
-expand_mode = 1
-stretch_mode = 6
+[node name="Opening" parent="MainMenu" instance=ExtResource("opening")]
+unique_name_in_owner = true
 
 [node name="Center" type="CenterContainer" parent="MainMenu"]
+visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
@@ -338,12 +336,6 @@ theme_override_styles/panel = SubResource("MenuCard")
 [node name="Buttons" type="VBoxContainer" parent="MainMenu/Center/Card"]
 custom_minimum_size = Vector2(302, 0)
 theme_override_constants/separation = 10
-
-[node name="Mascot" type="TextureRect" parent="MainMenu/Center/Card/Buttons"]
-custom_minimum_size = Vector2(0, 64)
-texture = ExtResource("penguin")
-expand_mode = 1
-stretch_mode = 5
 
 [node name="Title" type="Label" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
