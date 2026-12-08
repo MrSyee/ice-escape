@@ -219,7 +219,6 @@ func _move(dir: int) -> void:
 		update_clock(Time.get_ticks_msec())
 	if mode not in [Mode.PRACTICE, Mode.NORMAL]:
 		return
-	get_parent()._play_wall_bump(ice.board, ice.positions[piece], route)
 	ice.positions[piece] = route[-1]
 	moves += 1
 	cleared = ice.board.wins(ice.positions, ice.goal_cell, ice.goal_piece)

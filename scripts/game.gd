@@ -1,6 +1,5 @@
 extends Control
 
-const Board = preload("res://scripts/board.gd")
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
 const OpeningDemo := preload("res://scenes/opening_demo.tscn")
@@ -571,16 +570,6 @@ func _play_slide_sound() -> void:
 	_play_sound(SLIDE)
 
 
-func _play_wall_bump(board: Board, start_cell: int, route: PackedInt32Array) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var end_cell := route[-1]
-	var previous_cell := route[-2] if route.size() > 1 else start_cell
-	var direction := Board.STEPS.find(end_cell - previous_cell)
-	if direction >= 0 and (board.walls[end_cell] & (1 << direction)) != 0:
-		$WallBumpSound.play()
-
-
 func _play_piece_selection_sound(piece: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -789,7 +778,6 @@ func _move(direction: int) -> void:
 	hint.text = "힌트"
 	_play_slide_sound()
 	await view.animate_move(piece, route)
-	_play_wall_bump(view.board, view.positions[piece], route)
 	move_history.append(view.positions.duplicate())
 	view.positions[piece] = route[-1]
 	moves += 1
