@@ -137,12 +137,18 @@ func _ready() -> void:
 		slider.set_value_no_signal(settings.get_value("sound", entry[1], entry[3]))
 		_apply_volume(slider.value, entry[1], entry[2])
 	if DisplayServer.get_name() != "headless":
+		%MainMenu.visibility_changed.connect(_sync_menu_music)
 		$Music.play()
+		_sync_menu_music()
 	resized.connect(_layout_game)
 	_layout_game()
 	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
 	%Opening.dismissed.connect(_open_main_menu)
 	_prepare_hard_reserve()
+
+
+func _sync_menu_music() -> void:
+	$Music.stream_paused = not %MainMenu.is_visible_in_tree()
 
 
 func _open_main_menu() -> void:
@@ -514,8 +520,11 @@ func _set_slide_speed(index: int) -> void:
 
 func _apply_volume(value: float, bus: String, label: Label) -> void:
 	var index := AudioServer.get_bus_index(bus)
+	var gain := value / 100.0
+	if bus == "Music":
+		gain = pow(gain, 1.5)
 	AudioServer.set_bus_mute(index, value == 0)
-	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value / 100.0, 0.0001)))
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(gain, 0.0001)))
 	label.text = "%d%%" % value
 
 

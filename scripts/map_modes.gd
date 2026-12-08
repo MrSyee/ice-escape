@@ -259,7 +259,6 @@ func _next_normal() -> void:
 	mode = Mode.NORMAL
 	color = Color("#d4eded")
 	%Beat.stop()
-	get_parent().get_node("Music").stream_paused = false
 	_show_play()
 	var stage := mini(4, floori(float(normal_score) / CLEARS_PER_TIER))
 	if stage == 4:
@@ -293,7 +292,6 @@ func _next_normal() -> void:
 func _start_burst() -> void:
 	burst_clears = 0
 	%FeverSky.show()
-	get_parent().get_node("Music").stream_paused = true
 	charge = 0
 	activations += 1
 	_pause_transition(Mode.INTRO, Time.get_ticks_msec())
@@ -415,7 +413,6 @@ func update_clock(now: int) -> void:
 		%ExitRace.hide()
 		%Beat.stop()
 		set_process(false)
-		get_parent().get_node("Music").stream_paused = false
 		ice.locked = true
 		ice.stop_goal_beacon()
 		%Ice.hide()
@@ -476,8 +473,3 @@ func _unhandled_input(event: InputEvent) -> void:
 			closed.emit()
 		else:
 			_leave()
-
-
-func _exit_tree() -> void:
-	if is_instance_valid(get_parent()):
-		get_parent().get_node("Music").stream_paused = false
