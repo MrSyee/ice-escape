@@ -9,7 +9,7 @@ const TUNNEL_MOUTH := Vector2(864, 485)
 const ARRIVAL_ORDER := ["Red", "Blue", "Green", "Yellow", "Black"]
 # Bézier handles relative to the tunnel and the landing point, in illustration pixels.
 const ARC_HANDLES := {
-	"Green": [Vector2(40, 520), Vector2(590, 35)],
+	"Green": [Vector2(-340, 390), Vector2(140, -100)],
 	"Blue": [Vector2(-540, 530), Vector2(-440, -130)],
 	"Yellow": [Vector2(-440, 175), Vector2(-260, -90)],
 	"Black": [Vector2(-160, 455), Vector2(-205, 485)],
