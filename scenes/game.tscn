@@ -5,6 +5,7 @@
 [ext_resource type="Texture2D" path="res://assets/backgrounds/snowy-ridge.jpg" id="snow"]
 [ext_resource type="Texture2D" path="res://assets/characters/penguin-red.png" id="penguin"]
 [ext_resource type="AudioStream" path="res://assets/audio/snow-loop.wav" id="music"]
+[ext_resource type="AudioStream" path="res://assets/audio/penguin-red-select.wav" id="penguin_select"]
 [ext_resource type="Texture2D" path="res://assets/ui/undo.png" id="undo"]
 [ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
 [ext_resource type="Texture2D" path="res://assets/ui/restart.png" id="restart"]
@@ -750,6 +751,10 @@ stream = ExtResource("music")
 bus = &"Music"
 
 [node name="Sound" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
+
+[node name="PenguinSelectSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("penguin_select")
 bus = &"SFX"
 
 [node name="NoNextGoal" type="AcceptDialog" parent="."]

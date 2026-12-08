@@ -194,6 +194,7 @@ func _select(piece: int) -> void:
 	if not busy and not cleared and mode in [Mode.PRACTICE, Mode.NORMAL]:
 		ice.selected = piece
 		ice.bounce_piece(piece)
+		get_parent()._play_piece_selection_sound(piece)
 
 
 func _move(dir: int) -> void:

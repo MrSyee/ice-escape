@@ -7,6 +7,7 @@ const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
+const RED_PENGUIN := 0
 const SETTINGS_PATH := "user://options.cfg"
 const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
 const NORMAL_SLIDE_SPEED_PRESET := 1
@@ -510,6 +511,11 @@ func _play_sound(sound: AudioStream) -> void:
 	$Sound.play()
 
 
+func _play_piece_selection_sound(piece: int) -> void:
+	if piece == RED_PENGUIN and DisplayServer.get_name() != "headless":
+		$PenguinSelectSound.play()
+
+
 func _prepare(new_board: bool) -> void:
 	view.locked = true
 	view.selected = -1
@@ -680,14 +686,16 @@ func _play_hint() -> void:
 	if remaining_solution.is_empty():
 		return
 	var action := remaining_solution[0]
-	_select(action >> 2)
+	_select(action >> 2, false)
 	_move(action % 4)
 
 
-func _select(piece: int) -> void:
+func _select(piece: int, play_selection_sound: bool = true) -> void:
 	if not view.locked and overlay == null:
 		view.selected = piece
 		view.bounce_piece(piece)
+		if play_selection_sound:
+			_play_piece_selection_sound(piece)
 
 
 func _move(direction: int) -> void:
