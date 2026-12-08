@@ -4,16 +4,17 @@ signal title_revealed
 signal dismissed
 
 const ART_CENTER := Vector2(1032, 1660)
-const ENTRANCES := {
-	"Red": Vector2(0, 480),
-	"Green": Vector2(-440, 80),
-	"Blue": Vector2(440, 80),
-	"Yellow": Vector2(-240, -300),
-	"Black": Vector2(260, -380),
-}
+# Pixel at the base of the arch in the 1536 × 1024 lake painting.
+const TUNNEL_MOUTH := Vector2(864, 485)
+const ARRIVAL_ORDER := ["Red", "Green", "Blue", "Yellow", "Black"]
+const LAUNCH_INTERVAL := 0.54
+const SLIDE_TIME := 1.10
 
+@onready var lake: Sprite2D = $Lake
 @onready var art: Node2D = $Illustration
 @onready var heading: VBoxContainer = $Heading
+var slide_time := 0.0
+var settled := false
 var burst := 0.0
 var waiting := false
 var in_menu := false
@@ -29,31 +30,51 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 
-	var gather := create_tween().set_parallel(true)
-	var delay := 0.0
-	for color: String in ENTRANCES:
-		var bird: Sprite2D = art.get_node(color)
-		bird.position = ENTRANCES[color]
-		bird.modulate.a = 0.0
-		gather.tween_property(bird, "position", Vector2.ZERO, 0.46).set_delay(delay) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		gather.tween_property(bird, "modulate:a", 1.0, 0.27).set_delay(delay)
-		delay += 0.32
-	gather.chain().tween_callback(_reveal)
+	var duration := SLIDE_TIME + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
+	var gather := create_tween()
+	gather.tween_method(_slide, 0.0, duration, duration)
+	gather.tween_callback(_reveal)
 
 
 func _layout() -> void:
-	var fit := minf(size.x / 2000.0, size.y * 0.73 / 2000.0)
+	var lake_size := lake.texture.get_size()
+	var cover := maxf(size.x / lake_size.x, size.y / lake_size.y)
+	lake.scale = Vector2.ONE * cover
+	lake.position = (size - lake_size * cover) * 0.5
+	var horizon := (lake.transform * TUNNEL_MOUTH).y
+	var fit := minf(size.x / 2000.0, (size.y - horizon) / 2000.0)
 	art.scale = Vector2.ONE * fit
-	art_center = Vector2(size.x * 0.5, size.y * 0.94 - 1000.0 * fit)
+	art_center = Vector2(size.x * 0.5, size.y * 0.96 - 1000.0 * fit)
 	_position_art()
+	if not settled:
+		_slide(slide_time)
 	heading.size = Vector2(size.x, heading.get_combined_minimum_size().y)
 	heading.pivot_offset = heading.size * 0.5
 	var art_top := art_center.y - 1000.0 * fit
 	heading.position.y = maxf(6.0, (art_top - heading.size.y) * 0.52)
 
 
+func _slide(elapsed: float) -> void:
+	slide_time = elapsed
+	var start := art.transform.affine_inverse() * (lake.transform * TUNNEL_MOUTH)
+	for index in ARRIVAL_ORDER.size():
+		var bird: Sprite2D = art.get_node(ARRIVAL_ORDER[index])
+		var t := clampf((elapsed - index * LAUNCH_INTERVAL) / SLIDE_TIME, 0.0, 1.0)
+		bird.visible = t > 0.0
+		# Keep the feet on the ice as the penguin grows and banks into its spot.
+		var bounds := bird.get_rect()
+		var feet := bounds.position + bounds.size * Vector2(0.5, 0.96)
+		var travel := smoothstep(0.0, 1.0, t)
+		var glide := start.lerp(feet, travel)
+		var turn := sin(PI * travel)
+		glide.x -= (feet.x - start.x) * 0.22 * turn
+		bird.scale = Vector2.ONE * lerpf(0.045, 1.0, travel)
+		bird.rotation = signf(feet.x - start.x) * 0.10 * turn
+		bird.position = glide - bird.transform.basis_xform(feet)
+
+
 func _reveal() -> void:
+	settled = true
 	heading.scale = Vector2.ONE * 0.68
 	var pop := create_tween().set_parallel(true)
 	pop.tween_property(heading, "scale", Vector2.ONE, 0.46) \
@@ -84,7 +105,7 @@ func _draw() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
+	if not settled or not is_visible_in_tree():
 		return
 	wind_time += delta
 	_position_art()

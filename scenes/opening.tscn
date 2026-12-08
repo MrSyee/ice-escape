@@ -3,12 +3,20 @@
 [ext_resource type="Script" path="res://scripts/opening.gd" id="script"]
 [ext_resource type="PackedScene" path="res://scenes/opening_art.tscn" id="art"]
 
+[ext_resource type="Texture2D" path="res://assets/backgrounds/opening-ice-tunnel.png" id="tunnel"]
+
 [node name="Opening" type="Control"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 clip_contents = true
 script = ExtResource("script")
+
+[node name="Lake" type="Sprite2D" parent="."]
+texture = ExtResource("tunnel")
+centered = false
+show_behind_parent = true
+texture_filter = 4
 
 [node name="Illustration" parent="." instance=ExtResource("art")]
 texture_filter = 4
