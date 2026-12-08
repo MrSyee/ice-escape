@@ -4,7 +4,7 @@
 
 | 게임에 들어가는 파일 | 적용 위치와 교체 기준 |
 |---|---|
-| `assets/backgrounds/snowy-ridge.jpg` | 플레이 화면 전체에 채워요. 가로와 세로에서 가장자리가 잘려도 자연스럽게 보이도록 화면 중앙 부근은 밝고 조용하게 그려요. 원본은 ImageGen으로 만든 설경이에요. |
+| `assets/backgrounds/play-ice-lake.png` | 가로·세로 플레이 화면을 채우는 빙판 배경이에요. 위에 옅은 하늘색을 덧입혀 게임판이 잘 보이게 해요. 이전 설경은 `assets/backgrounds/snowy-ridge.jpg`에 백업했어요. |
 | `assets/characters/penguin-*.png` | 다섯 색의 손그림 펭귄을 사용해요. 색마다 기본 자세와 위쪽 활주 자세가 있으며, 모두 256×256px 투명 PNG예요. |
 | `assets/vfx/ice-slide.png`, `assets/vfx/ice-slide.json` | 펭귄이 미끄러질 때 뒤에 그리는 얼음 조각 효과예요. PNG에는 애니메이션 프레임이 들어 있고, JSON에는 각 프레임의 영역과 회전 기준점이 들어 있어요. 두 파일은 함께 교체해요. [PixelFX 라이선스](../../assets/vfx/PixelFX-LICENSE.txt) |
 | `assets/ui/` | 방향을 되돌리는 화살표, 전구, 원형 화살표, 톱니바퀴는 64×64 투명 PNG예요. 깃발 천과 깃대는 각각 256×118 투명 PNG예요. 두 파일은 동일한 좌표에 겹쳐 사용해요. 아이콘과 깃발 원형은 첨부한 UI 시안을 참고해 이 프로젝트에서 그렸어요. 글씨는 Godot에서 표시해요. |
