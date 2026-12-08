@@ -7,7 +7,14 @@ const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
-const RED_PENGUIN := 0
+# Matches the piece order in BoardView.PENGUINS.
+const PENGUIN_SELECT_SOUNDS := [
+	preload("res://assets/audio/penguin-red-select.wav"),
+	preload("res://assets/audio/penguin-green-select.wav"),
+	preload("res://assets/audio/penguin-blue-select.wav"),
+	preload("res://assets/audio/penguin-yellow-select.wav"),
+	preload("res://assets/audio/penguin-black-select.wav"),
+]
 const SETTINGS_PATH := "user://options.cfg"
 const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
 const NORMAL_SLIDE_SPEED_PRESET := 1
@@ -512,8 +519,10 @@ func _play_sound(sound: AudioStream) -> void:
 
 
 func _play_piece_selection_sound(piece: int) -> void:
-	if piece == RED_PENGUIN and DisplayServer.get_name() != "headless":
-		$PenguinSelectSound.play()
+	if DisplayServer.get_name() == "headless":
+		return
+	$PenguinSelectSound.stream = PENGUIN_SELECT_SOUNDS[piece]
+	$PenguinSelectSound.play()
 
 
 func _prepare(new_board: bool) -> void:
