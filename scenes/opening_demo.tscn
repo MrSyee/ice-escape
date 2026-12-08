@@ -23,7 +23,12 @@ offset_right = -20.0
 offset_bottom = -16.0
 theme_override_constants/separation = 10
 
-[node name="Previews" type="HBoxContainer" parent="Content"]
+[node name="Portrait" type="HBoxContainer" parent="Content"]
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.3
+theme_override_constants/separation = 16
+
+[node name="Landscape" type="HBoxContainer" parent="Content"]
 size_flags_vertical = 3
 theme_override_constants/separation = 16
 

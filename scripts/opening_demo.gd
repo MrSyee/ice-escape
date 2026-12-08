@@ -5,15 +5,14 @@ signal closed
 const Opening := preload("res://scenes/opening.tscn")
 const REPLAY_DELAY := 1.8
 
-@onready var previews: HBoxContainer = $Content/Previews
 @onready var loop_button: CheckButton = $Content/Actions/Loop
 var screens: Array[SubViewport] = []
 var replay_timer := Timer.new()
 
 
 func _ready() -> void:
-	_add_preview("처음 버전")
-	_add_preview("최신 버전")
+	_add_comparison($Content/Portrait, Vector2i(480, 800), "세로")
+	_add_comparison($Content/Landscape, Vector2i(960, 540), "가로")
 	replay_timer.one_shot = true
 	add_child(replay_timer)
 	replay_timer.timeout.connect(_replay)
@@ -23,10 +22,15 @@ func _ready() -> void:
 	_replay()
 
 
-func _add_preview(caption: String) -> void:
+func _add_comparison(row: HBoxContainer, resolution: Vector2i, orientation: String) -> void:
+	_add_preview(row, resolution, "처음 버전 · " + orientation)
+	_add_preview(row, resolution, "최신 버전 · " + orientation)
+
+
+func _add_preview(row: HBoxContainer, resolution: Vector2i, caption: String) -> void:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	previews.add_child(column)
+	row.add_child(column)
 	var label := Label.new()
 	label.text = caption
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -34,7 +38,7 @@ func _add_preview(caption: String) -> void:
 	column.add_child(label)
 
 	var screen := SubViewport.new()
-	screen.size = Vector2i(480, 800)
+	screen.size = resolution
 	screen.gui_disable_input = true
 	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	column.add_child(screen)
@@ -56,7 +60,7 @@ func _replay() -> void:
 			screen.remove_child(previous)
 			previous.queue_free()
 		var opening := Opening.instantiate()
-		opening.original_motion = index == 0
+		opening.original_motion = index % 2 == 0
 		opening.theme = theme
 		if index == screens.size() - 1:
 			opening.title_revealed.connect(_schedule_replay)
