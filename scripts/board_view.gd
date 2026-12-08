@@ -28,6 +28,14 @@ const PENGUINS := [
 	preload("res://assets/characters/penguin-black.png"),
 ]
 
+const SELECTED_PENGUINS := [
+	preload("res://assets/characters/penguin-red-selected.png"),
+	preload("res://assets/characters/penguin-green-selected.png"),
+	preload("res://assets/characters/penguin-blue-selected.png"),
+	preload("res://assets/characters/penguin-yellow-selected.png"),
+	preload("res://assets/characters/penguin-black-selected.png"),
+]
+
 const SLIDING_PENGUINS := [
 	preload("res://assets/characters/penguin-red-up.png"),
 	preload("res://assets/characters/penguin-green-up.png"),
@@ -413,7 +421,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 	draw_circle(Vector2.ZERO, s * 0.38, Color("#24495e42"), true, -1.0, true)
 	draw_circle(Vector2.LEFT * s * 0.025, s * 0.28, Color("#24495e40"), true, -1.0, true)
 	draw_set_transform(board_origin)
-	if selected == piece and not locked:
+	var is_selected := selected == piece and not locked
+	if is_selected:
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
@@ -422,6 +431,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 		sprite = SIDE_PENGUINS[piece]
 	elif travel.y != 0.0:
 		sprite = SLIDING_PENGUINS[piece]
+	elif is_selected:
+		sprite = SELECTED_PENGUINS[piece]
 	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
 	if travel.x < 0.0:
 		extent.x = -extent.x
