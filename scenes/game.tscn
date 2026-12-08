@@ -166,7 +166,7 @@ mouse_filter = 2
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-color = Color(0.88, 0.95, 0.99, 0.36)
+color = Color(0.88, 0.95, 0.99, 0.60)
 
 [node name="Layout" type="Control" parent="."]
 unique_name_in_owner = true
