@@ -1,11 +1,12 @@
 extends Control
 
+const Board = preload("res://scripts/board.gd")
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
 const MovementDemo = preload("res://scenes/movement_demo.tscn")
 const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
-const SLIDE := preload("res://assets/audio/slide.wav")
+const SLIDE := preload("res://sounds/ice-slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 # Matches the piece order in BoardView.PENGUINS.
 const PENGUIN_SELECT_SOUNDS := [
@@ -134,6 +135,7 @@ func _ready() -> void:
 	_layout_game()
 	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
 	%Opening.dismissed.connect(_open_main_menu)
+	_connect_button_sounds(self)
 	_prepare_hard_reserve()
 
 
@@ -251,6 +253,7 @@ func _open_movement_demo() -> void:
 	%MainMenu.hide()
 	movement_demo = MovementDemo.instantiate()
 	add_child(movement_demo)
+	_connect_button_sounds(movement_demo)
 	movement_demo.set_tuning(view.motion_tuning)
 	movement_demo.set_ice_spray_scale(view.ice_spray_scale)
 	movement_demo.set_preview_speed(view.slide_speed)
@@ -279,6 +282,7 @@ func _open_map_modes(fever: bool) -> void:
 		return
 	map_modes = preload("res://scenes/map_modes.tscn").instantiate()
 	add_child(map_modes)
+	_connect_button_sounds(map_modes)
 	map_modes.ice.show_guide = view.show_guide
 	map_modes.ice.motion_tuning = view.motion_tuning
 	map_modes.ice.ice_spray_scale = view.ice_spray_scale
@@ -508,7 +512,7 @@ func _set_volume(value: float, bus: String, label: Label) -> void:
 	settings.set_value("sound", bus, value)
 	settings.save(SETTINGS_PATH)
 	if bus == "SFX":
-		_play_sound(SLIDE)
+		_play_slide_sound()
 
 
 func _play_sound(sound: AudioStream) -> void:
@@ -516,6 +520,30 @@ func _play_sound(sound: AudioStream) -> void:
 		return
 	$Sound.stream = sound
 	$Sound.play()
+
+
+func _connect_button_sounds(screen: Node) -> void:
+	for button: BaseButton in screen.find_children("*", "BaseButton", true, false):
+		button.pressed.connect(_play_menu_click)
+
+
+func _play_menu_click() -> void:
+	if DisplayServer.get_name() != "headless":
+		$MenuClickSound.play()
+
+
+func _play_slide_sound() -> void:
+	_play_sound(SLIDE)
+
+
+func _play_wall_bump(board: Board, start_cell: int, route: PackedInt32Array) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var end_cell := route[-1]
+	var previous_cell := route[-2] if route.size() > 1 else start_cell
+	var direction := Board.STEPS.find(end_cell - previous_cell)
+	if direction >= 0 and (board.walls[end_cell] & (1 << direction)) != 0:
+		$WallBumpSound.play()
 
 
 func _play_piece_selection_sound(piece: int) -> void:
@@ -724,8 +752,9 @@ func _move(direction: int) -> void:
 	else:
 		remaining_solution.clear()
 	hint.text = "힌트"
-	_play_sound(SLIDE)
+	_play_slide_sound()
 	await view.animate_move(piece, route)
+	_play_wall_bump(view.board, view.positions[piece], route)
 	move_history.append(view.positions.duplicate())
 	view.positions[piece] = route[-1]
 	moves += 1

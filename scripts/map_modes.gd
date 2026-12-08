@@ -207,7 +207,7 @@ func _move(dir: int) -> void:
 	busy = true
 	%Compare.disabled = true
 	ice.locked = true
-	_sound(preload("res://assets/audio/slide.wav"))
+	get_parent()._play_slide_sound()
 	await ice.animate_move(piece, route)
 	busy = false
 	%Compare.disabled = false
@@ -215,6 +215,7 @@ func _move(dir: int) -> void:
 		update_clock(Time.get_ticks_msec())
 	if mode not in [Mode.PRACTICE, Mode.NORMAL]:
 		return
+	get_parent()._play_wall_bump(ice.board, ice.positions[piece], route)
 	ice.positions[piece] = route[-1]
 	moves += 1
 	cleared = ice.board.wins(ice.positions, ice.goal_cell, ice.goal_piece)
@@ -340,7 +341,7 @@ func _advance_burst() -> void:
 	busy = true
 	var piece: int = ice.goal_piece
 	var route: PackedInt32Array = ice.board.trace(ice.positions, piece, FeverMaps.burst_direction(bonus_score))
-	_sound(preload("res://assets/audio/slide.wav"))
+	get_parent()._play_slide_sound()
 	await ice.animate_move(piece, route)
 	if mode == Mode.BURST and Time.get_ticks_msec() < mini(deadline, burst_end):
 		ice.positions[piece] = route[-1]
