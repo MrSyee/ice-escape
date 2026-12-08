@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn6cdlml8qge7"
-path="res://.godot/imported/opening-penguins.png-19b1d339a299e035b8bfc747bf3e6db4.ctex"
+uid="uid://ctnkkd1le0mkf"
+path="res://.godot/imported/opening-red.png-7c836960cd5720668bcd94cb856b2f6b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/backgrounds/opening-penguins.png"
-dest_files=["res://.godot/imported/opening-penguins.png-19b1d339a299e035b8bfc747bf3e6db4.ctex"]
+source_file="res://assets/backgrounds/opening-red.png"
+dest_files=["res://.godot/imported/opening-red.png-7c836960cd5720668bcd94cb856b2f6b.ctex"]
 
 [params]
 

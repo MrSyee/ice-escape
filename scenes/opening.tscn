@@ -13,6 +13,13 @@ script = ExtResource("script")
 [node name="Illustration" parent="." instance=ExtResource("art")]
 texture_filter = 4
 
+[node name="MenuTint" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.94, 0.98, 0.98, 1)
+modulate = Color(1, 1, 1, 0)
+
 [node name="Heading" type="VBoxContainer" parent="."]
 mouse_filter = 2
 theme_override_constants/separation = 4

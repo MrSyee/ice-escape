@@ -32,7 +32,7 @@ func _ready() -> void:
 	var gather := create_tween().set_parallel(true)
 	var delay := 0.0
 	for color: String in ENTRANCES:
-		var bird: Polygon2D = art.get_node(color)
+		var bird: Sprite2D = art.get_node(color)
 		bird.position = ENTRANCES[color]
 		bird.modulate.a = 0.0
 		gather.tween_property(bird, "position", Vector2.ZERO, 0.46).set_delay(delay) \
@@ -108,7 +108,7 @@ func consume_input(event: InputEvent) -> bool:
 		waiting = false
 		var fade := create_tween().set_parallel(true)
 		fade.tween_property(self, "menu_blend", 1.0, 0.32)
-		fade.tween_property(art, "modulate:a", 0.58, 0.32)
+		fade.tween_property($MenuTint, "modulate:a", 0.42, 0.32)
 		fade.tween_property(heading, "modulate:a", 0.0, 0.20)
 		fade.chain().tween_callback(func() -> void:
 			in_menu = true
