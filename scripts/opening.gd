@@ -12,7 +12,7 @@ const ARC_HANDLES := {
 	"Green": [Vector2(40, 520), Vector2(590, 35)],
 	"Blue": [Vector2(-540, 530), Vector2(-440, -130)],
 	"Yellow": [Vector2(-440, 175), Vector2(-260, -90)],
-	"Black": [Vector2(-190, 485), Vector2(-180, 120)],
+	"Black": [Vector2(-160, 455), Vector2(-205, 485)],
 }
 const LAUNCH_INTERVAL := 0.54
 const SLIDE_TIME := 1.10
@@ -79,9 +79,6 @@ func _slide(elapsed: float) -> void:
 			var last: Vector2 = center + handles[1]
 			glide = start.bezier_interpolate(first, last, center, travel)
 			tangent = start.bezier_derivative(first, last, center, travel)
-		if color == "Black":
-			var hop := smoothstep(0.50, 1.0, travel)
-			glide.y -= 160.0 * 4.0 * hop * (1.0 - hop)
 		bird.scale = Vector2.ONE * lerpf(0.045, 1.0, travel)
 		bird.rotation = tangent.normalized().x * 0.18 * sin(PI * travel)
 		bird.position = glide - bird.transform.basis_xform(center)
