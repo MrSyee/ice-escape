@@ -138,7 +138,6 @@ func _ready() -> void:
 		_apply_volume(slider.value, entry[1], entry[2])
 	if DisplayServer.get_name() != "headless":
 		%MainMenu.visibility_changed.connect(_sync_menu_music)
-		$Music.play()
 		_sync_menu_music()
 	resized.connect(_layout_game)
 	_layout_game()
@@ -148,7 +147,10 @@ func _ready() -> void:
 
 
 func _sync_menu_music() -> void:
-	$Music.stream_paused = not %MainMenu.is_visible_in_tree()
+	if %MainMenu.is_visible_in_tree():
+		$Music.play()
+	else:
+		$Music.stop()
 
 
 func _open_main_menu() -> void:
