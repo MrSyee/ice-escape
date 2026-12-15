@@ -2,6 +2,7 @@ extends Control
 
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
+const PenguinRush := preload("res://scenes/penguin_rush.tscn")
 const OpeningDemo := preload("res://scenes/opening_demo.tscn")
 const MovementDemo = preload("res://scenes/movement_demo.tscn")
 const OriginalRounds = preload("res://scripts/original_rounds.gd")
@@ -107,6 +108,7 @@ func _ready() -> void:
 	%DeveloperMode.pressed.connect(_show_developer_menu)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
+	%RushButton.pressed.connect(_open_rush)
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
@@ -229,6 +231,7 @@ func _show_classic_menu(open: bool) -> void:
 	%DeveloperMode.visible = not open
 	%MovementDemoButton.hide()
 	%OpeningDemoButton.hide()
+	%RushButton.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
@@ -260,7 +263,21 @@ func _show_developer_menu() -> void:
 	%Start.hide()
 	%MovementDemoButton.show()
 	%OpeningDemoButton.show()
+	%RushButton.show()
 	%MovementDemoButton.grab_focus()
+
+
+func _open_rush() -> void:
+	%MainMenu.hide()
+	var rush := PenguinRush.instantiate()
+	add_child(rush)
+	_connect_button_sounds(rush)
+	rush.sound_requested.connect(_play_sound)
+	rush.closed.connect(func() -> void:
+		rush.hide()
+		rush.queue_free()
+		%MainMenu.show()
+		%RushButton.grab_focus())
 
 
 func _open_opening_demo() -> void:

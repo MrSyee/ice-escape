@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/penguin_rush.gd" id="rush"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="lake"]
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+bg_color = Color(0.16, 0.36, 0.46, 0.6)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="Fill"]
+bg_color = Color(1, 0.63, 0.16, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="PenguinRush" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("rush")
+
+[node name="Lake" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("lake")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Tint" type="ColorRect" parent="Lake"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.84, 0.96, 1, 0.52)
+
+[node name="Board" type="Control" parent="."]
+
+[node name="Header" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 6
+
+[node name="Top" type="HBoxContainer" parent="Header"]
+layout_mode = 2
+
+[node name="Back" type="Button" parent="Header/Top" groups=["menu_back"]]
+layout_mode = 2
+custom_minimum_size = Vector2(76, 46)
+text = "뒤로"
+
+[node name="Title" type="Label" parent="Header/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+text = "펭귄 러시"
+
+[node name="Time" type="Label" parent="Header/Top"]
+layout_mode = 2
+custom_minimum_size = Vector2(76, 0)
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 25
+
+[node name="Score" type="Label" parent="Header"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 25
+
+[node name="Gauge" type="ProgressBar" parent="Header"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 15)
+theme_override_styles/background = SubResource("Track")
+theme_override_styles/fill = SubResource("Fill")
+show_percentage = false
+
+[node name="Status" type="Label" parent="Header"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 19
+
+[node name="Footer" type="VBoxContainer" parent="."]
+
+[node name="Hint" type="Label" parent="Footer"]
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+custom_minimum_size = Vector2(0, 56)
+theme_override_font_sizes/font_size = 19
+
+[node name="Retry" type="Button" parent="Footer"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 48)
+text = "새 판"
+
+[node name="Result" type="PanelContainer" parent="."]
+visible = false
+
+[node name="Summary" type="Label" parent="Result"]
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 26
