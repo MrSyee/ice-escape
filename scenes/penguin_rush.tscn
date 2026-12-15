@@ -3,8 +3,32 @@
 [ext_resource type="Script" path="res://scripts/penguin_rush.gd" id="rush"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="lake"]
 
+[ext_resource type="Script" path="res://scripts/rush_ice.gd" id="ice"]
+[ext_resource type="AudioStream" path="res://assets/audio/fever-beat.wav" id="beat"]
+[ext_resource type="AudioStream" path="res://sounds/rush-goal.wav" id="goal"]
+[ext_resource type="AudioStream" path="res://sounds/rush-crack.wav" id="crack"]
+[ext_resource type="AudioStream" path="res://sounds/rush-bump.wav" id="bump"]
+
+[sub_resource type="AudioStreamPolyphonic" id="Voices"]
+polyphony = 12
+
+[sub_resource type="StyleBoxFlat" id="Frost"]
+bg_color = Color(0.96, 1, 1, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0.11, 0.32, 0.48, 0.28)
+shadow_size = 2
+shadow_offset = Vector2(0, 3)
+
 [sub_resource type="StyleBoxFlat" id="Track"]
-bg_color = Color(0.16, 0.36, 0.46, 0.6)
+bg_color = Color(0.74, 0.87, 0.92, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -25,6 +49,18 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("rush")
+goal_sound = ExtResource("goal")
+crack_sound = ExtResource("crack")
+bump_sound = ExtResource("bump")
+
+[node name="Effects" type="AudioStreamPlayer" parent="."]
+stream = SubResource("Voices")
+bus = "SFX"
+
+[node name="Beat" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("beat")
+bus = "Music"
+volume_db = -7.0
 
 [node name="Lake" type="TextureRect" parent="."]
 layout_mode = 1
@@ -46,9 +82,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.84, 0.96, 1, 0.52)
+color = Color(0.84, 0.96, 1, 0.38)
 
 [node name="Board" type="Control" parent="."]
+script = ExtResource("ice")
+
+[node name="ScoreCard" type="Panel" parent="."]
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Frost")
 
 [node name="Header" type="VBoxContainer" parent="."]
 theme_override_constants/separation = 6
@@ -64,7 +105,10 @@ text = "뒤로"
 [node name="Title" type="Label" parent="Header/Top"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 31
+theme_override_colors/font_color = Color(1, 0.98, 0.89, 1)
+theme_override_colors/font_outline_color = Color(0.11, 0.31, 0.43, 1)
+theme_override_constants/outline_size = 7
 horizontal_alignment = 1
 text = "펭귄 러시"
 
@@ -75,13 +119,16 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 25
 
 [node name="Score" type="Label" parent="Header"]
+custom_minimum_size = Vector2(0, 35)
+vertical_alignment = 1
 layout_mode = 2
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 25
 
 [node name="Gauge" type="ProgressBar" parent="Header"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 15)
+custom_minimum_size = Vector2(0, 13)
+size_flags_horizontal = 4
 theme_override_styles/background = SubResource("Track")
 theme_override_styles/fill = SubResource("Fill")
 show_percentage = false

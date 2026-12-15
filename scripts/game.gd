@@ -272,7 +272,6 @@ func _open_rush() -> void:
 	var rush := PenguinRush.instantiate()
 	add_child(rush)
 	_connect_button_sounds(rush)
-	rush.sound_requested.connect(_play_sound)
 	rush.closed.connect(func() -> void:
 		rush.hide()
 		rush.queue_free()

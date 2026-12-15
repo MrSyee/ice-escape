@@ -150,6 +150,9 @@ func slide(lines: Array[Dictionary]) -> Dictionary:
 			moves.append({ "color": color, "path": path.slice(i, end + 1), "delay": i + order })
 			if not line.escaped:
 				end -= 1
+		# Touching pieces start together. Only empty cells delay a collision.
+		var followers := moves.size() - first_move - 1
 		for index in range(first_move, moves.size()):
-			moves[index].duration = path.size() - 1 + moves.size() - first_move - 1
+			moves[index].delay -= followers
+			moves[index].duration = path.size() - 1
 	return { "moves": moves, "count": count, "cracked": cracked }

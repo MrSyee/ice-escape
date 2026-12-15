@@ -83,7 +83,10 @@ func check_game() -> bool:
 		touch.pressed = down
 		root.push_input(touch, true)
 	check(rush.score == 600 and rush.started, "Touch swipe and combo")
-	rush._process(0.32)
+	rush._process(0.16)
+	check(rush.landed == 0 and rush.moves.back().progress > 0, "Chain slides before scoring feedback")
+	rush._process(0.16)
+	check(rush.landed == 3 and rush.popup == "+600", "Each arrival contributes to the combo")
 	check(rush.board.fever and rush.board.walls.is_empty(), "Fever activation")
 	rush.board.penguins.clear()
 	for y in 3:
@@ -105,6 +108,16 @@ func check_game() -> bool:
 	DirAccess.remove_absolute(rush.record_path)
 	rush.get_node("Footer/Retry").pressed.emit()
 	check(rush.score == 0 and rush.remaining == 60 and not rush.started, "Restart")
+	check(rush.particles.is_empty() and not rush.get_node("Beat").playing, "Restart clears feedback")
+	rush.board.penguins.assign({Vector2i(0, 1): 0})
+	rush.board.walls.assign({Vector2i(3, 1): 1})
+	rush.selected = Vector2i(0, 1)
+	rush.preview = rush.board.routes(rush.selected, Vector2i.RIGHT)
+	rush._play_move()
+	rush._process(0.10)
+	check(rush.old_hits == 1 and rush.particles.is_empty(), "Fragile wall stays visible until impact")
+	rush._process(0.22)
+	check(rush.old_hits == 0 and not rush.particles.is_empty(), "Ice breaks on impact")
 	rush.get_node("Header/Top/Back").pressed.emit()
 	await process_frame
 	check(game.get_node("%RushButton").is_visible_in_tree(), "Return to developer menu")
