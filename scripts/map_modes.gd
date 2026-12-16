@@ -21,6 +21,8 @@ var favorites: Dictionary[int, bool] = {}
 var same_setup := PackedInt32Array()
 var deadline := 0
 var burst_end := 0
+var trial
+var burst_started := 0
 var pause_started := 0
 var pause_length := 0
 var burst_clears := 0
@@ -299,6 +301,11 @@ func _start_burst() -> void:
 
 func _enter_burst(now: int) -> void:
 	mode = Mode.BURST
+	if trial:
+		burst_started = now
+		%Play.hide()
+		trial.start_burst(activations - 1, (deadline - now) / 1000.0, _points())
+		return
 	burst_end = now + BURST_MS
 	if DisplayServer.get_name() != "headless":
 		%Beat.play()
@@ -369,7 +376,10 @@ func _pause_transition(next_mode: Mode, now: int) -> void:
 	%Clock.text = _clock_text(now)
 	%Curtain.show()
 	%Callout.text = "피버 타임!" if mode == Mode.INTRO else "피버 종료\n%d연속 탈출!" % burst_clears
-	%Callout.add_theme_font_size_override("font_size", clampi(roundi(size.x * 0.12), 30, 76))
+	if trial and mode == Mode.OUTRO:
+		%Callout.text = "%d콤보!\n+%d점" % [burst_clears, trial.chain.score]
+		pause_length = 1050
+	%Callout.add_theme_font_size_override("font_size", clampi(roundi(size.x * (0.09 if trial else 0.12)), 30, 76))
 	%Callout.pivot_offset = size * 0.5
 	%Callout.scale = Vector2.ONE * 0.75
 	var tween := create_tween()
@@ -395,13 +405,25 @@ func update_clock(now: int) -> void:
 		%Curtain.hide()
 		if mode == Mode.INTRO:
 			_enter_burst(now)
-			_update_hud(now)
+			if not trial:
+				_update_hud(now)
 			return
 		%FeverSky.hide()
 		if now < deadline:
 			_next_normal()
 			return
 		mode = Mode.NORMAL
+	if mode == Mode.BURST and trial:
+		trial.advance_burst(maxf(0, (now - burst_started) / 1000.0 - trial.chain.elapsed))
+		if not trial.started:
+			burst_clears = trial.chain.combo
+			bonus_score += trial.chain.score
+			%Play.show()
+			%Score.text = "총 %d점" % _points()
+			%Status.text = "피버 %d / 3" % activations
+			%Gauge.value = 0
+			_pause_transition(Mode.OUTRO, now)
+		return
 	if mode == Mode.BURST and now >= mini(deadline, burst_end):
 		_pause_transition(Mode.OUTRO, mini(deadline, burst_end))
 		return
@@ -418,21 +440,28 @@ func update_clock(now: int) -> void:
 		%Ice.hide()
 		%Controls.hide()
 		%Clock.text = "0:00"
-		%Score.text = "총 %d점" % (normal_score + bonus_score)
+		%Score.text = "총 %d점" % _points()
 		%MapName.text = ""
 		%Status.text = ""
 		%Gauge.hide()
 		%Play.alignment = BoxContainer.ALIGNMENT_CENTER
 		%End.show()
-		%EndScore.text = "일반 %d + 피버 %d = 총 %d점" % [normal_score, bonus_score, normal_score + bonus_score]
+		if trial:
+			%EndScore.text = "퍼즐 %d판 · 피버 %d회\n피버로 얻은 점수 %d점" % [normal_score, activations, bonus_score]
+		else:
+			%EndScore.text = "일반 %d + 피버 %d = 총 %d점" % [normal_score, bonus_score, normal_score + bonus_score]
 		%Replay.grab_focus()
 		return
 	_update_hud(now)
 
 
+func _points() -> int:
+	return normal_score * (100 if trial else 1) + bonus_score
+
+
 func _update_hud(now: int) -> void:
 	%Clock.text = _clock_text(now)
-	%Score.text = "총 %d점" % (normal_score + bonus_score)
+	%Score.text = "총 %d점" % _points()
 	if mode == Mode.BURST:
 		%Gauge.max_value = BURST_MS
 		%Gauge.value = maxi(0,burst_end - now)

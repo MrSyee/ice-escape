@@ -29,6 +29,7 @@ var elapsed := 0.0
 var ticks := 0
 var turn := Vector2i.ZERO
 var duration: float
+var time_limit := INF
 var focus := Vector2i.ZERO
 var held: Array[Dictionary] = []
 var charging := false
@@ -140,7 +141,7 @@ func release() -> int:
 		perfects += 1
 		boost = 5.0
 		boost_until = elapsed + 1.1
-		duration = minf(rules.seconds + MAX_EXTRA, duration + 0.5)
+		duration = minf(time_limit, minf(rules.seconds + MAX_EXTRA, duration + 0.5))
 	return count
 
 

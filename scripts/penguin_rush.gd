@@ -29,6 +29,8 @@ var best_combo := 0
 var charge := 0
 var remaining := DURATION
 var fever_left := 0.0
+var trial
+var activations := 0
 var started := false
 var pointer := IDLE
 var origin: Vector2
@@ -110,6 +112,7 @@ func _restart() -> void:
 	hit_cell = NO_HIT
 	remaining = DURATION
 	fever_left = 0
+	activations = 0
 	score = 0
 	charge = 0
 	total = 0
@@ -147,6 +150,19 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	remaining = maxf(0, remaining - delta)
+	if trial and trial.started:
+		trial.advance_burst(trial.remaining if remaining == 0 else delta)
+		if not trial.started:
+			$Footer.show()
+			$Header.show()
+			score += trial.chain.score
+			total += trial.chain.combo
+			best_combo = maxi(best_combo, trial.chain.combo)
+			_new_map()
+			_hint("%d콤보!  +%d점" % [trial.chain.combo, trial.chain.score], 1.2)
+			if remaining == 0:
+				_finish()
+		return
 	if message_time > 0:
 		message_time -= delta
 		if message_time <= 0:
@@ -172,6 +188,13 @@ func _process(delta: float) -> void:
 					_burst(cell, false)
 				board.start_fever()
 				_sound(CLEAR, -7, 1.18)
+				if trial:
+					charge = 0
+					$Footer.hide()
+					$Header.hide()
+					trial.start_burst(activations, remaining, score)
+					activations += 1
+					return
 				if voices:
 					$Beat.play()
 				fever_left = FEVER_TIME

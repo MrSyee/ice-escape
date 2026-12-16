@@ -398,6 +398,20 @@ visible = false
 custom_minimum_size = Vector2(0, 48)
 text = "맵 둘러보기"
 
+[node name="ChainPuzzle" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+text = "연쇄 피버 · 2분 퍼즐"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="ChainRush" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+text = "연쇄 피버 · 60초 러시"
+
 [node name="FeverStart" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
@@ -408,8 +422,8 @@ text = "2분 도전 시작"
 unique_name_in_owner = true
 visible = false
 horizontal_alignment = 1
-text = "일반판 2개를 깨면 다음 단계로 올라가요.
-7점을 모으면 6초 동안 피버 타임!"
+text = "퍼즐은 게이지 7점, 러시는 12마리 탈출!
+연쇄 피버에서 꾹 눌렀다 놓아 보세요."
 
 [node name="MainOptions" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true

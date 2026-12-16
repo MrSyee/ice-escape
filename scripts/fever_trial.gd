@@ -29,7 +29,8 @@ func _ready() -> void:
 	$Header/Top/Title.add_theme_font_size_override("font_size", 25)
 	$Result/Summary.add_theme_font_size_override("font_size", 23)
 	super()
-	$Footer/Levels/Early.grab_focus()
+	if visible:
+		$Footer/Levels/Early.grab_focus()
 
 
 func _restart() -> void:
@@ -42,7 +43,15 @@ func _restart() -> void:
 	_hint(CONTROLS, 0)
 
 
-func _start_trial(index: int) -> void:
+func start_burst(index: int, seconds_left: float, points: int) -> void:
+	$Footer/Levels.hide()
+	$Header/Top/Back.text = "나가기"
+	score = points
+	show()
+	_start_trial(mini(index, Chain.PRESETS.size() - 1), seconds_left)
+
+
+func _start_trial(index: int, seconds_left := INF) -> void:
 	_cancel_drag()
 	chain = Chain.new(index)
 	$Blast.stop()
@@ -66,7 +75,9 @@ func _start_trial(index: int) -> void:
 	started = true
 	stage_flash = 0
 	sound_wait = 0
-	remaining = chain.rules.seconds
+	chain.time_limit = seconds_left
+	chain.duration = minf(seconds_left, chain.duration)
+	remaining = chain.duration
 	for button: Button in $Footer/Levels.get_children():
 		button.modulate = Color("ffd572") if button.get_index() == index else Color.WHITE
 	_hint(CONTROLS, 0)
@@ -74,6 +85,10 @@ func _start_trial(index: int) -> void:
 
 
 func _process(delta: float) -> void:
+	advance_burst(delta)
+
+
+func advance_burst(delta: float) -> void:
 	clock += delta
 	canvas.queue_redraw()
 	$Rewards.queue_redraw()
@@ -118,7 +133,7 @@ func _process(delta: float) -> void:
 func _update_hud() -> void:
 	$Header/Top/Title.text = Chain.STAGES[chain.stage]
 	$Header/Top/Time.text = "%.1f초" % remaining
-	$Header/Score.text = "%d점    ·    %d콤보" % [collected_score, chain.combo]
+	$Header/Score.text = "%d점    ·    %d콤보" % [score + collected_score, chain.combo]
 	$Header/Score.pivot_offset = $Header/Score.size * 0.5
 	$Header/Score.scale = Vector2.ONE * (1.0 + score_pulse * 0.055)
 	$Header/Gauge.value = 100.0 * remaining / chain.duration
@@ -127,6 +142,11 @@ func _update_hud() -> void:
 	if chain.elapsed < chain.boost_until:
 		$Header/Status.text = "%s   ·   점수 %d배   ×   폭발 %s배" % [
 			chain.rules.title, Chain.MULTIPLIERS[chain.stage], str(chain.boost)]
+	if is_finite(chain.time_limit):
+		var seconds := ceili(chain.time_limit - chain.elapsed)
+		$Header/Status.text = "도전 %d:%02d   ·   %s   ·   점수 %s배" % [
+			floori(seconds / 60.0), seconds % 60, chain.rules.title,
+			String.num(Chain.MULTIPLIERS[chain.stage] * (chain.boost if chain.elapsed < chain.boost_until else 1.0), 1)]
 	$Header/Top/Title.modulate = Color.WHITE.lerp(Color("ffdb58"), stage_flash)
 
 
@@ -144,6 +164,9 @@ func _finish() -> void:
 	particles.clear()
 	labels.clear()
 	stage_flash = 0
+	if is_finite(chain.time_limit):
+		hide()
+		return
 	$Result/Summary.text = "%s 체험 완료\n%d점   ·   %d콤보\n%s   ×%d\n퍼펙트 %d회" % [
 		chain.rules.title, chain.score, chain.combo, Chain.STAGES[chain.stage], Chain.MULTIPLIERS[chain.stage], chain.perfects]
 	$Result.show()

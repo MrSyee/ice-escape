@@ -331,6 +331,30 @@ func run() -> void:
 	screen.update_clock(screen.deadline)
 	finish_pause(screen.Mode.OUTRO)
 	check(screen.mode == screen.Mode.FINISHED and screen.get_node("%Clock").text == "0:00", "Session ends after final burst outro")
+	screen.closed.emit()
+	await process_frame
+	press(game, "ChainPuzzle")
+	screen = game.map_modes
+	for round_index in 3:
+		if not await clear_current():
+			break
+	finish_pause(screen.Mode.INTRO)
+	var trial = screen.trial
+	check(trial.visible and trial.started and trial.score == 300, "Puzzle points carry into the chain")
+	check(not trial.get_node("Footer/Levels").visible, "No preset switches in a race")
+	screen.update_clock(screen.burst_started + 8000)
+	check(not trial.visible and screen.bonus_score == trial.chain.score and screen.bonus_score > 0, "Bank all fish")
+	finish_pause(screen.Mode.OUTRO)
+	check(screen.mode == screen.Mode.NORMAL and screen._points() == 300 + trial.chain.score, "Next puzzle keeps points")
+	screen._start_burst()
+	screen.deadline = screen.pause_started + 900
+	finish_pause(screen.Mode.INTRO)
+	check(trial.remaining == 0.9 and trial.chain.rules.seconds == 12, "Second burst capped by race clock")
+	screen.update_clock(screen.deadline)
+	finish_pause(screen.Mode.OUTRO)
+	check(screen.mode == screen.Mode.FINISHED, "Chain ends with race")
+	press(screen, "Replay")
+	check(screen._points() == 0 and screen.activations == 0, "Chain replay")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saved_path))
 	print("Map browser and fever checks: %d failures" % failed)
 	quit(1 if failed else 0)

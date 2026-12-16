@@ -104,6 +104,8 @@ func _ready() -> void:
 	%Course.item_selected.connect(_select_course)
 	%PlayCourse.pressed.connect(_start_original)
 	%BrowseMaps.pressed.connect(_open_map_modes.bind(false))
+	%ChainPuzzle.pressed.connect(_open_map_modes.bind(true, true))
+	%ChainRush.pressed.connect(_open_rush.bind(PenguinRush, %ChainRush))
 	%FeverStart.pressed.connect(_open_map_modes.bind(true))
 	%FeverMode.pressed.connect(_show_fever_menu)
 	%DeveloperMode.pressed.connect(_show_developer_menu)
@@ -219,6 +221,8 @@ func _place(control: Control, bounds: Rect2) -> void:
 
 func _show_classic_menu(open: bool) -> void:
 	%Title.text = "클래식 모드" if open else "빙판 탈출"
+	%ChainPuzzle.hide()
+	%ChainRush.hide()
 	%FeverStart.hide()
 	%BrowseMaps.hide()
 	%FeverInfo.hide()
@@ -255,7 +259,9 @@ func _show_fever_menu() -> void:
 	%Start.hide()
 	%FeverInfo.show()
 	%FeverStart.show()
-	%FeverStart.grab_focus()
+	%ChainPuzzle.show()
+	%ChainRush.show()
+	%ChainPuzzle.grab_focus()
 
 
 func _show_developer_menu() -> void:
@@ -271,10 +277,24 @@ func _show_developer_menu() -> void:
 	%MovementDemoButton.grab_focus()
 
 
+func _attach_chain(host: Control) -> void:
+	var trial = FeverTrial.instantiate()
+	trial.hide()
+	host.add_child(trial)
+	trial.set_process(false)
+	trial.set_process_unhandled_input(false)
+	host.trial = trial
+
+
 func _open_rush(scene: PackedScene, trigger: Button) -> void:
 	%MainMenu.hide()
-	var rush := scene.instantiate()
+	var rush = scene.instantiate()
+	if trigger == %ChainRush:
+		rush.record_path = "user://chain-rush.cfg"
 	add_child(rush)
+	if trigger == %ChainRush:
+		_attach_chain(rush)
+		rush.trial.closed.connect(rush.closed.emit)
 	_connect_button_sounds(rush)
 	rush.closed.connect(func() -> void:
 		rush.hide()
@@ -324,11 +344,14 @@ func _close_movement_demo() -> void:
 	_show_developer_menu()
 
 
-func _open_map_modes(fever: bool) -> void:
+func _open_map_modes(fever: bool, with_chain := false) -> void:
 	if is_instance_valid(map_modes):
 		return
 	map_modes = preload("res://scenes/map_modes.tscn").instantiate()
 	add_child(map_modes)
+	if with_chain:
+		_attach_chain(map_modes)
+		map_modes.trial.closed.connect(map_modes._leave)
 	_connect_button_sounds(map_modes)
 	map_modes.ice.show_guide = view.show_guide
 	map_modes.ice.motion_tuning = view.motion_tuning

@@ -121,6 +121,30 @@ func check_game() -> bool:
 	rush.get_node("Header/Top/Back").pressed.emit()
 	await process_frame
 	check(game.get_node("%RushButton").is_visible_in_tree(), "Return to developer menu")
+	game.get_node("%ModeBack").pressed.emit()
+	game.get_node("%FeverMode").pressed.emit()
+	game.get_node("%ChainRush").pressed.emit()
+	rush = game.get_node("PenguinRush")
+	rush.set_process(false)
+	await process_frame
+	check(rush.record_path == "user://chain-rush.cfg", "Separate records")
+	rush.record_path = "user://chain-test-%d.cfg" % OS.get_process_id()
+	rush.records.clear()
+	rush.board.penguins.assign({Vector2i(7, 0): 0})
+	rush.board.gates.assign([Vector2i(8, 0)])
+	rush.charge = 11
+	rush.preview = rush.board.routes(Vector2i(7, 0), Vector2i.RIGHT)
+	rush._play_move()
+	rush._process(0.32)
+	check(rush.trial.started and rush.trial.score == 100, "Twelfth escape starts chain")
+	rush._process(8.0)
+	check(not rush.trial.visible and not rush.board.fever and rush.charge == 0, "Resume normal rush")
+	check(rush.score == 100 + rush.trial.chain.score and rush.total == 1 + rush.trial.chain.combo, "Rush totals")
+	rush.remaining = 1.0
+	rush.trial.start_burst(2, rush.remaining, rush.score)
+	rush._process(1.1)
+	check(rush.get_node("Result").visible and not rush.trial.started, "Rush ends inside chain")
+	DirAccess.remove_absolute(rush.record_path)
 	game.queue_free()
 	await process_frame
 	return true
