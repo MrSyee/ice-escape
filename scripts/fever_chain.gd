@@ -15,9 +15,19 @@ const PERFECT_START := 0.68
 const PERFECT_END := 0.90
 const MAX_EXTRA := 3.0
 
+const TANKS := ["황금 어항", "무지개 어항", "다이아 어항", "잭팟"]
+const TARGETS := [[0, 8, 28, 98], [0, 20, 75, 275], [0, 55, 245, 880]]
+const FLIGHT := 0.36
+signal expanded
 signal escaped(gate: Vector2i, points: int)
 signal collided(cell: Vector2i)
 
+var side_length := Board.SIZE
+var tier := 0
+var goals: Array
+var banked := 0
+var deposits: Array[int] = []
+var full_tick := -1
 var rules: Dictionary
 var rng := RandomNumberGenerator.new()
 var idle: Dictionary[Vector2i, int] = {}
@@ -41,14 +51,18 @@ var perfects := 0
 var radius: float
 
 
-func _init(preset: int) -> void:
-	rules = PRESETS[preset]
+func _init(preset: int, expand := false) -> void:
+	rules = PRESETS[preset].duplicate()
+	goals = TARGETS[preset]
+	if expand:
+		side_length = 10
 	duration = rules.seconds
 	radius = preset + 1.0
 	rng.seed = 1216
 	# Keep an opening collision and the same targets for every comparison.
-	idle[Vector2i(3, 3)] = 2
-	_launch(Vector2i(0, 3), Vector2i.RIGHT, 0)
+	var mid := (side_length >> 1) - 1
+	idle[Vector2i(mid, mid)] = 2
+	_launch(Vector2i(0, mid), Vector2i.RIGHT, 0)
 	_restock()
 
 
@@ -57,17 +71,18 @@ func _launch(cell: Vector2i, direction: Vector2i, color: int) -> void:
 
 
 func _restock() -> void:
-	if charging or idle.size() >= 14:
+	var stock := 14 if side_length == Board.SIZE else roundi(side_length * side_length * 0.21)
+	if charging or idle.size() >= stock:
 		return
 	var empty: Array[Vector2i] = []
-	for x in Board.SIZE:
-		for y in Board.SIZE:
+	for x in side_length:
+		for y in side_length:
 			var cell := Vector2i(x, y)
 			if cell not in idle:
 				empty.append(cell)
 	for piece in moving:
 		empty.erase(piece.cell)
-	while idle.size() < 14 and not empty.is_empty():
+	while idle.size() < stock and not empty.is_empty():
 		var spot: Vector2i = empty.pop_at(rng.randi_range(0, empty.size() - 1))
 		idle[spot] = rng.randi_range(0, 4)
 
@@ -130,7 +145,7 @@ func release() -> int:
 			var side := Vector2i(-direction.y, direction.x)
 			var row := floori(i / 4.0)
 			var lane := ceili(row * 0.5) * (-1 if row % 2 else 1)
-			cell = (focus + side * lane).clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
+			cell = (focus + side * lane).clamp(Vector2i.ZERO, Vector2i.ONE * (side_length - 1))
 		_launch(cell, direction, piece.color)
 	held.clear()
 	ready_at = elapsed + (0.95 if tap else 0.35)
@@ -150,9 +165,49 @@ func advance(delta: float) -> void:
 	while (ticks + 1) * rules.step <= elapsed + 0.000001:
 		ticks += 1
 		_step()
+		if side_length > Board.SIZE:
+			deposits.append(combo)
+			if deposits.size() > roundi(FLIGHT / rules.step):
+				banked = deposits.pop_front()
+			if tier + 1 < goals.size() and banked >= goals[tier + 1]:
+				if full_tick < 0:
+					full_tick = ticks
+				elif (ticks - full_tick) * rules.step >= 0.20:
+					_expand()
 		if charging:
 			var age: float = ticks * rules.step - charge_start
 			_collect((radius + 1.0) * smoothstep(0.0, PERFECT_END, age))
+
+
+func _expand() -> void:
+	full_tick = -1
+	tier += 1
+	stage = [0, 1, 2, 4][tier]
+	side_length += 2
+	rules.limit += 8
+	rules.split = minf(0.9, rules.split + 0.18)
+	radius += 0.5
+	focus += Vector2i.ONE
+	var previous := idle
+	idle = {}
+	for cell in previous:
+		idle[cell + Vector2i.ONE] = previous[cell]
+	for piece in moving + held:
+		piece.cell += Vector2i.ONE
+	expanded.emit()
+	if tier == 3:
+		# Cash out every remaining penguin once, including those held in the vortex.
+		for cell in idle:
+			_goal(cell)
+		for piece in moving + held:
+			_goal(piece.cell)
+		idle.clear()
+		moving.clear()
+		held.clear()
+	for i in mini(rules.limit - moving.size() - held.size(), 5 + tier * 3):
+		_launch(Vector2i(1 + i % (side_length - 2), 0 if i % 2 else side_length - 1),
+			Vector2i.DOWN if i % 2 else Vector2i.UP, i % 5)
+	_restock()
 
 
 func fraction() -> float:
@@ -160,6 +215,7 @@ func fraction() -> float:
 
 
 func _step() -> void:
+	var field := Rect2i(0, 0, side_length, side_length)
 	var boosted: bool = boost == 5 and ticks * rules.step < boost_until
 	var limit: int = rules.limit
 	if boosted:
@@ -172,18 +228,18 @@ func _step() -> void:
 		var direction: Vector2i = piece.direction
 		var cell: Vector2i = piece.cell + direction
 		var side := Vector2i(-direction.y, direction.x)
-		if not Board.FIELD.has_point(cell):
+		if not field.has_point(cell):
 			_goal(cell)
 			# Let temporary extra penguins finish their trip before retiring them.
 			if excess > 0:
 				excess -= 1
 				continue
-			cell -= direction * Board.SIZE
+			cell -= direction * side_length
 			var split: bool = rng.randf() < rules.split or boosted
 			var returns: bool = rng.randf() < rules.returns
 			if split:
 				var child := cell + side
-				if not Board.FIELD.has_point(child):
+				if not field.has_point(child):
 					child = cell - side
 				branches.append({ "cell": child, "direction": direction, "color": 2 })
 			elif not returns:
@@ -212,7 +268,7 @@ func _step() -> void:
 
 func _goal(gate: Vector2i) -> void:
 	combo += 1
-	if stage + 1 < THRESHOLDS.size() and combo >= THRESHOLDS[stage + 1]:
+	if side_length == Board.SIZE and stage + 1 < THRESHOLDS.size() and combo >= THRESHOLDS[stage + 1]:
 		stage += 1
 	var points: int = 100 * MULTIPLIERS[stage]
 	if ticks * rules.step < boost_until:

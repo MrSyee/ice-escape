@@ -164,7 +164,7 @@ func _process(delta: float) -> void:
 				charge = 0
 				$Footer.hide()
 				$Header.hide()
-				trial.start_burst(activations, remaining, score)
+				trial.start_burst(activations, remaining, score, true)
 				activations += 1
 			return
 	remaining = maxf(0, remaining - delta)

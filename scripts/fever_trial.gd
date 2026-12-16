@@ -5,6 +5,8 @@ var chain: Chain
 var labels: Dictionary[Vector2i, Dictionary] = {}
 var sound_wait := 0.0
 var stage_flash := 0.0
+var zoom_age := 1.0
+var rush_status: Label
 var pressed_at := 0.0
 var swiping := false
 var wave_age := 1.0
@@ -43,7 +45,15 @@ func _restart() -> void:
 	_hint(CONTROLS, 0)
 
 
-func start_burst(index: int, seconds_left: float, points: int) -> void:
+func start_burst(index: int, seconds_left: float, points: int, expand := false) -> void:
+	if expand and not aquarium:
+		aquarium = Aquarium.new()
+		aquarium.fever = true
+		add_child(aquarium)
+		move_child(aquarium, $Rewards.get_index())
+		rush_status = $Header/Status
+		rush_status.reparent($Footer, false)
+		rush_status.show()
 	$Footer/Levels.hide()
 	$Header/Top/Back.text = "나가기"
 	score = points
@@ -53,7 +63,12 @@ func start_burst(index: int, seconds_left: float, points: int) -> void:
 
 func _start_trial(index: int, seconds_left := INF) -> void:
 	_cancel_drag()
-	chain = Chain.new(index)
+	chain = Chain.new(index, aquarium != null)
+	if aquarium:
+		chain.expanded.connect(_expand_field)
+		aquarium.reset()
+		_zoom_out()
+		aquarium.advance_fever(0)
 	$Blast.stop()
 	wave_age = 1.0
 	fish.clear()
@@ -84,6 +99,38 @@ func _start_trial(index: int, seconds_left := INF) -> void:
 	_update_hud()
 
 
+func _layout() -> void:
+	super()
+	if chain:
+		unit = canvas.size.x / (chain.side_length + 1)
+		canvas.pivot_offset = canvas.size * 0.5
+
+
+func _zoom_out() -> void:
+	unit = canvas.size.x / (chain.side_length + 1)
+	canvas.pivot_offset = canvas.size * 0.5
+	zoom_age = 0
+	_update_zoom()
+
+
+func _update_zoom() -> void:
+	var ratio := 2.0 / (chain.side_length - 1)
+	canvas.scale = Vector2.ONE * (1.0 + ratio * pow(1.0 - minf(1, zoom_age / 0.48), 3))
+
+
+func _expand_field() -> void:
+	_zoom_out()
+	wave_center += Vector2i.ONE
+	for effect in particles:
+		effect.cell += Vector2i.ONE
+	stage_flash = 1.0
+	$Beat.pitch_scale = 1.0 + 0.05 * chain.stage
+	_sound(crack_sound, -6, 0.94 + chain.tier * 0.1)
+	_sound(Aquarium.BLAST, -4, 1.25 - chain.tier * 0.13)
+	_sound(CLEAR, -5, 1.0 + chain.tier * 0.14)
+	aquarium.buildup = 0
+
+
 func _process(delta: float) -> void:
 	advance_burst(delta)
 
@@ -112,6 +159,10 @@ func advance_burst(delta: float) -> void:
 			if voices:
 				$Pull.play()
 	chain.advance(delta)
+	if aquarium:
+		zoom_age += delta
+		_update_zoom()
+		aquarium.advance_fever(delta)
 	remaining = chain.duration - chain.elapsed
 	if chain.charging:
 		var age := chain.elapsed - pressed_at
@@ -131,11 +182,19 @@ func advance_burst(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	$Header/Top/Title.text = Chain.STAGES[chain.stage]
+	$Header/Top/Title.text = Chain.TANKS[chain.tier] if aquarium else Chain.STAGES[chain.stage]
 	$Header/Top/Time.text = "%.1f초" % remaining
-	$Header/Score.text = "%d점    ·    %d콤보" % [score + collected_score, chain.combo]
 	$Header/Score.pivot_offset = $Header/Score.size * 0.5
 	$Header/Score.scale = Vector2.ONE * (1.0 + score_pulse * 0.055)
+	$Header/Top/Title.modulate = Color.WHITE.lerp(Color("ffdb58"), stage_flash)
+	if aquarium:
+		rush_status.text = "도전 %d초  ·  빙판 %d×%d" % [
+			ceili(chain.time_limit - chain.elapsed), chain.side_length, chain.side_length]
+		var multiplier: float = Chain.MULTIPLIERS[chain.stage] * (chain.boost if chain.elapsed < chain.boost_until else 1)
+		$Header/Score.text = "%d점  ·  %d콤보  ·  ×%s" % [score + collected_score, chain.combo, str(multiplier).trim_suffix(".0")]
+		$Header/Score.add_theme_font_size_override("font_size", clampi(int($ScoreCard.size.x / 16), 15, 24))
+		return
+	$Header/Score.text = "%d점    ·    %d콤보" % [score + collected_score, chain.combo]
 	$Header/Gauge.value = 100.0 * remaining / chain.duration
 	$Header/Status.text = "%s   ·   점수 %d배   ·   활주 %d마리" % [
 		chain.rules.title, Chain.MULTIPLIERS[chain.stage], chain.moving.size()]
@@ -147,7 +206,6 @@ func _update_hud() -> void:
 		$Header/Status.text = "도전 %d:%02d   ·   %s   ·   점수 %s배" % [
 			floori(seconds / 60.0), seconds % 60, chain.rules.title,
 			String.num(Chain.MULTIPLIERS[chain.stage] * (chain.boost if chain.elapsed < chain.boost_until else 1.0), 1)]
-	$Header/Top/Title.modulate = Color.WHITE.lerp(Color("ffdb58"), stage_flash)
 
 
 func _finish() -> void:
@@ -182,19 +240,22 @@ func _on_collision(cell: Vector2i) -> void:
 
 
 func _on_goal(gate: Vector2i, points: int) -> void:
-	if clock >= next_fish or fish.is_empty():
-		fish.append({ "gate": gate, "age": 0.0, "points": points })
+	var edge := gate - gate.clamp(Vector2i.ZERO, Vector2i.ONE * (chain.side_length - 1))
+	var payout := aquarium != null and edge == Vector2i.ZERO
+	if clock >= next_fish or fish.is_empty() or (payout and chain.combo % 4 == 0):
+		fish.append({ "start": (Vector2(gate) + Vector2.ONE) / (chain.side_length + 1.0), "age": 0.0, "points": points })
 		next_fish = clock + 0.085
 	else:
 		fish.back().points += points
 	if particles.size() < 24:
 		_burst(gate, true)
-	var edge := gate - gate.clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
+	if payout:
+		return
 	if edge in labels and labels[edge].age < 0.25:
 		labels[edge].points += points
 	else:
 		labels[edge] = { "points": points, "age": 0.0 }
-	if chain.combo == Chain.THRESHOLDS[chain.stage]:
+	if not aquarium and chain.combo == Chain.THRESHOLDS[chain.stage]:
 		stage_flash = 1.0
 		_sound(CLEAR, -6, 1.0 + 0.1 * chain.stage)
 		$Beat.pitch_scale = 1.0 + 0.05 * chain.stage
@@ -205,7 +266,7 @@ func _on_goal(gate: Vector2i, points: int) -> void:
 
 func _target() -> Vector2i:
 	var cell := Vector2i((origin / unit - Vector2.ONE * 0.5).floor())
-	return cell.clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
+	return cell.clamp(Vector2i.ZERO, Vector2i.ONE * (chain.side_length - 1))
 
 
 func _cancel_drag() -> void:
@@ -248,8 +309,9 @@ func _gesture(event: InputEvent) -> void:
 
 
 func _release_power() -> void:
-	chain.focus = _target()
 	var tap := not chain.charging
+	if tap:
+		chain.focus = _target()
 	wave_perfect = chain.perfect_window()
 	wave_center = chain.focus
 	wave_age = 0
@@ -262,7 +324,8 @@ func _release_power() -> void:
 		return
 	if wave_perfect:
 		wave_size *= 2
-		stage_flash = 0
+		if chain.tier != 3:
+			stage_flash = 0
 		var extra := "  +0.5초" if chain.duration > old_duration else ""
 		_hint("PERFECT!   %d마리 폭발   ×5%s" % [count, extra], 0)
 	else:
@@ -274,7 +337,8 @@ func _release_power() -> void:
 
 
 func _draw_board() -> void:
-	canvas.paint(board, unit, clock, NO_HIT, 0)
+	canvas.paint(board, unit, clock, NO_HIT, 0, chain.side_length)
+	var middle := Vector2.ONE * (chain.side_length - 1) * 0.5
 	for cell: Vector2i in chain.idle:
 		_draw_penguin(_center(cell), chain.idle[cell], false, Vector2.ZERO, 0.82)
 	var scale_factor := remap(chain.moving.size(), 1, 54, 0.95, 0.49)
@@ -289,14 +353,14 @@ func _draw_board() -> void:
 		_draw_burst(effect)
 	for edge: Vector2i in labels:
 		var label := labels[edge]
-		var pos := Vector2(3.5, 3.5) + Vector2(edge) * 3.0
+		var pos := middle + Vector2(edge) * (chain.side_length * 0.5 - 1)
 		_draw_text("+%d" % label.points, pos, label.age / 0.48, 0.42)
 	if chain.charging:
 		_draw_pull()
 	if wave_age < 0.45:
 		_draw_wave()
-	if stage_flash > 0 and not chain.charging and wave_age > 0.45:
-		_draw_text(Chain.STAGES[chain.stage] + "!", Vector2(3.5, 3.5), 1.0 - stage_flash, 0.87)
+	if stage_flash > 0 and chain.tier != 3 and not chain.charging and wave_age > 0.45:
+		_draw_text(Chain.STAGES[chain.stage] + "!", middle, 1.0 - stage_flash, 0.87 * chain.side_length / 8.0)
 
 
 func _draw_text(value: String, cell: Vector2, t: float, scale_factor: float) -> void:
@@ -351,14 +415,14 @@ func _draw_wave() -> void:
 		var p := center + dir * radius * (0.72 + 0.12 * (i % 3))
 		canvas.draw_line(p, p + dir * unit * 0.32, Color(Color.WHITE, 1 - t), 3, true)
 	if wave_perfect:
-		_draw_text("PERFECT!", Vector2(3.5, 3.5), t, 0.89)
+		_draw_text("PERFECT!", Vector2.ONE * (chain.side_length - 1) * 0.5, t, 0.89 * chain.side_length / 8.0)
 
 
 func _advance_rewards(delta: float) -> void:
 	score_pulse = maxf(0, score_pulse - delta * 8)
 	for reward in fish:
 		reward.age += delta
-	while not fish.is_empty() and fish.front().age >= 0.46:
+	while not fish.is_empty() and fish.front().age >= (Chain.FLIGHT if aquarium else 0.46):
 		collected_score += fish.pop_front().points
 		score_pulse = 1
 
@@ -366,13 +430,15 @@ func _advance_rewards(delta: float) -> void:
 func _draw_rewards() -> void:
 	var overlay: Control = $Rewards
 	var target: Vector2 = $Header/Score.get_global_rect().get_center() - overlay.global_position
+	if aquarium:
+		target = $ScoreCard.position + Vector2($ScoreCard.size.x * 0.5, 59)
 	for reward in fish:
-		var start := canvas.position + _center(reward.gate)
-		var t: float = reward.age / 0.46
+		var start: Vector2 = canvas.get_transform() * (reward.start * canvas.size)
+		var t: float = reward.age / (Chain.FLIGHT if aquarium else 0.46)
 		var control := start.lerp(target, 0.4) + Vector2(unit * 1.7 * signf(size.x * 0.5 - start.x), -unit)
 		var p := start.lerp(control, t).lerp(control.lerp(target, t), t)
 		var angle := (control.lerp(target, t) - start.lerp(control, t)).angle()
-		var fish_scale := unit / 48.0 * (1.0 - smoothstep(0.76, 1.0, t))
+		var fish_scale := canvas.size.x / 432.0 * (1.0 - smoothstep(0.76, 1.0, t))
 		overlay.draw_set_transform(p, angle, Vector2.ONE * fish_scale)
 		overlay.draw_circle(Vector2.ZERO, 15, Color("fff09959"))
 		var tail := PackedVector2Array([Vector2(-5, 0), Vector2(-15, -7), Vector2(-15, 7)])

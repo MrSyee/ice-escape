@@ -19,6 +19,19 @@ func run() -> void:
 	var previous_score := 0
 	var opening := Chain.new(0).idle
 	for level in Chain.PRESETS.size():
+		var rush := Chain.new(level, true)
+		rush.advance(30)
+		check(rush.tier == 2, "Idle rush reaches diamond without automatic jackpot")
+		var active := Chain.new(level, true)
+		while active.elapsed < active.duration:
+			active.begin_pull(Vector2i.ONE * (active.side_length >> 1), active.elapsed)
+			active.advance(0.75)
+			active.release()
+			active.advance(0.4)
+			var bounds := Rect2i(0, 0, active.side_length, active.side_length)
+			for piece in active.moving + active.held:
+				check(bounds.has_point(piece.cell), "Expanded field keeps every penguin in bounds")
+		check(active.tier == 3 and active.score > rush.score, "Perfect releases earn jackpot at every preset")
 		var model := Chain.new(level)
 		check(model.idle == opening, "Shared initial field")
 		var maximum := 0

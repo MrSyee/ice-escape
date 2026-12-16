@@ -9,9 +9,9 @@ const WHITE := Color("efffff")
 var unit: float
 
 
-func paint(board: Board, tile_size: float, clock: float, hit: Vector2i, old_hits: int) -> void:
+func paint(board: Board, tile_size: float, clock: float, hit: Vector2i, old_hits: int, cells := Board.SIZE) -> void:
 	unit = tile_size
-	var field := Rect2(Vector2.ONE * unit * 0.5, Vector2.ONE * unit * Board.SIZE)
+	var field := Rect2(Vector2.ONE * unit * 0.5, Vector2.ONE * unit * cells)
 	var depth := unit * 0.14
 	var base := field.grow(unit * 0.075)
 	base.position.y += depth
@@ -20,8 +20,8 @@ func paint(board: Board, tile_size: float, clock: float, hit: Vector2i, old_hits
 	draw_rect(field.grow(unit * 0.085), Color("387996"))
 	draw_rect(field.grow(unit * 0.052), WHITE)
 	draw_texture_rect(Art.ICE_SURFACE, field, false)
-	for x in Board.SIZE:
-		for y in Board.SIZE:
+	for x in cells:
+		for y in cells:
 			var face := Rect2(field.position + Vector2(x, y) * unit, Vector2.ONE * unit)
 			var tint := Color("b7edff42")
 			if board.fever:
@@ -30,7 +30,7 @@ func paint(board: Board, tile_size: float, clock: float, hit: Vector2i, old_hits
 			draw_rect(face, tint)
 			draw_texture_rect(Art.ICE_GROOVE, face, false)
 	if board.fever:
-		_fever_rim(field, clock)
+		_fever_rim(field, clock, cells)
 	else:
 		for gate in board.gates:
 			_gate(gate, clock)
@@ -45,16 +45,16 @@ func paint(board: Board, tile_size: float, clock: float, hit: Vector2i, old_hits
 		draw_set_transform(Vector2.ZERO)
 
 
-func _fever_rim(field: Rect2, clock: float) -> void:
+func _fever_rim(field: Rect2, clock: float, cells: int) -> void:
 	for edge in 4:
 		var angle := edge * PI * 0.5
-		var start := field.get_center() + Vector2(-4, -4).rotated(angle) * unit
+		var start := field.get_center() + (field.position - field.get_center()).rotated(angle)
 		draw_set_transform(start, angle)
-		draw_rect(Rect2(-unit * 0.23, -unit * 0.25, 8.46 * unit, unit * 0.28), INK)
-		for i in 32:
-			var hue := fposmod((i + edge * 32) / 32.0 - clock * 0.35, 1.0)
+		draw_rect(Rect2(-unit * 0.23, -unit * 0.25, (cells + 0.46) * unit, unit * 0.28), INK)
+		for i in cells * 4:
+			var hue := fposmod(i / (4.0 * cells) - clock * 0.35, 1.0)
 			draw_rect(Rect2(i * unit / 4, -unit * 0.21, unit * 0.25 + 0.5, unit * 0.21), Color.from_hsv(hue, 0.67, 1))
-		for i in 4:
+		for i in (cells >> 1):
 			var tip := Vector2(1 + 2 * i, -0.30) * unit
 			var arrow := PackedVector2Array([tip + Vector2(-0.15, 0.16) * unit, tip, tip + Vector2(0.15, 0.16) * unit])
 			draw_polyline(arrow, INK, unit * 0.13, true)

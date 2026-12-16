@@ -155,12 +155,32 @@ func check_game() -> bool:
 	rush._process(0.45)
 	check(not rush.aquarium.visible and rush.remaining == time_left, "Reveal preserves race time")
 	check(rush.trial.started and rush.trial.score == 100, "Twelfth escape starts chain")
-	rush._process(8.0)
+	var trial = rush.trial
+	check(trial.chain.side_length == 10 and trial.aquarium.visible, "First expansion and gold tank")
+	var seen := [10]
+	var total_points := [0]
+	trial.chain.escaped.connect(func(_cell, points): total_points[0] += points)
+	for frame in 720:
+		if not trial.started:
+			break
+		if frame % 69 in [0, 45]:
+			var event := InputEventScreenTouch.new()
+			event.position = trial.canvas.get_global_rect().get_center()
+			event.pressed = frame % 69 == 0
+			root.push_input(event, true)
+		rush._process(1.0 / 60)
+		if trial.chain.side_length != seen.back():
+			seen.append(trial.chain.side_length)
+			check(trial.unit == trial.canvas.size.x / (trial.chain.side_length + 1), "Zoom uses actual grid size")
+			check(trial.chain.rules.limit == 8 + 8 * trial.chain.tier, "Expansion raises the flock limit")
+	check(seen == [10, 12, 14, 16] and trial.chain.stage == 4, "Perfect releases reach jackpot")
+	check(trial.chain.perfects > 0 and trial.chain.score == total_points[0], "Jackpot counts payouts once")
 	check(not rush.trial.visible and not rush.board.fever and rush.charge == 0, "Resume normal rush")
 	check(rush.aquarium.visible and rush.aquarium.count == 0, "Empty tank after burst")
 	check(rush.score == 100 + rush.trial.chain.score and rush.total == 1 + rush.trial.chain.combo, "Rush totals")
 	rush.remaining = 1.0
-	rush.trial.start_burst(2, rush.remaining, rush.score)
+	rush.trial.start_burst(2, rush.remaining, rush.score, true)
+	check(trial.chain.side_length == 10 and trial.aquarium.count == 0, "Next fever resets the field")
 	rush._process(1.1)
 	check(rush.get_node("Result").visible and not rush.trial.started, "Rush ends inside chain")
 	DirAccess.remove_absolute(rush.record_path)
