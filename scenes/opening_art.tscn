@@ -28,6 +28,12 @@ texture = ExtResource("Blue")
 centered = false
 offset = Vector2(1120, 1178)
 
+[node name="CrownOutline" type="Polygon2D" parent="Blue"]
+position = Vector2(1120, 1178)
+color = Color(0, 0, 0, 1)
+antialiased = true
+polygon = PackedVector2Array(384, 19, 390, 17, 398, 16.5, 405, 17, 412, 19, 406, 25, 401, 29, 397, 30, 393, 28, 389, 24)
+
 [node name="Red" type="Sprite2D" parent="."]
 texture = ExtResource("Red")
 centered = false
