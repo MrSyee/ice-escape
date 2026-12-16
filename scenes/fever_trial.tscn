@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/penguin_rush.tscn" id="rush"]
+[ext_resource type="Script" path="res://scripts/fever_trial.gd" id="trial"]
+
+[node name="FeverTrial" instance=ExtResource("rush")]
+script = ExtResource("trial")
+
+[node name="Levels" type="HBoxContainer" parent="Footer" index="2"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Early" type="Button" parent="Footer/Levels"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "초기"
+
+[node name="Middle" type="Button" parent="Footer/Levels"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "중반"
+
+[node name="Full" type="Button" parent="Footer/Levels"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "풀강화"

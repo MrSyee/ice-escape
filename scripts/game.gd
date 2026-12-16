@@ -2,6 +2,7 @@ extends Control
 
 const Generator = preload("res://scripts/generator.gd")
 const Solver = preload("res://scripts/solver.gd")
+const FeverTrial := preload("res://scenes/fever_trial.tscn")
 const PenguinRush := preload("res://scenes/penguin_rush.tscn")
 const OpeningDemo := preload("res://scenes/opening_demo.tscn")
 const MovementDemo = preload("res://scenes/movement_demo.tscn")
@@ -108,7 +109,8 @@ func _ready() -> void:
 	%DeveloperMode.pressed.connect(_show_developer_menu)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
-	%RushButton.pressed.connect(_open_rush)
+	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
+	%TrialButton.pressed.connect(_open_rush.bind(FeverTrial, %TrialButton))
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
@@ -232,6 +234,7 @@ func _show_classic_menu(open: bool) -> void:
 	%MovementDemoButton.hide()
 	%OpeningDemoButton.hide()
 	%RushButton.hide()
+	%TrialButton.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
@@ -264,19 +267,20 @@ func _show_developer_menu() -> void:
 	%MovementDemoButton.show()
 	%OpeningDemoButton.show()
 	%RushButton.show()
+	%TrialButton.show()
 	%MovementDemoButton.grab_focus()
 
 
-func _open_rush() -> void:
+func _open_rush(scene: PackedScene, trigger: Button) -> void:
 	%MainMenu.hide()
-	var rush := PenguinRush.instantiate()
+	var rush := scene.instantiate()
 	add_child(rush)
 	_connect_button_sounds(rush)
 	rush.closed.connect(func() -> void:
 		rush.hide()
 		rush.queue_free()
 		%MainMenu.show()
-		%RushButton.grab_focus())
+		trigger.grab_focus())
 
 
 func _open_opening_demo() -> void:
