@@ -259,7 +259,6 @@ func start_fever() -> void:
 
 func _next_normal() -> void:
 	mode = Mode.NORMAL
-	color = Color("#d4eded")
 	%Beat.stop()
 	_show_play()
 	var stage := mini(4, floori(float(normal_score) / CLEARS_PER_TIER))
@@ -431,7 +430,6 @@ func update_clock(now: int) -> void:
 		return
 	if now >= deadline:
 		mode = Mode.FINISHED
-		color = Color("#d4eded")
 		%ExitRace.hide()
 		%Beat.stop()
 		set_process(false)

@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/opening.gd" id="script"]
 [ext_resource type="PackedScene" path="res://scenes/opening_art.tscn" id="art"]
 
-[ext_resource type="Texture2D" path="res://assets/backgrounds/opening-ice-tunnel.png" id="tunnel"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="tunnel"]
 
 [node name="Opening" type="Control"]
 anchor_right = 1.0

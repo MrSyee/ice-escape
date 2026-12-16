@@ -4,8 +4,8 @@ signal title_revealed
 signal dismissed
 
 const ART_CENTER := Vector2(1032, 1660)
-# Pixel at the base of the arch in the 1536 × 1024 lake painting.
-const TUNNEL_MOUTH := Vector2(864, 485)
+# Pixel at the base of the arch in the 1535 × 1024 lake painting.
+const TUNNEL_MOUTH := Vector2(912, 504)
 const ARRIVAL_ORDER := ["Red", "Blue", "Green", "Yellow", "Black"]
 # Bézier handles relative to the tunnel and the landing point, in illustration pixels.
 const ARC_HANDLES := {
@@ -155,7 +155,7 @@ func consume_input(event: InputEvent) -> bool:
 		waiting = false
 		var fade := create_tween().set_parallel(true)
 		fade.tween_property(self, "menu_blend", 1.0, 0.32)
-		fade.tween_property($MenuTint, "modulate:a", 0.42, 0.32)
+		fade.tween_property($MenuTint, "modulate:a", 0.12, 0.32)
 		fade.tween_property(heading, "modulate:a", 0.0, 0.20)
 		fade.chain().tween_callback(func() -> void:
 			in_menu = true

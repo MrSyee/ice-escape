@@ -82,7 +82,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.84, 0.96, 1, 0.38)
+color = Color(0.84, 0.96, 1, 0.15)
 
 [node name="Board" type="Control" parent="."]
 script = ExtResource("ice")
