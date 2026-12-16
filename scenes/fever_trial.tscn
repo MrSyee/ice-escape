@@ -3,6 +3,9 @@
 [ext_resource type="PackedScene" path="res://scenes/penguin_rush.tscn" id="rush"]
 [ext_resource type="Script" path="res://scripts/fever_trial.gd" id="trial"]
 
+[ext_resource type="AudioStream" path="res://sounds/fever-pull.wav" id="pull"]
+[ext_resource type="AudioStream" path="res://sounds/fever-burst.wav" id="burst"]
+
 [node name="FeverTrial" instance=ExtResource("rush")]
 script = ExtResource("trial")
 
@@ -27,3 +30,22 @@ custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "풀강화"
+
+
+[node name="Pull" type="AudioStreamPlayer" parent="." index="8"]
+stream = ExtResource("pull")
+volume_db = -6.0
+bus = "SFX"
+
+[node name="Blast" type="AudioStreamPlayer" parent="." index="9"]
+stream = ExtResource("burst")
+volume_db = -5.0
+bus = "SFX"
+
+[node name="Rewards" type="Control" parent="." index="10"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

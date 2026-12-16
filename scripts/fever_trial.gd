@@ -5,9 +5,22 @@ var chain: Chain
 var labels: Dictionary[Vector2i, Dictionary] = {}
 var sound_wait := 0.0
 var stage_flash := 0.0
+var pressed_at := 0.0
+var swiping := false
+var wave_age := 1.0
+var wave_center := Vector2i.ZERO
+var wave_size := 0.0
+var wave_perfect := false
+var fish: Array[Dictionary] = []
+var next_fish := 0.0
+var collected_score := 0
+var score_pulse := 0.0
+const GOLD := Color("ffda4c")
+const CONTROLS := "탭하면 충격파 · 쓸면 방향 전환\n꾹 누르다가 금빛 구간에서 놓으세요!"
 
 
 func _ready() -> void:
+	$Rewards.draw.connect(_draw_rewards)
 	$Footer/Retry.hide()
 	$Header/Status.add_theme_font_size_override("font_size", 17)
 	for index in Chain.PRESETS.size():
@@ -26,12 +39,18 @@ func _restart() -> void:
 	$Header/Top/Time.text = ""
 	$Header/Score.text = "강화 단계를 골라 보세요"
 	$Header/Status.text = "초기 8초   ·   중반 12초   ·   풀강화 20초"
-	_hint("골인하면 반대편에서 다시 튀어나와요.\n빙판을 쓸어 무리의 방향을 바꿔 보세요.", 0)
+	_hint(CONTROLS, 0)
 
 
 func _start_trial(index: int) -> void:
 	_cancel_drag()
 	chain = Chain.new(index)
+	$Blast.stop()
+	wave_age = 1.0
+	fish.clear()
+	collected_score = 0
+	score_pulse = 0
+	next_fish = 0
 	chain.escaped.connect(_on_goal)
 	chain.collided.connect(_on_collision)
 	particles.clear()
@@ -50,13 +69,14 @@ func _start_trial(index: int) -> void:
 	remaining = chain.rules.seconds
 	for button: Button in $Footer/Levels.get_children():
 		button.modulate = Color("ffd572") if button.get_index() == index else Color.WHITE
-	_hint("빙판을 쓸어 방향을 바꿔 보세요.\n다른 단계를 누르면 새로 시작해요.", 0)
+	_hint(CONTROLS, 0)
 	_update_hud()
 
 
 func _process(delta: float) -> void:
 	clock += delta
 	canvas.queue_redraw()
+	$Rewards.queue_redraw()
 	if not started:
 		return
 	sound_wait -= delta
@@ -69,8 +89,27 @@ func _process(delta: float) -> void:
 		effect.age += delta
 	while not particles.is_empty() and particles.front().age >= 0.38:
 		particles.pop_front()
+	wave_age += delta
+	_advance_rewards(delta)
+	if pointer != IDLE and not swiping and not chain.charging:
+		if chain.elapsed + delta - pressed_at >= Chain.HOLD_DELAY:
+			chain.begin_pull(_target(), pressed_at)
+			if voices:
+				$Pull.play()
 	chain.advance(delta)
-	remaining = chain.rules.seconds - chain.elapsed
+	remaining = chain.duration - chain.elapsed
+	if chain.charging:
+		var age := chain.elapsed - pressed_at
+		if chain.perfect_window():
+			_hint("지금 놓으세요!   ×5", 0)
+		elif age > Chain.PERFECT_END:
+			_hint("손을 떼면 폭발해요!", 0)
+		else:
+			_hint("블랙홀에 %d마리 모였어요.\n금빛 구간에서 놓으세요!" % chain.held.size(), 0)
+	elif chain.elapsed < chain.ready_at and (pointer != IDLE or wave_age > 0.50):
+		_hint("충전 중   %.1f초" % (chain.ready_at - chain.elapsed), 0)
+	elif wave_age >= 0.88:
+		_hint(CONTROLS, 0)
 	_update_hud()
 	if remaining <= 0:
 		_finish()
@@ -79,10 +118,15 @@ func _process(delta: float) -> void:
 func _update_hud() -> void:
 	$Header/Top/Title.text = Chain.STAGES[chain.stage]
 	$Header/Top/Time.text = "%.1f초" % remaining
-	$Header/Score.text = "%d점    ·    %d콤보" % [chain.score, chain.combo]
-	$Header/Gauge.value = 100.0 * remaining / chain.rules.seconds
+	$Header/Score.text = "%d점    ·    %d콤보" % [collected_score, chain.combo]
+	$Header/Score.pivot_offset = $Header/Score.size * 0.5
+	$Header/Score.scale = Vector2.ONE * (1.0 + score_pulse * 0.055)
+	$Header/Gauge.value = 100.0 * remaining / chain.duration
 	$Header/Status.text = "%s   ·   점수 %d배   ·   활주 %d마리" % [
 		chain.rules.title, Chain.MULTIPLIERS[chain.stage], chain.moving.size()]
+	if chain.elapsed < chain.boost_until:
+		$Header/Status.text = "%s   ·   점수 %d배   ×   폭발 %s배" % [
+			chain.rules.title, Chain.MULTIPLIERS[chain.stage], str(chain.boost)]
 	$Header/Top/Title.modulate = Color.WHITE.lerp(Color("ffdb58"), stage_flash)
 
 
@@ -90,12 +134,18 @@ func _finish() -> void:
 	started = false
 	_cancel_drag()
 	$Beat.stop()
+	$Blast.stop()
+	fish.clear()
+	collected_score = chain.score
+	score_pulse = 0
+	wave_age = 1.0
+	_update_hud()
 	_sound(CLEAR, -5, 1.1)
 	particles.clear()
 	labels.clear()
 	stage_flash = 0
-	$Result/Summary.text = "%s 체험 완료\n%d점   ·   %d콤보\n%s   ×%d" % [
-		chain.rules.title, chain.score, chain.combo, Chain.STAGES[chain.stage], Chain.MULTIPLIERS[chain.stage]]
+	$Result/Summary.text = "%s 체험 완료\n%d점   ·   %d콤보\n%s   ×%d\n퍼펙트 %d회" % [
+		chain.rules.title, chain.score, chain.combo, Chain.STAGES[chain.stage], Chain.MULTIPLIERS[chain.stage], chain.perfects]
 	$Result.show()
 	_hint("아래에서 같은 단계에 다시 도전하거나\n다른 단계를 골라 비교해 보세요.", 0)
 
@@ -109,6 +159,11 @@ func _on_collision(cell: Vector2i) -> void:
 
 
 func _on_goal(gate: Vector2i, points: int) -> void:
+	if clock >= next_fish or fish.is_empty():
+		fish.append({ "gate": gate, "age": 0.0, "points": points })
+		next_fish = clock + 0.085
+	else:
+		fish.back().points += points
 	if particles.size() < 24:
 		_burst(gate, true)
 	var edge := gate - gate.clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
@@ -125,31 +180,81 @@ func _on_goal(gate: Vector2i, points: int) -> void:
 		sound_wait = 0.095
 
 
+func _target() -> Vector2i:
+	var cell := Vector2i((origin / unit - Vector2.ONE * 0.5).floor())
+	return cell.clamp(Vector2i.ZERO, Vector2i.ONE * (Board.SIZE - 1))
+
+
+func _cancel_drag() -> void:
+	if chain and chain.charging:
+		chain.cancel_pull()
+	$Pull.stop()
+	swiping = false
+	super()
+
+
 func _gesture(event: InputEvent) -> void:
 	if not started:
 		return
-	if event is InputEventMouseButton:
-		if event.button_index != MOUSE_BUTTON_LEFT:
-			return
-	elif not event is InputEventScreenTouch:
+	if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var finger: int = event.index if event is InputEventScreenTouch else -1
-	if event.pressed and pointer == IDLE:
+	var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
+	if not touch and not (event is InputEventMouseButton or event is InputEventMouseMotion):
+		return
+	var finger: int = event.index if touch else -1
+	var motion_event := event is InputEventMouseMotion or event is InputEventScreenDrag
+	if not motion_event and event.pressed and pointer == IDLE:
 		pointer = finger
 		origin = event.position
-	elif not event.pressed and pointer == finger:
-		var drag: Vector2 = event.position - origin
-		_cancel_drag()
-		if not event.canceled and drag.length() >= unit * 0.28:
+		pressed_at = maxf(chain.elapsed, chain.ready_at)
+		return
+	if pointer != finger:
+		return
+	var drag: Vector2 = event.position - origin
+	if not chain.charging and drag.length() >= unit * 0.35:
+		swiping = true
+	if motion_event:
+		return
+	if not event.canceled:
+		if swiping and drag.length() >= unit * 0.35:
 			chain.turn = Vector2i(signf(drag.x), 0) if absf(drag.x) > absf(drag.y) else Vector2i(0, signf(drag.y))
 			_sound(SLIDE, -7, 1.25)
+		elif not swiping and chain.elapsed >= chain.ready_at:
+			_release_power()
+	_cancel_drag()
+
+
+func _release_power() -> void:
+	chain.focus = _target()
+	var tap := not chain.charging
+	wave_perfect = chain.perfect_window()
+	wave_center = chain.focus
+	wave_age = 0
+	wave_size = chain.radius if tap else chain.radius + 1
+	var old_duration := chain.duration
+	var count := chain.release()
+	if count == 0:
+		_hint("펭귄이 모인 곳을 눌러 보세요.", 0)
+		wave_perfect = false
+		return
+	if wave_perfect:
+		wave_size *= 2
+		stage_flash = 0
+		var extra := "  +0.5초" if chain.duration > old_duration else ""
+		_hint("PERFECT!   %d마리 폭발   ×5%s" % [count, extra], 0)
+	else:
+		_hint("충격파!   %d마리" % count if tap else "블랙홀 폭발!   %d마리" % count, 0)
+	if voices:
+		$Blast.pitch_scale = 1.35 if tap else (0.85 if wave_perfect else 1.0)
+		$Blast.volume_db = -10 if tap else -5
+		$Blast.play()
 
 
 func _draw_board() -> void:
 	canvas.paint(board, unit, clock, NO_HIT, 0)
 	for cell: Vector2i in chain.idle:
 		_draw_penguin(_center(cell), chain.idle[cell], false, Vector2.ZERO, 0.82)
-	var scale_factor := remap(mini(36, chain.moving.size()), 1, 36, 0.95, 0.63)
+	var scale_factor := remap(chain.moving.size(), 1, 54, 0.95, 0.49)
 	for piece in chain.moving:
 		var dir := Vector2(piece.direction)
 		var p := _center(piece.cell) + dir * unit * chain.fraction()
@@ -163,7 +268,11 @@ func _draw_board() -> void:
 		var label := labels[edge]
 		var pos := Vector2(3.5, 3.5) + Vector2(edge) * 3.0
 		_draw_text("+%d" % label.points, pos, label.age / 0.48, 0.42)
-	if stage_flash > 0:
+	if chain.charging:
+		_draw_pull()
+	if wave_age < 0.45:
+		_draw_wave()
+	if stage_flash > 0 and not chain.charging and wave_age > 0.45:
 		_draw_text(Chain.STAGES[chain.stage] + "!", Vector2(3.5, 3.5), 1.0 - stage_flash, 0.87)
 
 
@@ -176,3 +285,78 @@ func _draw_text(value: String, cell: Vector2, t: float, scale_factor: float) -> 
 	var alpha := 1.0 - smoothstep(0.55, 1, t)
 	canvas.draw_string_outline(font, p, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(Art.INK, alpha))
 	canvas.draw_string(font, p, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(Color("ffed82"), alpha))
+
+
+func _draw_pull() -> void:
+	var center := _center(chain.focus)
+	var age := chain.elapsed - pressed_at
+	var ratio := clampf(age, 0.0, 1.0)
+	var size_now := unit * (0.68 + ratio * 0.62)
+	var perfect := chain.perfect_window()
+	var color := GOLD if perfect else Color("86f5ff")
+	canvas.draw_circle(center, size_now, Color("291750de"))
+	for i in 5:
+		var angle := clock * 7 + i * TAU / 5
+		var arc := PackedVector2Array()
+		for j in 16:
+			var r := j / 15.0
+			arc.append(center + Vector2.from_angle(angle - r * 1.9) * r * size_now)
+		canvas.draw_polyline(arc, Color(color, 0.52), unit * 0.064, true)
+	for i in chain.held.size():
+		var piece := chain.held[i]
+		var t := smoothstep(0, 0.30, chain.elapsed - piece.caught)
+		var orbit := Vector2.from_angle(clock * 6 + i * 2.4) * size_now * (0.28 + i % 4 * 0.13)
+		var p := _center(piece.cell).lerp(center + orbit, t)
+		_draw_penguin(p, piece.color, false, Vector2.ZERO, lerpf(0.8, 0.35, t))
+	var start := -PI / 2
+	canvas.draw_arc(center, size_now, 0, TAU, 64, Art.INK, unit * 0.22, true)
+	canvas.draw_arc(center, size_now, start + Chain.PERFECT_START * TAU, start + Chain.PERFECT_END * TAU, 24, GOLD, unit * 0.16, true)
+	canvas.draw_arc(center, size_now, start, start + ratio * TAU, 64, Color.WHITE, unit * 0.05, true)
+	canvas.draw_circle(center + Vector2.from_angle(start + ratio * TAU) * size_now, unit * 0.115, Color.WHITE)
+	_draw_text("놓기!" if perfect else str(chain.held.size()), chain.focus, 0.2, 0.52)
+
+
+func _draw_wave() -> void:
+	var t := wave_age / 0.45
+	var center := _center(wave_center)
+	var radius := unit * minf(wave_size, 4.5) * (1 - pow(1 - t, 3))
+	var color := GOLD if wave_perfect else Color("a7fcff")
+	canvas.draw_circle(center, radius, Color(color, 0.22 * (1 - t)))
+	canvas.draw_arc(center, radius, 0, TAU, 64, Color(color, 1 - t), unit * 0.17 * (1 - t), true)
+	for i in 20:
+		var dir := Vector2.from_angle(i * TAU / 20)
+		var p := center + dir * radius * (0.72 + 0.12 * (i % 3))
+		canvas.draw_line(p, p + dir * unit * 0.32, Color(Color.WHITE, 1 - t), 3, true)
+	if wave_perfect:
+		_draw_text("PERFECT!", Vector2(3.5, 3.5), t, 0.89)
+
+
+func _advance_rewards(delta: float) -> void:
+	score_pulse = maxf(0, score_pulse - delta * 8)
+	for reward in fish:
+		reward.age += delta
+	while not fish.is_empty() and fish.front().age >= 0.46:
+		collected_score += fish.pop_front().points
+		score_pulse = 1
+
+
+func _draw_rewards() -> void:
+	var overlay: Control = $Rewards
+	var target: Vector2 = $Header/Score.get_global_rect().get_center() - overlay.global_position
+	for reward in fish:
+		var start := canvas.position + _center(reward.gate)
+		var t: float = reward.age / 0.46
+		var control := start.lerp(target, 0.4) + Vector2(unit * 1.7 * signf(size.x * 0.5 - start.x), -unit)
+		var p := start.lerp(control, t).lerp(control.lerp(target, t), t)
+		var angle := (control.lerp(target, t) - start.lerp(control, t)).angle()
+		var fish_scale := unit / 48.0 * (1.0 - smoothstep(0.76, 1.0, t))
+		overlay.draw_set_transform(p, angle, Vector2.ONE * fish_scale)
+		overlay.draw_circle(Vector2.ZERO, 15, Color("fff09959"))
+		var tail := PackedVector2Array([Vector2(-5, 0), Vector2(-15, -7), Vector2(-15, 7)])
+		overlay.draw_colored_polygon(tail, Color("ff972d"))
+		overlay.draw_set_transform(p, angle, Vector2(1.25, 0.84) * fish_scale)
+		overlay.draw_circle(Vector2.ZERO, 9, Color("a65320"))
+		overlay.draw_circle(Vector2.ZERO, 7.5, GOLD)
+		overlay.draw_circle(Vector2(3, -2), 1.8, Art.INK)
+		overlay.draw_line(Vector2(-4, -4), Vector2(0, -5), Color.WHITE, 1.5, true)
+	overlay.draw_set_transform(Vector2.ZERO)

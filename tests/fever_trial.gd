@@ -34,6 +34,19 @@ func run() -> void:
 		print(model.rules.title, " combo=", model.combo, " peak=", maximum, " score=", model.score)
 		if level == 2:
 			check(model.stage == 4 and maximum == 36, "Full upgrade reaches jackpot")
+	var powered := Chain.new(2)
+	for i in 8:
+		powered.begin_pull(Vector2i(3, 3), powered.elapsed)
+		powered.advance(0.76)
+		check(powered.release() > 0, "Collected a flock")
+		check(powered.boost == 5 and powered.perfects == i + 1, "Timed perfect release")
+		powered.advance(0.50)
+	check(powered.duration == 23.0, "Time bonus capped at three seconds")
+	check(powered.moving.size() > 36 and powered.moving.size() <= 54, "Extra slots for perfect splits")
+	powered.advance(2.0)
+	check(powered.moving.size() <= 36, "Temporary penguins leave at a gate")
+	powered.advance(30)
+	check(powered.score > previous_score, "Perfect releases beat passive playback")
 	var completed: bool = await check_screen()
 	check(completed, "Trial integration")
 	quit(int(failed > 0))
@@ -67,7 +80,29 @@ func check_screen() -> bool:
 		check(trial.chain.turn == Vector2i.DOWN, "Swipe steers")
 		trial._process(trial.chain.rules.step)
 		check(trial.chain.turn == Vector2i.ZERO, "Steering applied once")
+	buttons.get_child(2).pressed.emit()
+	var spot: Vector2 = trial.canvas.global_position + trial._center(Vector2i(3, 3))
+	press(spot, true)
+	press(spot, false)
+	check(trial.chain.boost == 1.5 and not trial.chain.charging, "Tap emits shockwave")
+	trial._process(1.0)
+	press(spot, true)
+	trial._process(0.50)
+	check(trial.chain.charging and not trial.chain.held.is_empty(), "Hold absorbs penguins")
+	press(spot, false, true)
+	check(not trial.chain.charging and trial.chain.held.is_empty() and trial.chain.perfects == 0, "Cancel restores flock")
+	press(spot, true)
+	trial._process(0.75)
+	press(spot, false)
+	check(trial.chain.perfects == 1 and trial.chain.duration == 20.5, "Perfect input extends timer")
+	trial._process(0.5)
+	check(not trial.fish.is_empty() and trial.collected_score < trial.chain.score, "Fish carry points to the HUD")
+	press(spot, true)
+	trial._process(1.05)
+	press(spot, false)
+	check(trial.chain.perfects == 1 and trial.chain.boost == 2, "Late release gives regular burst")
 	trial._process(25)
+	check(trial.collected_score == trial.chain.score and trial.fish.is_empty(), "Final rewards settled")
 	check(trial.get_node("Result").visible and not trial.started, "Timed result")
 	var score: int = trial.chain.score
 	trial._process(1)
@@ -80,3 +115,11 @@ func check_screen() -> bool:
 	game.queue_free()
 	await process_frame
 	return true
+
+
+func press(point: Vector2, down: bool, canceled := false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = point
+	event.pressed = down
+	event.canceled = canceled
+	root.push_input(event, true)
