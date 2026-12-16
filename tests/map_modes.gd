@@ -58,8 +58,8 @@ func clear_current() -> bool:
 		if tier == 5:
 			check(screen.key == -1 and r.board.fixed_cells.is_empty() and r.board.mirrors.is_empty(),
 				"Tier five uses a mirrorless 16x16 classic opening")
-			check(r.puzzle.minimum <= game.Generator.HARD_MINIMUM - 1 and not screen.ice.show_goal_candidates,
-				"Tier five shows only the current goal and uses the classic move limit")
+			check(r.puzzle.minimum <= 10 and not screen.ice.show_goal_candidates,
+				"Tier five shows only the current goal and retains its ten-move limit")
 		else:
 			check(Catalog.Rank.grades[screen.key] == tier, "Sequential fever difficulty")
 		check(r.positions.size() == [1, 1, 2, 3, 5][tier - 1], "Fever penguin count by tier")
@@ -271,12 +271,13 @@ func run() -> void:
 	check(screen.activations == 3 and screen.charge == 0, "Maximum three activations")
 	game.rng.seed = 3845
 	var seed_value: int = game.rng.randi()
-	var classic: Dictionary = game._build(true, null, PackedInt32Array(), seed_value,
-		PackedInt32Array(), game.Generator.Rules.BASIC)
+	var local_rng := RandomNumberGenerator.new()
+	local_rng.seed = seed_value
+	var classic: Dictionary = game.Generator.new().make_opening(local_rng, game.Generator.Rules.BASIC)
 	game.rng.seed = 3845
 	screen._next_normal()
 	check(screen.ice.board.walls == classic.board.walls and screen.ice.positions == classic.positions
-		and screen.current.puzzle == classic.puzzle, "Fever tier five reuses the exact classic basic generator")
+		and screen.current.puzzle == classic.puzzle, "Fever tier five retains the original opening range")
 	var opening: Dictionary = screen.current
 	press(screen,"Reset")
 	check(screen.ice.board == opening.board and screen.ice.positions == opening.positions,

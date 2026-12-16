@@ -5,8 +5,18 @@ const Solver = preload("res://scripts/solver.gd")
 
 
 enum Rules { MIXED, BASIC, MIRRORS, HARD }
-const HARD_MINIMUM := 11
+enum Band { EASY, MEDIUM, HARD }
+const EASY_MAX := 3
+const MEDIUM_MAX := 7
+const HARD_MINIMUM := 10
+const SCHEDULES := {
+	Rules.BASIC: [Band.EASY, Band.MEDIUM, Band.EASY, Band.MEDIUM, Band.MEDIUM],
+	Rules.MIRRORS: [Band.EASY, Band.MEDIUM, Band.HARD, Band.EASY, Band.MEDIUM],
+	Rules.HARD: [Band.HARD, Band.EASY, Band.HARD, Band.MEDIUM, Band.HARD],
+}
 const HARD_SEARCH_BUDGET := 48000
+const PREVIEW_BUDGETS := [3500, 36000]
+const ROUND_BUDGETS := [3500, 36000, 120000]
 
 
 func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionary:
@@ -27,10 +37,11 @@ func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionar
 	return {}
 
 
-func make_opening(rng: RandomNumberGenerator, rules: Rules, excluded := PackedInt32Array()) -> Dictionary:
+func make_opening(rng: RandomNumberGenerator, rules: Rules, excluded := PackedInt32Array(),
+		max_moves := 10) -> Dictionary:
 	while true:
 		var layout := make_board(rng, rules)
-		var puzzle := make_puzzle(layout.board, layout.positions, rng, 2400, excluded, 1, HARD_MINIMUM - 1)
+		var puzzle := make_puzzle(layout.board, layout.positions, rng, 2400, excluded, 1, max_moves)
 		if not puzzle.is_empty():
 			layout.puzzle = puzzle
 			layout.new = true
@@ -85,11 +96,11 @@ func _hard_opening(board: Board, positions: PackedInt32Array, rng: RandomNumberG
 	return {}
 
 
-func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, piece: int, minimum := HARD_MINIMUM) -> bool:
+func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, piece: int) -> bool:
 	var positions := state.duplicate()
 	var frontier := PackedInt32Array([positions[piece]])
 	var visited := {positions[piece]: true}
-	for depth in minimum - 1:
+	for depth in HARD_MINIMUM - 1:
 		var next := PackedInt32Array()
 		for cell in frontier:
 			positions[piece] = cell
@@ -393,26 +404,106 @@ func make_puzzle(board: Board, positions: PackedInt32Array, rng: RandomNumberGen
 	return {}
 
 
-# The schedule belongs to the game. Only the current board and requested
-# move range matter here. Always return a proven shortest route, even on fallback.
-func select_goal(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
-		excluded: PackedInt32Array, hard: bool, cancel: Semaphore = null) -> Dictionary:
-	if hard:
-		var puzzle := _long_goal(board, positions, excluded, 10, cancel)
-		if not puzzle.is_empty():
-			return puzzle
+static func band_for(moves: int) -> int:
+	if moves >= HARD_MINIMUM:
+		return Band.HARD
+	if moves > EASY_MAX and moves <= MEDIUM_MAX:
+		return Band.MEDIUM
+	return Band.EASY if moves >= 1 and moves <= EASY_MAX else -1
+
+
+# Consume the actual minima, so a swapped round still counts toward the quota.
+static func remaining_bands(rules: Rules, played: PackedInt32Array) -> Array:
+	var left: Array = SCHEDULES[rules].duplicate()
+	for moves in played:
+		_consume_band(left, band_for(moves))
+	return left
+
+
+static func _consume_band(left: Array, band: int) -> void:
+	# Swapping easy and medium keeps the hard rounds separated.
+	if left.front() == Band.EASY and band == Band.MEDIUM and left.has(band) and left.has(Band.HARD):
+		left[left.find(band)] = Band.EASY
+		left.pop_front()
+	elif left.has(band):
+		left.erase(band)
 	else:
-		for budget in [2400, 24000]:
-			var puzzle := make_puzzle(board, positions, rng, budget, excluded, 4, 7, cancel)
-			if not puzzle.is_empty():
-				return puzzle
+		left.pop_front()
+
+
+func select_goal(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
+		excluded: PackedInt32Array, bands: Array, cancel: Semaphore = null,
+		preview: Dictionary = {}) -> Dictionary:
+	var tried := {}
+	var order := bands.duplicate()
+	# If an easy exit is missing, try another short round before consecutive hard goals.
+	if order.front() == Band.EASY and order.has(Band.MEDIUM):
+		order.erase(Band.MEDIUM)
+		order.insert(1, Band.MEDIUM)
+	for band: int in order + [Band.MEDIUM, Band.EASY]:
+		if tried.has(band):
+			continue
+		tried[band] = true
+		if cancel != null and cancel.try_wait():
+			return {}
+		if band == Band.HARD:
+			if not preview.is_empty() and preview.positions == positions \
+					and not excluded.has(preview.puzzle.goal_cell):
+				return preview.puzzle
+			var long_goal := _long_goal(board, positions, excluded, cancel)
+			if not long_goal.is_empty():
+				return long_goal
+			continue
+		var next := bands.duplicate()
+		_consume_band(next, band)
+		var goal := _short_goal(board, positions, rng, excluded, band,
+				-1 if next.is_empty() else next.front(), cancel)
+		if not goal.is_empty():
+			return goal
 	if cancel != null and cancel.try_wait():
 		return {}
-	return make_puzzle(board, positions, rng, 24000, excluded, 1, Solver.MAX_MOVES, cancel)
+	# Try common exits too, but never promote an eight- or nine-move route.
+	if bands.has(Band.HARD):
+		return make_puzzle(board, positions, rng, 24000, excluded, HARD_MINIMUM, Solver.MAX_MOVES, cancel)
+	return {}
+
+
+func _short_goal(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
+		excluded: PackedInt32Array, band: int, next: int, cancel: Semaphore) -> Dictionary:
+	var low := 1 if band == Band.EASY else EASY_MAX + 1
+	var high := EASY_MAX if band == Band.EASY else MEDIUM_MAX
+	var skipped := excluded.duplicate()
+	var first := {}
+	# Project one shortest route per candidate. A different player finish
+	# invalidates the prediction when select_goal checks the next round.
+	for attempt in 4:
+		var puzzle := make_puzzle(board, positions, rng, 2400, skipped, low, high, cancel)
+		if puzzle.is_empty() and attempt == 0 and band == Band.MEDIUM:
+			puzzle = make_puzzle(board, positions, rng, 24000, skipped, low, high, cancel)
+		if puzzle.is_empty():
+			break
+		if next != Band.HARD and next != Band.EASY:
+			return puzzle
+		if first.is_empty():
+			first = puzzle
+		var end := positions.duplicate()
+		for action in puzzle.solution:
+			end[action >> 2] = board.stop(end, action >> 2, action % 4)
+		var used := excluded.duplicate()
+		used.append(puzzle.goal_cell)
+		if next == Band.HARD:
+			var future := _long_goal(board, end, used, cancel, true)
+			if not future.is_empty():
+				puzzle.preview = {"positions": end, "puzzle": future}
+				return puzzle
+		elif not make_puzzle(board, end, rng, 2400, used, 1, EASY_MAX, cancel).is_empty():
+			return puzzle
+		skipped.append(puzzle.goal_cell)
+	return first
 
 
 func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32Array,
-		minimum: int, cancel: Semaphore) -> Dictionary:
+		cancel: Semaphore, preview := false) -> Dictionary:
 	var candidates: Array[Vector2i] = []
 	var paths := {}
 	var distances := {}
@@ -420,7 +511,7 @@ func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32
 		var piece := board.targets[goal]
 		if piece < 0 or positions.has(goal) or excluded.has(goal):
 			continue
-		if _has_short_solo_route(board, positions, goal, piece, minimum):
+		if _has_short_solo_route(board, positions, goal, piece):
 			continue
 		var mover := 0 if board.mirrors.is_empty() else piece
 		if not paths.has(mover):
@@ -433,9 +524,8 @@ func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32
 		candidates.append(Vector2i(-bound, goal))
 	candidates.sort()
 	var solver := Solver.new()
-	var fallback := {}
 	# Give each candidate a cheap pass before investing in harder proofs.
-	for budget in [3500, 36000, 120000]:
+	for budget in (PREVIEW_BUDGETS if preview else ROUND_BUDGETS):
 		for candidate in candidates:
 			var goal := candidate.y
 			if not distances.has(goal):
@@ -447,9 +537,7 @@ func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32
 					distances[goal], budget, cancel)
 			if result.is_empty():
 				continue
-			if result.minimum >= minimum:
+			if result.minimum >= HARD_MINIMUM:
 				return result
 			distances.erase(goal)
-			if result.minimum > fallback.get("minimum", 0):
-				fallback = result
-	return fallback
+	return {}

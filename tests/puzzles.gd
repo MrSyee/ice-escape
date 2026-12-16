@@ -296,7 +296,47 @@ func check_crossing_fixtures(gen: Generator) -> void:
 	expect(gen.has_edge_crossing(Board.new()), "reject unobstructed straight crossings")
 
 
+func check_goal_schedule() -> void:
+	var easy := Generator.Band.EASY
+	var medium := Generator.Band.MEDIUM
+	var hard := Generator.Band.HARD
+	for n in range(1, 31):
+		var expected := easy if n <= 3 else medium if n <= 7 else -1 if n <= 9 else hard
+		expect(Generator.band_for(n) == expected, "move band %d" % n)
+	for tier in [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.HARD]:
+		var plan := Generator.remaining_bands(tier, PackedInt32Array())
+		expect(plan.size() == 5 and plan.count(easy) == [0, 2, 2, 1][tier]
+				and plan.count(medium) == [0, 3, 2, 1][tier]
+				and plan.count(hard) == [0, 0, 1, 3][tier], "five-round quotas")
+	expect(Generator.remaining_bands(Generator.Rules.HARD, PackedInt32Array([10, 5])) == [hard, easy, hard],
+			"swapping a medium round defers the easy one")
+	var board := snake()
+	board.targets[32] = 0
+	board.targets[113] = 0
+	var rng := RandomNumberGenerator.new()
+	var gen := Generator.new()
+	var start := PackedInt32Array([0, 8, 9, 10, 11])
+	var goal := gen.select_goal(board, start, rng, PackedInt32Array(), [medium, hard])
+	var end := replay(board, start, goal)
+	expect(goal.has("preview") and goal.preview.positions == end, "preview starts after the chosen route")
+	if not goal.has("preview"):
+		return
+	var used := PackedInt32Array([goal.goal_cell])
+	var future := gen.select_goal(board, end, rng, used, [hard], null, goal.preview)
+	expect(future.minimum == 10 and future.goal_cell == 113, "preview certifies a fresh ten-move goal")
+	replay(board, end, future)
+	var other := gen.select_goal(board, start, rng, used, [hard], null, goal.preview)
+	expect(other.minimum == 14, "a different finish invalidates the preview")
+	replay(board, start, other)
+	var gap := snake()
+	gap.targets[64] = 0
+	gap.targets[65] = 0
+	expect(gen.select_goal(gap, start, rng, PackedInt32Array(), [hard]).is_empty(),
+			"eight and nine moves are outside all bands even on fallback")
+
+
 func _initialize() -> void:
+	check_goal_schedule()
 	var board := snake()
 	var solver := Solver.new()
 	var start := PackedInt32Array([0, 8, 9, 10, 11])
@@ -326,17 +366,17 @@ func _initialize() -> void:
 	board.targets[32] = 0
 	board.targets[81] = 0
 	var range_used := PackedInt32Array([8, 9])
-	var long_goal := gen.select_goal(board, start, rng, range_used, true)
+	var long_goal := gen.select_goal(board, start, rng, range_used, [Generator.Band.HARD])
 	expect(long_goal.minimum == 10, "hard range includes ten")
 	replay(board, start, long_goal)
-	var medium := gen.select_goal(board, start, rng, range_used, false)
+	var medium := gen.select_goal(board, start, rng, range_used, [Generator.Band.MEDIUM])
 	expect(medium.minimum == 4, "medium range includes four")
 	replay(board, start, medium)
 	range_used.append(81)
-	expect(gen.select_goal(board, start, rng, range_used, true).minimum == 4, "used exit excluded on fallback")
+	expect(gen.select_goal(board, start, rng, range_used, [Generator.Band.HARD]).minimum == 4, "used exit excluded on fallback")
 	var stop := Semaphore.new()
 	stop.post()
-	expect(gen.select_goal(board, start, rng, range_used, false, stop).is_empty(), "cancel pending selection")
+	expect(gen.select_goal(board, start, rng, range_used, [Generator.Band.MEDIUM], stop).is_empty(), "cancel pending selection")
 	var mixed_counts := {}
 	for layout_seed in 128:
 		rng.seed = layout_seed
@@ -373,7 +413,7 @@ func _initialize() -> void:
 		var sample := gen.make_hard_board(rng)
 		var puzzle: Dictionary = sample.puzzle
 		var verified := solver.solve(sample.board, sample.positions, puzzle.goal_cell, puzzle.goal_piece, 150000)
-		expect(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 11, "generated hard minimum")
+		expect(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 10, "generated hard minimum")
 		expect(sample.board.hard and not hard_walls.has(sample.board.walls), "fresh hard geometry")
 		hard_walls[sample.board.walls] = true
 		check_target_layout(sample.board, sample.positions)

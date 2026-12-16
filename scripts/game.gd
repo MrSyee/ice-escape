@@ -61,6 +61,8 @@ var board_number := 0
 var moves := 0
 var minimum := 0
 var used_targets := PackedInt32Array()
+var played_minima := PackedInt32Array()
+var goal_preview := {}
 var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
 var overlay: Control
@@ -413,6 +415,7 @@ func _start_original() -> void:
 			"board": view.board, "positions": view.positions, "selected": view.selected,
 			"goal": view.goal_cell, "piece": view.goal_piece, "round": round_number,
 			"number": board_number, "targets": used_targets.duplicate(), "moves": moves,
+			"minima": played_minima.duplicate(), "preview": goal_preview,
 			"minimum": minimum, "start": start_positions, "initial": initial_solution,
 			"remaining": remaining_solution, "history": move_history.duplicate(),
 		}
@@ -444,6 +447,8 @@ func _leave_original() -> void:
 	board_number = saved.number
 	round_number = saved.round
 	used_targets = saved.targets
+	played_minima = saved.minima
+	goal_preview = saved.preview
 	moves = saved.moves
 	minimum = saved.minimum
 	start_positions = saved.start
@@ -635,12 +640,14 @@ func _prepare(new_board: bool, prefetch := false) -> void:
 	if prefetch:
 		pending_goal = Semaphore.new()
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
-			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, pending_goal))
+			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, pending_goal,
+			played_minima.duplicate(), goal_preview))
 	set_process(not prefetch)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
-		excluded: PackedInt32Array, rules: Generator.Rules, cancel: Semaphore = null) -> Dictionary:
+		excluded: PackedInt32Array, rules: Generator.Rules, cancel: Semaphore = null,
+		played := PackedInt32Array(), preview: Dictionary = {}) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
@@ -659,16 +666,9 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 		result.new = new_board
 		return result
 	if new_board:
-		return generator.make_opening(local_rng, rules, excluded)
-	if rules == Generator.Rules.HARD:
-		puzzle = generator.select_goal(board, positions, local_rng, excluded,
-				excluded.size() + 1 in [3, 5], cancel)
-	else:
-		for budget in [2400, 24000]:
-			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1,
-					Generator.HARD_MINIMUM - 1)
-			if not puzzle.is_empty():
-				break
+		return generator.make_opening(local_rng, rules, excluded, Generator.EASY_MAX)
+	var bands := Generator.remaining_bands(rules, played)
+	puzzle = generator.select_goal(board, positions, local_rng, excluded, bands, cancel, preview)
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
 
 
@@ -726,6 +726,7 @@ func _open_round(result: Dictionary) -> void:
 	var changed_board: bool = view.board != result.board
 	if changed_board or result.new:
 		used_targets.clear()
+		played_minima.clear()
 	if result.new:
 		board_number += 1
 		round_number = 1
@@ -736,6 +737,8 @@ func _open_round(result: Dictionary) -> void:
 		_prepare_hard_reserve()
 	view.positions = result.positions
 	used_targets.append(puzzle.goal_cell)
+	played_minima.append(puzzle.minimum)
+	goal_preview = puzzle.get("preview", {})
 	view.goal_cell = puzzle.goal_cell
 	view.goal_piece = puzzle.goal_piece
 	minimum = puzzle.minimum
@@ -842,7 +845,7 @@ func _move(direction: int) -> void:
 	if view.board.wins(view.positions, view.goal_cell, view.goal_piece):
 		view.selected = -1
 		_play_sound(CLEAR)
-		if not original and view.board.hard and round_number < 5:
+		if not original and round_number < 5:
 			# Only consume the result when the player chooses to advance.
 			_prepare(false, true)
 		await view.celebrate()

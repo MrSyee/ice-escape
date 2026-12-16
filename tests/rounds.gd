@@ -98,8 +98,10 @@ func run() -> void:
 			return
 		check(game.classic_rules == setting, "new game uses selected rules")
 		check(not view.show_goal_candidates, "only the active classic goal is drawn")
+		if setting in [game.Generator.Rules.BASIC, game.Generator.Rules.MIRRORS]:
+			check(game.minimum in [1, 2, 3], "easy classic opening")
 		if setting == game.Generator.Rules.HARD:
-			check(game.minimum >= 11 and game.get_node("%Goal").text == "3단계", "hard round")
+			check(game.minimum >= 10 and game.get_node("%Goal").text == "3단계", "hard round")
 			check(game.next_hard_board.is_started(), "hard reserve starts during play")
 			var first_board = view.board
 			var goals := PackedInt32Array()
@@ -152,7 +154,7 @@ func run() -> void:
 			if not await idle():
 				finish()
 				return
-			check(game.board_number == 2 and game.round_number == 1 and game.minimum >= 11, "next hard opening")
+			check(game.board_number == 2 and game.round_number == 1 and game.minimum >= 10, "next hard opening")
 		if setting == game.Generator.Rules.BASIC:
 			check(view.board.mirrors.is_empty(), "basic board has no mirrors")
 			# Changing the new-game selector cannot change the continued session.

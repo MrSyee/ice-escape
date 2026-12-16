@@ -28,7 +28,7 @@ func _initialize() -> void:
 	for item in initial:
 		var puzzle: Dictionary = item.puzzle
 		var verified := Solver.new().solve(item.board, item.positions, puzzle.goal_cell, puzzle.goal_piece, 150000)
-		check(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 11, "certified opening")
+		check(verified.get("minimum", 0) == puzzle.minimum and puzzle.minimum >= 10, "certified opening")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 102
 	var cancel := Semaphore.new()
