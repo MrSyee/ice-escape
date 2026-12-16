@@ -29,7 +29,13 @@ var best_combo := 0
 var charge := 0
 var remaining := DURATION
 var fever_left := 0.0
-var trial
+const Aquarium := preload("res://scripts/rush_aquarium.gd")
+var aquarium: Aquarium
+var trial:
+	set(value):
+		trial = value
+		aquarium = Aquarium.new()
+		add_child(aquarium)
 var activations := 0
 var started := false
 var pointer := IDLE
@@ -113,6 +119,8 @@ func _restart() -> void:
 	remaining = DURATION
 	fever_left = 0
 	activations = 0
+	if aquarium:
+		aquarium.reset()
 	score = 0
 	charge = 0
 	total = 0
@@ -149,12 +157,23 @@ func _process(delta: float) -> void:
 	canvas.queue_redraw()
 	if not started:
 		return
+	if aquarium and not trial.started:
+		var ready := aquarium.advance(delta)
+		if charge >= TARGET and moves.is_empty():
+			if ready:
+				charge = 0
+				$Footer.hide()
+				$Header.hide()
+				trial.start_burst(activations, remaining, score)
+				activations += 1
+			return
 	remaining = maxf(0, remaining - delta)
 	if trial and trial.started:
 		trial.advance_burst(trial.remaining if remaining == 0 else delta)
 		if not trial.started:
 			$Footer.show()
 			$Header.show()
+			aquarium.reset()
 			score += trial.chain.score
 			total += trial.chain.combo
 			best_combo = maxi(best_combo, trial.chain.combo)
@@ -184,17 +203,13 @@ func _process(delta: float) -> void:
 					arrivals.append(cell)
 			arrival_age = 0.0
 			if entering_fever and remaining > 0:
+				if aquarium:
+					_hint("마지막 물고기가 들어가요!", 0)
+					return
 				for cell: Vector2i in board.walls:
 					_burst(cell, false)
 				board.start_fever()
 				_sound(CLEAR, -7, 1.18)
-				if trial:
-					charge = 0
-					$Footer.hide()
-					$Header.hide()
-					trial.start_burst(activations, remaining, score)
-					activations += 1
-					return
 				if voices:
 					$Beat.play()
 				fever_left = FEVER_TIME
@@ -221,6 +236,8 @@ func _finish() -> void:
 	records.set_value("rush", "best", best)
 	if records.save(record_path) != OK:
 		push_warning("펭귄 러시 최고 기록을 저장하지 못했어요.")
+	if aquarium:
+		aquarium.hide()
 	$Result/Summary.text = "시간 종료!\n%d점   ·   최고 %d점\n%d마리 탈출   ·   최대 %d콤보" % [score, best, total, best_combo]
 	$Result.show()
 	$Footer/Retry.text = "다시 도전"
@@ -247,6 +264,8 @@ func _hint(message: String, duration: float) -> void:
 
 
 func _tip() -> String:
+	if aquarium and charge == TARGET - 1:
+		return "한 마리만 더 보내면 피버!"
 	if board.fever:
 		return "양옆 줄도 함께 밀려요!"
 	if board.tier > 0:
@@ -267,7 +286,7 @@ func _cancel_drag() -> void:
 
 
 func _gesture(event: InputEvent) -> void:
-	if remaining <= 0 or not moves.is_empty():
+	if remaining <= 0 or not moves.is_empty() or (aquarium and charge >= TARGET):
 		return
 	if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -365,6 +384,8 @@ func _advance_slide(delta: float) -> void:
 			bumped = true
 		if previous < last and current >= last and not Board.FIELD.has_point(path.back()):
 			landed += 1
+			if aquarium:
+				aquarium.collect(path.back())
 			_burst(path.back(), true)
 			popup_at = path.back()
 			popup_age = 0
