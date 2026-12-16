@@ -48,6 +48,7 @@ var hint_cancel: Semaphore
 var hint_solver := Solver.new()
 var rng := RandomNumberGenerator.new()
 var worker := Thread.new()
+var pending_goal: Semaphore
 var refill_wakeup := Semaphore.new()
 var stop_refill := Semaphore.new()
 var refill_cancel := Semaphore.new()
@@ -625,19 +626,21 @@ func _play_piece_selection_sound(piece: int) -> void:
 	$PenguinSelectSound.play()
 
 
-func _prepare(new_board: bool) -> void:
+func _prepare(new_board: bool, prefetch := false) -> void:
 	view.locked = true
 	view.selected = -1
 	restart.disabled = true
 	undo.disabled = true
 	hint.disabled = true
+	if prefetch:
+		pending_goal = Semaphore.new()
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
-			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules))
-	set_process(true)
+			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, pending_goal))
+	set_process(not prefetch)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
-		excluded: PackedInt32Array, rules: Generator.Rules) -> Dictionary:
+		excluded: PackedInt32Array, rules: Generator.Rules, cancel: Semaphore = null) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
@@ -657,11 +660,15 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 		return result
 	if new_board:
 		return generator.make_opening(local_rng, rules, excluded)
-	var max_moves := Solver.MAX_MOVES if rules == Generator.Rules.HARD else Generator.HARD_MINIMUM - 1
-	for budget in [2400, 24000]:
-		puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1, max_moves)
-		if not puzzle.is_empty():
-			break
+	if rules == Generator.Rules.HARD:
+		puzzle = generator.select_goal(board, positions, local_rng, excluded,
+				excluded.size() + 1 in [3, 5], cancel)
+	else:
+		for budget in [2400, 24000]:
+			puzzle = generator.make_puzzle(board, positions, local_rng, budget, excluded, 1,
+					Generator.HARD_MINIMUM - 1)
+			if not puzzle.is_empty():
+				break
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
 
 
@@ -835,6 +842,9 @@ func _move(direction: int) -> void:
 	if view.board.wins(view.positions, view.goal_cell, view.goal_piece):
 		view.selected = -1
 		_play_sound(CLEAR)
+		if not original and view.board.hard and round_number < 5:
+			# Only consume the result when the player chooses to advance.
+			_prepare(false, true)
 		await view.celebrate()
 		_show_clear_result()
 	else:
@@ -882,6 +892,10 @@ func _hide_clear_result() -> void:
 
 
 func _retry_cleared_round() -> void:
+	if pending_goal != null:
+		pending_goal.post()
+		worker.wait_to_finish()
+		pending_goal = null
 	_hide_clear_result()
 	view.locked = false
 	restart.disabled = false
@@ -900,6 +914,9 @@ func _advance_round() -> void:
 			_return_to_menu()
 		else:
 			_open_round(OriginalRounds.course_round(course_index, course_span, round_number))
+	elif pending_goal != null:
+		pending_goal = null
+		set_process(true)
 	else:
 		_prepare(round_number == 5)
 
@@ -936,6 +953,8 @@ func _exit_tree() -> void:
 	refill_cancel.post()
 	refill_wakeup.post()
 	generation_cancel.post()
+	if pending_goal != null:
+		pending_goal.post()
 	$Music.stop()
 	$Sound.stop()
 	if hint_cancel != null:

@@ -323,6 +323,20 @@ func _initialize() -> void:
 	expect(not gen.guarantees_mobility(pocket), "reject isolated three-cell pocket")
 	expect(gen.guarantees_mobility(Board.new()), "open board guarantees mobility")
 	var rng := RandomNumberGenerator.new()
+	board.targets[32] = 0
+	board.targets[81] = 0
+	var range_used := PackedInt32Array([8, 9])
+	var long_goal := gen.select_goal(board, start, rng, range_used, true)
+	expect(long_goal.minimum == 10, "hard range includes ten")
+	replay(board, start, long_goal)
+	var medium := gen.select_goal(board, start, rng, range_used, false)
+	expect(medium.minimum == 4, "medium range includes four")
+	replay(board, start, medium)
+	range_used.append(81)
+	expect(gen.select_goal(board, start, rng, range_used, true).minimum == 4, "used exit excluded on fallback")
+	var stop := Semaphore.new()
+	stop.post()
+	expect(gen.select_goal(board, start, rng, range_used, false, stop).is_empty(), "cancel pending selection")
 	var mixed_counts := {}
 	for layout_seed in 128:
 		rng.seed = layout_seed
@@ -389,6 +403,8 @@ func _initialize() -> void:
 		var pieces: PackedInt32Array = deal.positions
 		check_target_layout(generated, pieces)
 		var original_targets := generated.targets.duplicate()
+		var paths: Array[PackedInt32Array] = []
+		paths.resize(pieces.size() * Board.PATHS_PER_PIECE)
 		var used := PackedInt32Array()
 		for round_idx in 5:
 			var puzzle := gen.make_puzzle(generated, pieces, rng, 2400, used)
@@ -398,6 +414,10 @@ func _initialize() -> void:
 			expect(generated.targets.get(puzzle.goal_cell, -2) == puzzle.goal_piece, "cell keeps its fixed target color")
 			expect(not pieces.has(puzzle.goal_cell) and not used.has(puzzle.goal_cell), "only vacant, unused exits drawn")
 			used.append(puzzle.goal_cell)
+			for piece in pieces.size():
+				for dir in 4:
+					expect(generated.cached_stop(pieces, piece, dir, paths) == generated.stop(pieces, piece, dir),
+							"cached stop must match real movement across rounds")
 			if puzzle.minimum <= 3:
 				expect(reference(generated, pieces, puzzle.goal_cell, puzzle.goal_piece, puzzle.minimum) == puzzle.minimum, "generated BFS")
 			pieces = replay(generated, pieces, puzzle)

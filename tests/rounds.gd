@@ -112,6 +112,15 @@ func run() -> void:
 						finish()
 						return
 				check(game.clear_result.visible, "hard round completed")
+				check(game.worker.is_started() == (round_id < 5), "prefetch only within a hard board")
+				if round_id == 2:
+					game.retry.pressed.emit()
+					check(not game.worker.is_started() and game.pending_goal == null, "retry drops pending goal")
+					check(view.positions == game.start_positions and game.round_number == 2, "retry keeps round")
+					for action: int in game.initial_solution:
+						if not await move(action >> 2, action % 4):
+							finish()
+							return
 				if round_id < 5:
 					var end_positions: PackedInt32Array = view.positions.duplicate()
 					game.next_round.pressed.emit()

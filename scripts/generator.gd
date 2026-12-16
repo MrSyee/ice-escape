@@ -85,11 +85,11 @@ func _hard_opening(board: Board, positions: PackedInt32Array, rng: RandomNumberG
 	return {}
 
 
-func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, piece: int) -> bool:
+func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, piece: int, minimum := HARD_MINIMUM) -> bool:
 	var positions := state.duplicate()
 	var frontier := PackedInt32Array([positions[piece]])
 	var visited := {positions[piece]: true}
-	for depth in HARD_MINIMUM - 1:
+	for depth in minimum - 1:
 		var next := PackedInt32Array()
 		for cell in frontier:
 			positions[piece] = cell
@@ -371,19 +371,85 @@ func guarantees_mobility(board: Board) -> bool:
 # puzzle when the solver has proved its minimum for these exact positions.
 func make_puzzle(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
 		node_budget := 2400, excluded := PackedInt32Array(),
-		min_moves := 1, max_moves := Solver.MAX_MOVES) -> Dictionary:
+		min_moves := 1, max_moves := Solver.MAX_MOVES, cancel: Semaphore = null) -> Dictionary:
 	var candidates: Array[int] = []
 	for cell: int in board.targets:
 		if not positions.has(cell) and not excluded.has(cell):
 			candidates.append(cell)
 	var solver := Solver.new()
+	solver.batch_cancel = cancel
 	while not candidates.is_empty():
+		if cancel != null and cancel.try_wait():
+			cancel.post()
+			return {}
 		var index := rng.randi_range(0, candidates.size() - 1)
 		var goal: int = candidates.pop_at(index)
 		var piece := board.targets[goal]
-		var result := solver.solve(board, positions, goal, piece, node_budget)
+		var result := solver.solve(board, positions, goal, piece, node_budget, null, max_moves)
 		if result.status == "solved" and result.minimum >= min_moves and result.minimum <= max_moves:
 			result.goal_cell = goal
 			result.goal_piece = piece
 			return result
 	return {}
+
+
+# The schedule belongs to the game. Only the current board and requested
+# move range matter here. Always return a proven shortest route, even on fallback.
+func select_goal(board: Board, positions: PackedInt32Array, rng: RandomNumberGenerator,
+		excluded: PackedInt32Array, hard: bool, cancel: Semaphore = null) -> Dictionary:
+	if hard:
+		var puzzle := _long_goal(board, positions, excluded, 10, cancel)
+		if not puzzle.is_empty():
+			return puzzle
+	else:
+		for budget in [2400, 24000]:
+			var puzzle := make_puzzle(board, positions, rng, budget, excluded, 4, 7, cancel)
+			if not puzzle.is_empty():
+				return puzzle
+	if cancel != null and cancel.try_wait():
+		return {}
+	return make_puzzle(board, positions, rng, 24000, excluded, 1, Solver.MAX_MOVES, cancel)
+
+
+func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32Array,
+		minimum: int, cancel: Semaphore) -> Dictionary:
+	var candidates: Array[Vector2i] = []
+	var paths := {}
+	var distances := {}
+	for goal: int in board.targets:
+		var piece := board.targets[goal]
+		if piece < 0 or positions.has(goal) or excluded.has(goal):
+			continue
+		if _has_short_solo_route(board, positions, goal, piece, minimum):
+			continue
+		var mover := 0 if board.mirrors.is_empty() else piece
+		if not paths.has(mover):
+			paths[mover] = Solver.relaxed_predecessors(board, mover)
+		var distance := Solver.relaxed_distances(paths[mover], goal)
+		var bound := distance[positions[piece]]
+		if bound == Solver.UNREACHABLE:
+			continue
+		distances[goal] = distance
+		candidates.append(Vector2i(-bound, goal))
+	candidates.sort()
+	var solver := Solver.new()
+	var fallback := {}
+	# Give each candidate a cheap pass before investing in harder proofs.
+	for budget in [3500, 36000, 120000]:
+		for candidate in candidates:
+			var goal := candidate.y
+			if not distances.has(goal):
+				continue
+			if cancel != null and cancel.try_wait():
+				cancel.post()
+				return {}
+			var result := solver.solve_colored(board, positions, goal, board.targets[goal],
+					distances[goal], budget, cancel)
+			if result.is_empty():
+				continue
+			if result.minimum >= minimum:
+				return result
+			distances.erase(goal)
+			if result.minimum > fallback.get("minimum", 0):
+				fallback = result
+	return fallback

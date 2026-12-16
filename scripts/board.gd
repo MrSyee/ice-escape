@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SIZE := 16
+const PATHS_PER_PIECE := SIZE * SIZE * 4
 const STEPS := [-16, 1, 16, -1]
 const CENTER := [119, 120, 135, 136]
 
@@ -68,6 +69,35 @@ func trace(positions: PackedInt32Array, piece: int, direction: int) -> PackedInt
 
 func stop(positions: PackedInt32Array, piece: int, direction: int) -> int:
 	return _slide(positions, piece, direction, PackedInt32Array(), false)
+
+
+# The caller owns the cache for one immutable layout. On classic ice, adding
+# other pieces can only shorten a valid path at its first occupied cell.
+func cached_stop(positions: PackedInt32Array, piece: int, direction: int,
+		paths: Array[PackedInt32Array]) -> int:
+	var origin := positions[piece]
+	if walls[origin] & (1 << direction):
+		return -1
+	var index := piece * PATHS_PER_PIECE + origin * 4 + direction
+	var path := paths[index]
+	if path.is_empty():
+		var alone := PackedInt32Array()
+		alone.resize(positions.size())
+		alone.fill(-1)
+		alone[piece] = origin
+		path = trace(alone, piece, direction)
+		if path.is_empty():
+			path.append(-1)
+		paths[index] = path
+	# A blocker may turn a mirror loop or a mirror endpoint into a legal stop.
+	if path[0] < 0:
+		return stop(positions, piece, direction)
+	var dest := origin
+	for cell in path:
+		if cell != origin and positions.has(cell):
+			break
+		dest = cell
+	return -1 if dest == origin or mirrors.has(dest) else dest
 
 
 func _slide(positions: PackedInt32Array, piece: int, direction: int,
