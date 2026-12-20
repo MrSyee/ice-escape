@@ -181,6 +181,23 @@ func run() -> void:
 	choose(compare, screen.same_setup.find(impossible))
 	check(screen.key == impossible and screen.get_node("%Pick").disabled, "Impossible neighbor shown without favorite")
 	choose(compare, screen.same_setup.find(umbrella))
+	await process_frame
+	var piece_cell: int = screen.ice.positions[0]
+	touch_cell(piece_cell)
+	check(screen.ice.selected == 0, "Touch selects a penguin on the practice board")
+	touch_cell(piece_cell)
+	check(screen.ice.selected == -1, "Touching the selected penguin again deselects it")
+	touch_cell(piece_cell)
+	var board: RefCounted = screen.ice.board
+	var water := -1
+	for cell in board.extent.x:
+		if not board.fixed_cells.has(cell):
+			water = cell
+			break
+	check(water >= 0, "Umbrella top row includes water")
+	if water >= 0:
+		touch_cell(water)
+		check(screen.ice.selected == -1 and screen.moves == 0, "Touching water outside the ice deselects without moving")
 	await clear_current()
 	check(screen.cleared and screen.moves == 6, "Practice map completes")
 	press(screen,"Leave")

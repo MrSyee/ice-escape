@@ -66,7 +66,8 @@ func move(piece: int, dir: int) -> bool:
 	check(not path.is_empty(), "solution proposed an invalid move")
 	if path.is_empty():
 		return false
-	click_cell(view.positions[piece])
+	if view.selected != piece:
+		click_cell(view.positions[piece])
 	check(view.selected == piece, "piece selection did not reach Control")
 	click_cell(path[-1])
 	if not view.choices.is_empty():
@@ -184,6 +185,17 @@ func run() -> void:
 	game.start_positions = view.positions.duplicate()
 	view.goal_cell = 0
 	view.goal_piece = 0
+	click_cell(34)
+	click_cell(34)
+	check(view.selected == -1 and view._routes().is_empty() and game.moves == 0,
+			"clicking the selected piece clears selection and routes")
+	click_cell(34)
+	click_cell(69)
+	var area: Rect2 = view._board_rect()
+	var outside := Vector2(area.get_center().x, -8.0)
+	click_at(view.get_global_transform_with_canvas() * outside)
+	check(view.selected == -1 and view.choices.is_empty() and game.moves == 0,
+			"clicking outside the board Control clears selection and route choices")
 	for dir in [1, 2]:
 		click_cell(34)
 		click_cell(69)

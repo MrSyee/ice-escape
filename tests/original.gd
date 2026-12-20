@@ -87,7 +87,8 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 			var dest: int = game.view.board.stop(game.view.positions, piece, action % 4)
 			var on_ice: bool = (dest >= 0 and dest not in game.view.board.CENTER) if game.view.board.fixed_cells.is_empty() else game.view.board.fixed_cells.has(dest)
 			check(on_ice, "Solution left ice " + location)
-			click_cell(start)
+			if game.view.selected != piece:
+				click_cell(start)
 			click_cell(dest)
 			if not await settled():
 				return false

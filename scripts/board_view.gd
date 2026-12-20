@@ -635,6 +635,16 @@ func _draw_choices(extent: Vector2) -> void:
 		draw_circle(tip, 4.5, COLORS[selected].lightened(0.2), true, -1, true)
 
 
+func _input(event: InputEvent) -> void:
+	if locked or selected < 0 or not is_visible_in_tree() or not event is InputEventMouseButton:
+		return
+	var click := event as InputEventMouseButton
+	if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		var local := get_global_transform_with_canvas().affine_inverse() * click.position
+		if not _board_rect().has_point(local):
+			selected = -1
+
+
 func _gui_input(event: InputEvent) -> void:
 	if locked or board == null or not event is InputEventMouseButton:
 		return
@@ -642,24 +652,27 @@ func _gui_input(event: InputEvent) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var rect := _board_rect()
+	if not rect.has_point(click.position):
+		return
 	var local := click.position - rect.position
+	var tile := Vector2i((local / (rect.size.x / board.extent.x)).floor())
+	var cell := tile.y * 16 + tile.x
 	if not choices.is_empty():
 		for i in choices.size():
 			if _choice_rect(i, rect.size).has_point(local):
 				var dir := choices[i]
 				choices.clear()
 				route_pressed.emit(dir)
-				break
+				queue_redraw()
+				accept_event()
+				return
+	var piece := positions.find(cell)
+	if (piece >= 0 and piece == selected) or (not board.fixed_cells.is_empty() and not board.fixed_cells.has(cell)):
+		selected = -1
+	elif not choices.is_empty():
 		choices.clear()
 		queue_redraw()
-		accept_event()
-		return
-	if not rect.has_point(click.position):
-		return
-	var tile := Vector2i((local / (rect.size.x / board.extent.x)).floor())
-	var cell := tile.y * 16 + tile.x
-	var piece := positions.find(cell)
-	if piece >= 0:
+	elif piece >= 0:
 		piece_pressed.emit(piece)
 	else:
 		var paths := _routes()
