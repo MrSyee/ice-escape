@@ -5,6 +5,10 @@ const Solver = preload("res://scripts/solver.gd")
 
 
 enum Rules { MIXED, BASIC, MIRRORS, HARD }
+enum Gimmick { NONE, MIRROR, TUNNEL, SEAL }
+const CENTERS := [Vector2i(2, 2), Vector2i(4, 4), Vector2i(3, 3), Vector2i(2, 4)]
+# An unspecified size preserves legacy seeded layouts used by the course catalog.
+var center_size := Vector2i(-1, -1)
 enum Band { EASY, MEDIUM, HARD }
 const EASY_MAX := 3
 const MEDIUM_MAX := 7
@@ -22,8 +26,11 @@ const ROUND_BUDGETS := [3500, 36000, 120000]
 func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionary:
 	if rules == Rules.MIXED:
 		rules = Rules.BASIC if rng.randi_range(0, 1) == 0 else Rules.MIRRORS
+	var size := center_size
+	if size == Vector2i.ZERO:
+		size = CENTERS[rng.randi_range(0, CENTERS.size() - 1)]
 	while true:
-		var board := _random_layout(rng, rules)
+		var board := _random_layout(rng, rules, size)
 		if board == null or not guarantees_mobility(board):
 			continue
 		var pieces := PackedInt32Array()
@@ -75,7 +82,7 @@ func _hard_opening(board: Board, positions: PackedInt32Array, rng: RandomNumberG
 		for cell in distance.size():
 			if distance[cell] < 7 or distance[cell] == Solver.UNREACHABLE:
 				continue
-			if board.targets.has(cell) or board.mirrors.has(cell) or positions.has(cell):
+			if board.targets.has(cell) or board.mirrors.has(cell) or positions.has(cell) or board.holes.has(cell):
 				continue
 			candidates.append(Vector3i(distance[cell] * 256 + rng.randi_range(0, 255), goal, cell))
 	candidates.sort()
@@ -161,16 +168,23 @@ func _reaches_all_regions(board: Board, start: PackedInt32Array, piece: int,
 	return false
 
 
-func _random_layout(rng: RandomNumberGenerator, rules: Rules) -> Board:
-	var board := Board.new()
+func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) -> Board:
+	var center := Rect2i(7, 7, 2, 2)
+	if size.x > 0:
+		center = Rect2i(Vector2i(rng.randi_range(6, 10 - size.x), rng.randi_range(6, 10 - size.y)), size)
+	var board := Board.new([], center)
 	var mirror_quadrants: Array[int] = []
 	if rules == Rules.MIRRORS:
 		mirror_quadrants = [2 * rng.randi_range(0, 1), 1 + 2 * rng.randi_range(0, 1)]
-	var covered_rows := {7: true, 8: true}
-	var covered_columns := {7: true, 8: true}
+	var covered_rows := {}
+	var covered_columns := {}
+	for x in range(center.position.x, center.end.x):
+		covered_columns[x] = true
+	for y in range(center.position.y, center.end.y):
+		covered_rows[y] = true
 	var reserved: Dictionary[Vector2i, bool] = {}
-	for y in range(7, 10):
-		for x in range(7, 10):
+	for y in range(center.position.y, center.end.y + 1):
+		for x in range(center.position.x, center.end.x + 1):
 			reserved[Vector2i(x, y)] = true
 	var corners: Array[Vector2i] = []
 	# Put the bonus elbow on either inner seam, away from its endpoints.
@@ -185,6 +199,8 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules) -> Board:
 	else:
 		pos = Vector2i(origin_common.x + offset, 7 if origin_common.y == 0 else 8)
 		face = 2 if origin_common.y == 0 else 0
+	if not _available(pos.y * 16 + pos.x, reserved):
+		return null
 	var seam := pos.y * 16 + pos.x
 	board.add_wall(seam, face)
 	board.add_wall(seam, (face + (1 if rng.randi_range(0, 1) else 3)) % 4)
@@ -200,6 +216,14 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules) -> Board:
 		for y in range(origin.y + 1, origin.y + 7):
 			for x in range(origin.x + 1, origin.x + 7):
 				sites.append(y * 16 + x)
+		# Shifting the island can expose a seam that needs its own stopping wall.
+		var seam_x := 7 if origin.x == 0 else 8
+		var seam_y := 7 if origin.y == 0 else 8
+		for i in range(2, 6):
+			if not covered_columns.has(seam_x):
+				sites.append((origin.y + i) * 16 + seam_x)
+			if not covered_rows.has(seam_y):
+				sites.append(seam_y * 16 + origin.x + i)
 		var directions: Array[int] = [0, 1, 2, 3]
 		var first_color := 0
 		if quadrant in mirror_quadrants:

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 120 120">
+ <defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#073958"/><stop offset="1" stop-color="#008b9f"/></linearGradient></defs>
+ <path fill="#99cce2" stroke="#386980" stroke-width="3" d="M4 58 15 36 38 23 73 21 101 33 115 54 111 79 97 92 67 102 31 97 9 82Z"/>
+ <path fill="#efffff" d="M5 55 19 35 40 24 72 23 101 35 114 55 106 75 90 87 63 94 29 88 11 75Z"/>
+ <ellipse cx="60" cy="59" rx="47" ry="31" fill="url(#water)" stroke="#40efdc" stroke-width="6"/>
+ <path d="M22 56Q31 33 65 35M76 36 86 39M84 80 94 74" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/>
+ <path d="M33 67Q57 84 87 62Q70 91 33 67Z" fill="#40efdc" opacity=".65"/>
+ <g transform="translate(12 -1)" stroke="#073958" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" fill="#fff2ac"><path d="M48 112 34 97Q30 90 37 87Q42 81 48 85Q54 81 60 87Q67 90 63 97Z"/><path d="M44 102 40 91M52 102 56 91M48 100V88" stroke="#087682" stroke-width="2.5"/></g>
+</svg>

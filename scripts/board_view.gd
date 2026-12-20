@@ -7,6 +7,8 @@ signal route_pressed(dir: int)
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const YELLOW_EXIT := Color("#f4bc45")
 const YELLOW_EXIT_FACE := Color("#fbd66b")
+const HOLES := [preload("res://assets/backgrounds/hole-shell.svg"), preload("res://assets/backgrounds/hole-star.svg")]
+const SEAL := preload("res://assets/characters/diving-seal.svg")
 const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
 const ICE_MIRROR := preload("res://assets/backgrounds/ice-mirror.svg")
 # Dominant coat colors in the front-facing penguin sprites.
@@ -205,13 +207,14 @@ func _draw() -> void:
 	var source_side := ICE_SURFACE.get_size().x / maxi(extent.x, extent.y)
 	var frost_cell_size := Vector2.ONE * FROST_TEXTURE_SIZE / Vector2(extent)
 	var preview := board == null
+	var island: Rect2i = Rect2i(7, 7, 2, 2) if preview else board.island
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
 		if fixed and not board.fixed_cells.has(cell):
 			continue
 		var p := _cell_center(cell, s)
 		var face := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
-		if not fixed and cell in [119, 120, 135, 136]:
+		if not fixed and island.has_point(Vector2i(cell % 16, cell >> 4)):
 			draw_rect(face.grow(-0.38), INK)
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
@@ -222,8 +225,11 @@ func _draw() -> void:
 		draw_rect(face, ice_tint)
 		draw_texture_rect(ICE_GROOVE, face, false)
 	if not fixed and drop_progress >= 1.0:
-		draw_rect(Rect2(Vector2.ONE * 7.0 * s, Vector2.ONE * 2.0 * s), INK)
-		_draw_ice_crystal(Vector2.ONE * s * 8, s)
+		var water := Rect2(Vector2(island.position) * s, Vector2(island.size) * s)
+		draw_rect(water, INK)
+		_draw_ice_crystal(water.get_center(), s * minf(island.size.x, island.size.y) / 2.0)
+	if not preview:
+		_draw_holes(s)
 	if show_goal_candidates and not preview and rainbow_edges.is_empty():
 		for cell: int in board.targets:
 			if cell == goal_cell:
@@ -247,7 +253,7 @@ func _draw() -> void:
 			var delta := Vector2(0.32, -0.32 if code % 2 == 0 else 0.32) * s
 			_draw_ridge(rect.position, p, delta.angle(), Vector2(delta.length() * 2.0, s * 0.21),
 				PENGUIN_COATS[code >> 1], ICE_MIRROR)
-		if not fixed and cell in [119, 120, 135, 136]:
+		if not fixed and island.has_point(Vector2i(cell % 16, cell >> 4)):
 			continue
 		var bits: int = 0 if preview else board.walls[cell]
 		if preview and cell % 31 == 7:
@@ -261,9 +267,9 @@ func _draw() -> void:
 				continue
 			# Shared edges are painted only once when both tiles have landed.
 			if not preview and not fixed and drop_progress >= 1.0:
-				if dir == 0 and cell >= 16 and cell - 16 not in [119, 120, 135, 136] and (board.walls[cell - 16] & 4):
+				if dir == 0 and cell >= 16 and not island.has_point(neighbor) and (board.walls[cell - 16] & 4):
 					continue
-				if dir == 3 and cell % 16 > 0 and cell - 1 not in [119, 120, 135, 136] and (board.walls[cell - 1] & 2):
+				if dir == 3 and cell % 16 > 0 and not island.has_point(neighbor) and (board.walls[cell - 1] & 2):
 					continue
 			var normal: Vector2 = DIRS[dir]
 			var edge := p + normal * s * 0.5
@@ -289,7 +295,7 @@ func _draw() -> void:
 				_draw_goal(_cell_center(cell, s), s, board.targets[cell])
 	if not show_guide:
 		for dir: int in routes:
-			_draw_direction(_cell_center(routes[dir][0], s), dir, s)
+			_draw_direction(_cell_center(_first_step(dir, routes[dir]), s), dir, s)
 	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
 	for piece in pieces.size():
 		if pieces[piece] < 0:
@@ -300,6 +306,10 @@ func _draw() -> void:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
 			var next := mini(idx + 1, motion_path.size() - 1)
 			p = _motion_position(motion_progress, s)
+			if idx != next and _underwater(idx):
+				for offset in 3:
+					draw_circle(p + Vector2(offset - 1, -offset) * s * 0.09, s * 0.055, PAPER)
+				continue
 			if idx != next:
 				travel = (_grid(motion_path[next]) - _grid(motion_path[idx])).normalized()
 				if not rainbow_edges.is_empty():
@@ -307,7 +317,7 @@ func _draw() -> void:
 						var stripe := travel.orthogonal() * s * (band - 2.5) * 0.072
 						draw_line(p + stripe - travel * s * minf(1.7, motion_progress), p + stripe,
 								Color.from_hsv(band / 7.0, 0.74, 1.0, 0.85), s * 0.083, true)
-			if idx > 0 and idx < next and motion_path[idx] - motion_path[idx - 1] != motion_path[next] - motion_path[idx]:
+			if idx > 0 and idx < next and not _underwater(idx - 1) and motion_path[idx] - motion_path[idx - 1] != motion_path[next] - motion_path[idx]:
 				_mark(_cell_center(motion_path[idx], s), s * 0.21, 0, Color("#ffe08c"))
 		if exit_piece < 0 or piece == exit_piece:
 			_draw_beacon(p, s)
@@ -366,6 +376,32 @@ func _draw_ice_crystal(p: Vector2, s: float) -> void:
 			draw_line(fork, branch, etching, s * 0.055, true)
 
 
+func _draw_holes(s: float) -> void:
+	for i in board.holes.size():
+		var cell: int = board.holes[i]
+		var p := _cell_center(cell, s)
+		draw_texture_rect(HOLES[i >> 1], Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s), false)
+		if not board.seal_open and cell == board.seal:
+			draw_texture_rect(SEAL, Rect2(p - Vector2(0.48, 0.64) * s, Vector2.ONE * 0.96 * s), false)
+		elif not board.seal_open and board.holes[i ^ 1] == board.seal:
+			draw_texture_rect(SEAL, Rect2(p - Vector2.ONE * s * 0.32, Vector2.ONE * 0.64 * s),
+					false, Color(0.12, 0.19, 0.32, 0.9))
+			draw_line(p + Vector2(-0.18, 0.0) * s, p + Vector2(0.18, 0.0) * s, PAPER, s * 0.075, true)
+		else:
+			draw_arc(p + Vector2(-0.11, -0.04) * s, s * 0.085, 0, TAU, 12, PAPER, s * 0.032, true)
+			draw_circle(p + Vector2(0.11, -0.11) * s, s * 0.045, PAPER)
+
+
+func _first_step(dir: int, path: PackedInt32Array) -> int:
+	if path[0] == positions[selected]:
+		return path[0] + int(board.STEPS[dir])
+	return path[0]
+
+
+func _underwater(index: int) -> bool:
+	return board.holes.has(motion_path[index]) and board.holes.has(motion_path[index + 1])
+
+
 func _routes() -> Dictionary:
 	var paths := {}
 	if board == null or locked or selected < 0 or selected >= positions.size():
@@ -380,8 +416,21 @@ func _routes() -> Dictionary:
 func _draw_route(path: PackedInt32Array, s: float) -> void:
 	var tint: Color = COLORS[selected]
 	var prev := _cell_center(positions[selected], s)
+	if path[0] == positions[selected]:
+		prev = _cell_center(board.seal, s)
+		draw_arc(prev, 0.46 * s, 0, TAU, 32, tint, 0.08 * s, true)
+		return
+	var last := positions[selected]
 	for cell in path:
 		var p := _cell_center(cell, s)
+		if board.holes.has(last) and board.holes.has(cell):
+			var count := ceili(p.distance_to(prev) / (s * 0.38))
+			for dot in range(1, count):
+				draw_circle(prev.lerp(p, float(dot) / count), s * 0.057, Color(tint, 0.8))
+			prev = p
+			last = cell
+			continue
+		last = cell
 		draw_rect(Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s).grow(-0.7), Color(tint, 0.26))
 		draw_line(prev, p, Color(tint, 0.60), maxf(1.2, s * 0.07), true)
 		prev = p
@@ -444,6 +493,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 		for sample in range(24, 0, -1):
 			var ratio := sample / 24.0
 			var offset := _motion_position(motion_progress - trail * ratio, s) - p
+			if offset.length() > s * 1.8:
+				continue
 			var alpha := 0.23 * strength * pow(1.0 - ratio, 1.4)
 			draw_texture_rect(sprite, Rect2(origin + offset, extent), false, Color(1, 1, 1, alpha))
 	if show_ice_spray and travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
@@ -614,7 +665,8 @@ func _gui_input(event: InputEvent) -> void:
 		var paths := _routes()
 		for dir in paths:
 			var path: PackedInt32Array = paths[dir]
-			if path.has(cell):
+			var hits_seal: bool = cell == board.seal and not board.seal_open and path[-1] + int(board.STEPS[dir]) == cell
+			if path.has(cell) or hits_seal:
 				choices.append(dir)
 		if choices.size() == 1:
 			var dir := choices[0]

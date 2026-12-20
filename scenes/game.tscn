@@ -288,6 +288,27 @@ unique_name_in_owner = true
 mouse_default_cursor_shape = 2
 script = ExtResource("board")
 
+[node name="MapLoading" type="CenterContainer" parent="Layout/Board"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Card" type="PanelContainer" parent="Layout/Board/MapLoading"]
+theme_override_styles/panel = SubResource("MenuCard")
+
+[node name="Column" type="VBoxContainer" parent="Layout/Board/MapLoading/Card"]
+theme_override_constants/separation = 12
+
+[node name="Message" type="Label" parent="Layout/Board/MapLoading/Card/Column"]
+text = "맵과 최단 경로를 찾고 있어요"
+horizontal_alignment = 1
+
+[node name="CancelMap" type="Button" parent="Layout/Board/MapLoading/Card/Column" groups=["menu_back"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+text = "맵 테스트로 돌아가기"
+
 [node name="Actions" type="HBoxContainer" parent="Layout"]
 unique_name_in_owner = true
 theme_override_constants/separation = 7
@@ -436,6 +457,67 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "개발자 모드"
+
+[node name="MapTest" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+text = "맵 테스트"
+
+[node name="TestOptions" type="VBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 8
+
+[node name="TestLevelRow" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons/TestOptions"]
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="MainMenu/Center/Card/Buttons/TestOptions/TestLevelRow"]
+custom_minimum_size = Vector2(85, 0)
+text = "난이도"
+
+[node name="TestLevel" type="OptionButton" parent="MainMenu/Center/Card/Buttons/TestOptions/TestLevelRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(205, 48)
+size_flags_horizontal = 3
+
+[node name="TestGimmickRow" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons/TestOptions"]
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="MainMenu/Center/Card/Buttons/TestOptions/TestGimmickRow"]
+custom_minimum_size = Vector2(85, 0)
+text = "기믹"
+
+[node name="TestGimmick" type="OptionButton" parent="MainMenu/Center/Card/Buttons/TestOptions/TestGimmickRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(205, 48)
+size_flags_horizontal = 3
+
+[node name="TestCenterRow" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons/TestOptions"]
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="MainMenu/Center/Card/Buttons/TestOptions/TestCenterRow"]
+custom_minimum_size = Vector2(85, 0)
+text = "중앙 공간"
+
+[node name="TestCenter" type="OptionButton" parent="MainMenu/Center/Card/Buttons/TestOptions/TestCenterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(205, 48)
+size_flags_horizontal = 3
+
+[node name="TestHelp" type="Label" parent="MainMenu/Center/Card/Buttons/TestOptions"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+custom_minimum_size = Vector2(0, 53)
+autowrap_mode = 2
+
+[node name="TestPlay" type="Button" parent="MainMenu/Center/Card/Buttons/TestOptions" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+text = "테스트 시작"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
 
 [node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true

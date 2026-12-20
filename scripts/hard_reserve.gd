@@ -107,7 +107,9 @@ func _fill_one(ready: Array[Dictionary], rng: RandomNumberGenerator, cancel: Sem
 	while slots.has(slot):
 		slot += 1
 	while true:
-		var generated := Generator.new().make_hard_board(rng, cancel)
+		var generator := Generator.new()
+		generator.center_size = Vector2i.ZERO
+		var generated := generator.make_hard_board(rng, cancel)
 		if generated.is_empty():
 			return {}
 		if not _used(generated.board) and not layouts.has(_marker(generated.board)):
@@ -144,6 +146,7 @@ func _read(slot: int) -> Dictionary:
 func _write(result: Dictionary, slot: int) -> bool:
 	var board: Generator.Board = result.board
 	var payload := JSON.stringify({"version": 1, "queued_at": Time.get_unix_time_from_system(), "walls": Array(board.walls),
+			"center": [board.island.position.x, board.island.position.y, board.island.size.x, board.island.size.y],
 			"targets": board.targets, "mirrors": board.mirrors, "positions": Array(result.positions),
 			"goal": result.puzzle.goal_cell, "solution": Array(result.puzzle.solution)})
 	var path := _path(slot)

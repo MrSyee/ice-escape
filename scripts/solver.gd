@@ -6,6 +6,7 @@ const UNREACHABLE := 1 << 28
 const STEPS := [-16, 1, 16, -1]
 
 var _paths: Array[PackedInt32Array] = []
+var _path_board: Board
 var _distance := PackedInt32Array()
 var _board: Board
 var _goal: int
@@ -16,6 +17,7 @@ var _remaining_nodes: int
 var batch_cancel: Semaphore
 var _cancel: Semaphore
 var _cutoff := false
+var forbid_gimmick := false
 var _route := PackedInt32Array()
 
 
@@ -41,7 +43,7 @@ func solve(board: Board, start: PackedInt32Array, goal: int, piece: int, node_bu
 	while depth < UNREACHABLE and (_cancel != null or depth <= mini(MAX_MOVES, max_moves)):
 		_cutoff = false
 		_visits.clear()
-		if _search(positions, depth):
+		if _search(positions, depth, board.seal_open):
 			return {"status": "solved", "minimum": _route.size(), "solution": _route.duplicate()}
 		if _remaining_nodes <= 0:
 			return {"status": "cancelled" if _cancel != null else "budget"}
@@ -66,7 +68,7 @@ static func relaxed_predecessors(board: Board, piece: int) -> Array[PackedInt32A
 	var before: Array[PackedInt32Array] = []
 	before.resize(256)
 	for origin in 256:
-		if board.mirrors.has(origin):
+		if board.mirrors.has(origin) or board.holes.has(origin):
 			continue
 		for initial in 4:
 			var cell := origin
@@ -74,6 +76,14 @@ static func relaxed_predecessors(board: Board, piece: int) -> Array[PackedInt32A
 			var visited_mirrors: Dictionary = {}
 			while (board.walls[cell] & (1 << dir)) == 0:
 				cell += int(STEPS[dir])
+				var hole := board.holes.find(cell)
+				if hole >= 0:
+					var inlet := cell * 4 + dir
+					if visited_mirrors.has(inlet):
+						break
+					visited_mirrors[inlet] = true
+					cell = board.holes[hole ^ 1]
+					continue
 				if board.mirrors.has(cell):
 					var key := cell * 4 + dir
 					if visited_mirrors.has(key):
@@ -112,7 +122,7 @@ func _batch_cancelled() -> bool:
 	return true
 
 
-func _search(positions: PackedInt32Array, left: int) -> bool:
+func _search(positions: PackedInt32Array, left: int, opened: bool) -> bool:
 	if _board.wins(positions, _goal, _piece):
 		return true
 	if _remaining_nodes <= 0:
@@ -122,7 +132,7 @@ func _search(positions: PackedInt32Array, left: int) -> bool:
 	if _cancel != null and _cancel.try_wait():
 		_remaining_nodes = 0
 		return false
-	var state := 0
+	var state := int(opened)
 	for pos in positions:
 		state = (state << 8) | pos
 	if int(_visits.get(state, -1)) >= left:
@@ -144,12 +154,23 @@ func _search(positions: PackedInt32Array, left: int) -> bool:
 			continue
 		var origin := positions[piece]
 		for dir in 4:
-			var dest := _board.stop(positions, piece, dir)
-			if dest < 0 or dest == origin:
-				continue
+			var dest: int
+			var next_open := opened
+			if _board.holes.is_empty():
+				dest = _board.stop(positions, piece, dir)
+				if dest < 0:
+					continue
+				if forbid_gimmick and _board.reflects(positions, piece, dir):
+					continue
+			else:
+				var move := _board.tunnel_move(positions, piece, dir, opened)
+				if move < 0 or (forbid_gimmick and move & Board.USED):
+					continue
+				dest = move & 255
+				next_open = bool(move & Board.OPEN)
 			positions[piece] = dest
 			_route.append(piece * 4 + dir)
-			if _search(positions, left - 1):
+			if _search(positions, left - 1, next_open):
 				return true
 			_route.resize(_route.size() - 1)
 			positions[piece] = origin
@@ -161,10 +182,13 @@ func _search(positions: PackedInt32Array, left: int) -> bool:
 # Search several colored exits on one fixed layout, reusing the slide cache.
 # Each cell fits in eight bits, so a move updates just one byte of the state.
 func solve_colored(board: Board, start: PackedInt32Array, goal: int, piece: int,
-		distance: PackedInt32Array, budget: int, cancel: Semaphore) -> Dictionary:
-	if _board != board or _paths.size() != start.size() * Board.PATHS_PER_PIECE:
+		distance: PackedInt32Array, budget: int, cancel: Semaphore,
+		max_moves := MAX_MOVES) -> Dictionary:
+	var slots := start.size() if board.holes.is_empty() else 2
+	if _path_board != board or _paths.size() != slots * Board.PATHS_PER_PIECE:
+		_path_board = board
 		_paths.clear()
-		_paths.resize(start.size() * Board.PATHS_PER_PIECE)
+		_paths.resize(slots * Board.PATHS_PER_PIECE)
 	_board = board
 	_piece = piece
 	_goal = goal
@@ -176,7 +200,9 @@ func solve_colored(board: Board, start: PackedInt32Array, goal: int, piece: int,
 	for i in start.size():
 		state |= start[i] << (i * 8)
 	var positions := start.duplicate()
-	for depth in range(distance[start[piece]], MAX_MOVES + 1):
+	if board.seal_open:
+		state |= 1 << 40
+	for depth in range(distance[start[piece]], max_moves + 1):
 		_visits.clear()
 		if _search_colored(positions, state, depth):
 			return {"status": "solved", "minimum": depth, "solution": _route.duplicate(),
@@ -202,17 +228,42 @@ func _search_colored(positions: PackedInt32Array, state: int, left: int) -> bool
 		var piece := (_piece + offset) % count
 		var origin := positions[piece]
 		for dir in 4:
-			var dest := _board.cached_stop(positions, piece, dir, _paths)
-			if dest < 0:
-				continue
+			var dest: int
+			var child := state
+			if _board.holes.is_empty():
+				dest = _board.cached_stop(positions, piece, dir, _paths)
+				if dest < 0 or (forbid_gimmick and _board.reflects(positions, piece, dir)):
+					continue
+			else:
+				var move := _tunnel_stop(positions, piece, dir, bool(state & (1 << 40)))
+				if move < 0 or (forbid_gimmick and move & Board.USED):
+					continue
+				dest = move & 255
+				child = (state & ~(1 << 40)) | ((move & Board.OPEN) << 32)
 			if piece == _piece and _distance[dest] >= left:
 				continue
 			positions[piece] = dest
 			_route.append(piece * 4 + dir)
-			if _search_colored(positions, state ^ ((origin ^ dest) << (8 * piece)), left - 1):
+			if _search_colored(positions, child ^ ((origin ^ dest) << (8 * piece)), left - 1):
 				return true
 			_route.resize(_route.size() - 1)
 			positions[piece] = origin
 			if _remaining_nodes <= 0:
 				return false
 	return false
+
+
+# Cache the empty ray separately for each seal state. When a penguin blocks it,
+# replay the move so a blocked exit never closes the seal prematurely.
+func _tunnel_stop(positions: PackedInt32Array, piece: int, dir: int, opened: bool) -> int:
+	var origin := positions[piece]
+	var key := int(opened) * Board.PATHS_PER_PIECE + origin * 4 + dir
+	var ray := _paths[key]
+	if ray.is_empty():
+		var alone := PackedInt32Array([origin])
+		var result := _board.tunnel_move(alone, 0, dir, opened, ray, true)
+		ray.append(result)
+	for i in ray.size() - 1:
+		if ray[i] != origin and positions.has(ray[i]):
+			return _board.tunnel_move(positions, piece, dir, opened)
+	return ray[-1]

@@ -1,6 +1,7 @@
 extends Control
 
 const Generator = preload("res://scripts/generator.gd")
+const ClassicMaps = preload("res://scripts/classic_maps.gd")
 const Solver = preload("res://scripts/solver.gd")
 const FeverTrial := preload("res://scenes/fever_trial.tscn")
 const PenguinRush := preload("res://scenes/penguin_rush.tscn")
@@ -75,6 +76,10 @@ var course_span := 6
 const RULE_CHOICES := [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.HARD, Generator.Rules.MIXED]
 var classic_rules := Generator.Rules.MIXED
 var classic_session: Dictionary = {}
+var testing_map := false
+var test_gimmick := 0
+var test_center := Vector2i.ZERO
+var seal_history: Array[bool] = []
 
 
 func _ready() -> void:
@@ -111,6 +116,17 @@ func _ready() -> void:
 	%ChainRush.pressed.connect(_open_rush.bind(PenguinRush, %ChainRush))
 	%FeverStart.pressed.connect(_open_map_modes.bind(true))
 	%FeverMode.pressed.connect(_show_fever_menu)
+	for level in 3:
+		%TestLevel.add_item("%d단계" % (level + 1))
+	for name in ["기본 빙판", "90° 반사판", "숨구멍 한 쌍", "숨구멍 두 쌍 + 물개"]:
+		%TestGimmick.add_item(name)
+	%TestCenter.add_item("무작위")
+	for size_option: Vector2i in Generator.CENTERS:
+		%TestCenter.add_item("%d × %d" % [size_option.x, size_option.y])
+	%TestGimmick.item_selected.connect(_test_help)
+	%MapTest.pressed.connect(_show_map_test)
+	%TestPlay.pressed.connect(_start_map_test)
+	%CancelMap.pressed.connect(_cancel_map_test)
 	%DeveloperMode.pressed.connect(_show_developer_menu)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
@@ -118,7 +134,7 @@ func _ready() -> void:
 	%TrialButton.pressed.connect(_open_rush.bind(FeverTrial, %TrialButton))
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
-	%ModeBack.pressed.connect(_show_classic_menu.bind(false))
+	%ModeBack.pressed.connect(_menu_back)
 	%Menu.pressed.connect(func() -> void: _show_overlay(%ReturnDialog, %Stay))
 	%Stay.pressed.connect(_close_overlay)
 	%Leave.pressed.connect(_return_to_menu)
@@ -238,6 +254,8 @@ func _show_classic_menu(open: bool) -> void:
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
 	%DeveloperMode.visible = not open
+	%MapTest.hide()
+	%TestOptions.hide()
 	%MovementDemoButton.hide()
 	%OpeningDemoButton.hide()
 	%RushButton.hide()
@@ -273,11 +291,56 @@ func _show_developer_menu() -> void:
 	%ClassicRules.hide()
 	%Continue.hide()
 	%Start.hide()
+	%MapTest.show()
 	%MovementDemoButton.show()
 	%OpeningDemoButton.show()
 	%RushButton.show()
 	%TrialButton.show()
-	%MovementDemoButton.grab_focus()
+	%MapTest.grab_focus()
+
+
+func _menu_back() -> void:
+	if %TestOptions.visible:
+		_show_developer_menu()
+	else:
+		_show_classic_menu(false)
+
+
+func _show_map_test() -> void:
+	_show_classic_menu(true)
+	%Title.text = "맵 테스트"
+	%ClassicRules.hide()
+	%Continue.hide()
+	%Start.hide()
+	%TestOptions.show()
+	_test_help(%TestGimmick.selected)
+	%TestLevel.grab_focus()
+
+
+func _test_help(index: int) -> void:
+	%TestHelp.text = [
+		"같은 빙판에서 출구만 바뀌어요.\n한 판은 5라운드예요.",
+		"다른 색 반사판을 만나면\n진행 방향이 90° 꺾여요.",
+		"같은 표식의 구멍으로 나와\n가던 방향으로 계속 미끄러져요.",
+		"물개를 건드리면 한 번 통과할 수 있어요.\n라운드마다 물개가 자리를 옮겨요.",
+	][index]
+
+
+func _start_map_test() -> void:
+	if worker.is_started():
+		return
+	_save_classic()
+	testing_map = true
+	test_gimmick = %TestGimmick.selected
+	test_center = Vector2i.ZERO if %TestCenter.selected == 0 else Generator.CENTERS[%TestCenter.selected - 1]
+	classic_rules = (%TestLevel.selected + 1) as Generator.Rules
+	_start_game()
+
+
+func _cancel_map_test() -> void:
+	if %MapLoading.visible and not %CancelMap.disabled:
+		%CancelMap.disabled = true
+		generation_cancel.post()
 
 
 func _attach_chain(host: Control) -> void:
@@ -407,18 +470,22 @@ func _select_course(index: int) -> void:
 			%CourseSize.select(first)
 
 
-func _start_original() -> void:
-	if worker.is_started():
-		return
+func _save_classic() -> void:
 	if board_number > 0:
 		classic_session = {
-			"board": view.board, "positions": view.positions, "selected": view.selected,
+			"rules": classic_rules, "board": view.board, "positions": view.positions.duplicate(), "selected": view.selected,
 			"goal": view.goal_cell, "piece": view.goal_piece, "round": round_number,
 			"number": board_number, "targets": used_targets.duplicate(), "moves": moves,
 			"minima": played_minima.duplicate(), "preview": goal_preview,
 			"minimum": minimum, "start": start_positions, "initial": initial_solution,
 			"remaining": remaining_solution, "history": move_history.duplicate(),
 		}
+
+
+func _start_original() -> void:
+	if worker.is_started():
+		return
+	_save_classic()
 	course_index = %Course.get_selected_id()
 	course_span = %CourseSize.get_selected_id()
 	original = true
@@ -429,7 +496,9 @@ func _start_original() -> void:
 	_open_round(OriginalRounds.course_round(course_index, course_span, 0))
 
 
-func _leave_original() -> void:
+func _restore_classic() -> void:
+	testing_map = false
+	seal_history.clear()
 	original = false
 	view.show_goal_candidates = false
 	view.stop_goal_beacon()
@@ -439,6 +508,7 @@ func _leave_original() -> void:
 		return
 	var saved := classic_session
 	classic_session = {}
+	classic_rules = saved.rules
 	view.board = saved.board
 	view.positions = saved.positions
 	view.goal_cell = saved.goal
@@ -476,7 +546,8 @@ func _start_game() -> void:
 	if worker.is_started():
 		return
 	view.show_goal_candidates = false
-	classic_rules = RULE_CHOICES[%ClassicRules/Mixed.button_group.get_pressed_button().get_index()] as Generator.Rules
+	if not testing_map:
+		classic_rules = RULE_CHOICES[%ClassicRules/Mixed.button_group.get_pressed_button().get_index()] as Generator.Rules
 	view.stop_goal_beacon()
 	view.board = null
 	view.positions.clear()
@@ -515,11 +586,15 @@ func _close_overlay() -> void:
 
 func _return_to_menu() -> void:
 	_close_overlay()
-	if original:
-		_leave_original()
+	var was_test := testing_map
+	if original or testing_map:
+		_restore_classic()
 	%Layout.hide()
 	%MainMenu.show()
-	_show_classic_menu(false)
+	if was_test:
+		_show_map_test()
+	else:
+		_show_classic_menu(false)
 
 
 func _input(event: InputEvent) -> void:
@@ -529,12 +604,14 @@ func _input(event: InputEvent) -> void:
 	if is_instance_valid(map_modes):
 		return
 	if event.is_action_pressed("ui_cancel"):
-		if is_instance_valid(movement_demo):
+		if %MapLoading.visible:
+			_cancel_map_test()
+		elif is_instance_valid(movement_demo):
 			_close_movement_demo()
 		elif overlay != null:
 			_close_overlay()
 		elif %MainMenu.visible and %ModeBack.visible:
-			_show_classic_menu(false)
+			_menu_back()
 		else:
 			return
 		_play_menu_back()
@@ -637,20 +714,25 @@ func _prepare(new_board: bool, prefetch := false) -> void:
 	restart.disabled = true
 	undo.disabled = true
 	hint.disabled = true
+	if new_board and testing_map:
+		%MapLoading.show()
+		%CancelMap.disabled = false
+		%Goal.text = "%d단계" % classic_rules
 	if prefetch:
 		pending_goal = Semaphore.new()
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
 			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, pending_goal,
-			played_minima.duplicate(), goal_preview))
+			played_minima.duplicate(), goal_preview, test_gimmick if testing_map else -1, test_center), Thread.PRIORITY_LOW)
 	set_process(not prefetch)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
 		excluded: PackedInt32Array, rules: Generator.Rules, cancel: Semaphore = null,
-		played := PackedInt32Array(), preview: Dictionary = {}) -> Dictionary:
+		played := PackedInt32Array(), preview: Dictionary = {}, gimmick := -1, center := Vector2i.ZERO) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
+	generator.center_size = Vector2i.ZERO
 	var puzzle: Dictionary
 	if rules == Generator.Rules.MIXED:
 		if new_board:
@@ -659,6 +741,10 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			rules = Generator.Rules.HARD
 		else:
 			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
+	if gimmick >= 0 or rules == Generator.Rules.MIRRORS:
+		return ClassicMaps.new().generate(local_rng, rules,
+				gimmick if gimmick >= 0 else Generator.Gimmick.MIRROR, center if gimmick >= 0 else Vector2i.ZERO,
+				null if new_board else board, positions, excluded, played, cancel if cancel != null else generation_cancel)
 	if new_board and rules == Generator.Rules.HARD:
 		var result := hard_store.prepare(local_rng, generation_cancel)
 		while not result.is_empty() and not hard_store.claim(result.board):
@@ -692,6 +778,15 @@ func _process(_delta: float) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var result: Dictionary = worker.wait_to_finish()
 		set_process(false)
+		if %MapLoading.visible:
+			%MapLoading.hide()
+			if %CancelMap.disabled:
+				generation_cancel = Semaphore.new()
+				view.locked = false
+				restart.disabled = false
+				hint.disabled = false
+				_return_to_menu()
+				return
 		if hint_cancel != null:
 			var cancelled := hint.disabled
 			hint_cancel = null
@@ -723,7 +818,13 @@ func _open_round(result: Dictionary) -> void:
 		view.start_goal_beacon()
 		%NoNextGoal.popup_centered()
 		return
-	var changed_board: bool = view.board != result.board
+	var changed_board: bool = view.board != result.board and not (testing_map and not result.new)
+	if not changed_board and view.board != null and view.board != result.board:
+		# Commit the prefetched seal only when the player advances, never on retry.
+		view.board.seal = result.board.seal
+		view.board.seal_open = false
+		view.board.required_rounds = result.board.required_rounds
+		result.board = view.board
 	if changed_board or result.new:
 		used_targets.clear()
 		played_minima.clear()
@@ -733,7 +834,7 @@ func _open_round(result: Dictionary) -> void:
 	else:
 		round_number += 1
 	view.board = result.board
-	if not original and (view.board.hard or classic_rules == Generator.Rules.MIXED):
+	if not testing_map and not original and (view.board.hard or classic_rules == Generator.Rules.MIXED):
 		_prepare_hard_reserve()
 	view.positions = result.positions
 	used_targets.append(puzzle.goal_cell)
@@ -745,6 +846,7 @@ func _open_round(result: Dictionary) -> void:
 	initial_solution = puzzle.solution.duplicate()
 	remaining_solution = initial_solution.duplicate()
 	hint.text = "힌트"
+	seal_history.clear()
 	move_history.clear()
 	undo.disabled = true
 	start_positions = view.positions.duplicate()
@@ -770,7 +872,7 @@ func _refresh_round_hud() -> void:
 	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index, course_span) if original else 5]
 	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
 	if not original:
-		var tier := 1 if view.board.mirrors.is_empty() else 2
+		var tier := int(classic_rules) if testing_map else (1 if view.board.mirrors.is_empty() else 2)
 		%Goal.text = "%d단계" % (3 if view.board.hard else tier)
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
@@ -837,6 +939,10 @@ func _move(direction: int) -> void:
 	_play_slide_sound()
 	await view.animate_move(piece, route)
 	move_history.append(view.positions.duplicate())
+	if view.board.seal >= 0:
+		seal_history.append(view.board.seal_open)
+		var step: int = view.board.tunnel_move(view.positions, piece, direction, view.board.seal_open)
+		view.board.seal_open = bool(step & view.board.OPEN)
 	view.positions[piece] = route[-1]
 	moves += 1
 	%Moves.text = str(moves)
@@ -928,6 +1034,8 @@ func _undo_move() -> void:
 	if view.locked or overlay != null or move_history.is_empty():
 		return
 	view.positions = move_history.pop_back()
+	if not seal_history.is_empty():
+		view.board.seal_open = seal_history.pop_back()
 	view.selected = -1
 	moves = move_history.size()
 	%Moves.text = str(moves)
@@ -940,8 +1048,10 @@ func _undo_move() -> void:
 func _restart_round() -> void:
 	if view.locked or overlay != null:
 		return
+	seal_history.clear()
 	move_history.clear()
 	undo.disabled = true
+	view.board.seal_open = false
 	view.positions = start_positions.duplicate()
 	remaining_solution = initial_solution.duplicate()
 	hint.text = "힌트"

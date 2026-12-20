@@ -66,7 +66,8 @@ static func classic_round(variant: int) -> Dictionary:
 
 
 static func restore_round(record: Dictionary) -> Dictionary:
-	var board := Board.new()
+	var c: Array = record.get("center", [7, 7, 2, 2])
+	var board := Board.new([], Rect2i(int(c[0]), int(c[1]), int(c[2]), int(c[3])))
 	board.walls = PackedInt32Array(record.walls)
 	for cell: String in record.targets:
 		board.targets[int(cell)] = int(record.targets[cell])
