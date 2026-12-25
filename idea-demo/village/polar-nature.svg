@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254" viewBox="0 0 900 900">
+<defs>
+ <path id="hill" d="M22 229Q18 166 73 166C86 40 216 68 213 175Q274 150 278 228Q182 273 22 229Z"/>
+ <path id="grass" d="M125 260Q87 162 29 146Q110 129 130 186Q90 86 156 35Q190 85 162 199Q200 118 263 135Q210 164 182 257Z"/>
+ <g id="bloom"><circle r="33" cy="-37"/><circle r="33" cx="-37"/><circle r="33" cx="37"/><circle r="33" cy="37"/><circle r="25" fill="#ffe888"/></g>
+</defs>
+<g stroke-width="7" stroke-linejoin="round">
+ <use xlink:href="#hill" fill="#c5eaff" stroke="#a2d8f3"/><use xlink:href="#hill" y="-17" fill="white"/>
+ <use xlink:href="#hill" x="300" fill="#61c4bc" stroke="#4badae"/><use xlink:href="#hill" x="314" y="-2" transform="scale(.96 .85)" fill="white"/>
+ <g fill="#ff5562"><circle cx="426" cy="191" r="22"/><circle cx="476" cy="177" r="19"/><circle cx="450" cy="228" r="15"/></g>
+ <use xlink:href="#grass" x="600" fill="#ffcd78"/>
+ <use xlink:href="#hill" y="300" fill="#ffc886" stroke="#edab76"/><use xlink:href="#hill" y="277" fill="#ffe3a4"/>
+ <path d="M450 350L482 420L565 430L502 482L514 555L450 518L382 553L397 479L332 430L411 420Z" fill="#ff9478" stroke="#ffbb7a"/>
+ <use xlink:href="#grass" x="600" y="300" fill="#59c899"/>
+ <use xlink:href="#hill" y="600" fill="#9dafe0"/><use xlink:href="#hill" y="570" fill="#aacfd9"/>
+ <use xlink:href="#grass" x="300" y="600" fill="#6cb6a8"/>
+ <use xlink:href="#bloom" x="410" y="709" fill="#ff84ac"/><use xlink:href="#bloom" x="506" y="779" fill="#fff"/>
+ <path d="M720 840V700M780 840V663" stroke="#86b790" stroke-width="14"/><path d="M720 712V668M780 679V635" stroke="#e49766" stroke-linecap="round" stroke-width="35"/>
+ <use xlink:href="#grass" x="600" y="600" fill="#6ac9ba"/>
+</g></svg>

@@ -43,13 +43,14 @@ const EDGES := [
 		917,1010, 841,1064, 603,1170, 325,1057, 85,916, 157,769, 63,678
 	]
 ]
-const INK := Color("#19384a")
-const PAPER := Color("#fff6df")
+const INK := Color("#285780")
+const PAPER := Color("#f8fdff")
 const STICK_RADIUS := 58.0
 const IDLE := -2
 var last_positions := SPAWNS.duplicate()
 var scenery: Scenery
 var backs: Array[Texture2D] = []
+var fronts: Array[Texture2D] = []
 var soles: Texture2D
 var activity_time := 0.0
 var residents: Array[Dictionary] = []
@@ -71,6 +72,10 @@ var save_path := "user://village-demo.cfg"
 func _ready() -> void:
 	scenery = Scenery.new()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for face: Texture2D in FACES:
+		var front := face.get_image()
+		front.generate_mipmaps()
+		fronts.append(ImageTexture.create_from_image(front))
 	var drawing := FileAccess.get_file_as_string(Scenery.DIR + "step.svg")
 	for color: String in COATS:
 		var image := Image.new()
@@ -354,7 +359,7 @@ func _ball(t: float) -> void:
 func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking: bool, back: bool, seated := false) -> void:
 	if not seated:
 		draw_set_transform(feet, 0, Vector2(1, 0.32) * factor)
-		draw_circle(Vector2.ZERO, 23, Color("#1a344653"))
+		draw_circle(Vector2.ZERO, 23, Color("#3277ad52"), true, -1, true)
 	var step := -1.0 if walking and sin(phase) < 0 else 1.0
 	var lift := 20.0 if seated else (absf(sin(phase))*4 if walking else sin(bob*2+phase)*1.2)
 	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
@@ -371,9 +376,9 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 		for i in body.size():
 			uv[i] /= 256.0
 			body[i] = rect.position + uv[i] * rect.size
-		draw_polygon(body, PackedColorArray([Color.WHITE]), uv, FACES[color])
+		draw_polygon(body, PackedColorArray([Color.WHITE]), uv, fronts[color])
 	else:
-		draw_texture_rect(FACES[color], rect, false)
+		draw_texture_rect(fronts[color], rect, false)
 
 
 func _draw_hud() -> void:

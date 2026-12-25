@@ -25,10 +25,10 @@ const SIDE_TRAILS := [
 ]
 
 var region: int
-var nature := _load("nature.png")
-var terrain := _load("terrain.png")
-var buildings := _load("buildings.png")
-var props := _load("props.png")
+var nature := _load("polar-nature.svg")
+var terrain := _load("polar-terrain.svg")
+var buildings := _load("polar-buildings.svg")
+var props := _load("polar-props.svg")
 var rotor := _load("sails.svg")
 var layers: Array[Dictionary] = []
 var solids: Array[Rect2] = []
@@ -90,8 +90,10 @@ func build(index: int, doors: Array, boundary: PackedVector2Array) -> void:
 			if index != 1 and j == 0 and i%2 == 0 and p.y < 990:
 				var root := p.move_toward(WORLD * 0.5, -26)
 				_add(props, index, root, Vector2(112, 138), Vector2.ZERO)
-			_plant(index * 3, p, rng.randf_range(40, 82))
-			_plant(index * 3 + rng.randi_range(1, 2), p.move_toward(WORLD * 0.5, 13), rng.randf_range(26, 48))
+			if (i + j) % 3 != 1:
+				_plant(index * 3, p, rng.randf_range(40, 82))
+			if (i + j) % 4 == 0:
+				_plant(index * 3 + rng.randi_range(1, 2), p.move_toward(WORLD * 0.5, 13), rng.randf_range(26, 48))
 	_add(props, 3, BENCH[index], Vector2(97, 65), Vector2(89, 18), "bench")
 	_add(props, [5, 7, 8][index], doors[0] + (Vector2(83, 6) if region == 1 else Vector2(-86, 24)), Vector2(59, 66), Vector2(27, 17))
 	_add(props, [6, 7, 8][index], doors[1] + Vector2(-91, 14), Vector2(73, 75), Vector2(38, 16))
@@ -99,10 +101,10 @@ func build(index: int, doors: Array, boundary: PackedVector2Array) -> void:
 	for i in 56:
 		var a := TAU * i / 56
 		pond.append(PIER[index] + Vector2(16, 30) + Vector2.from_angle(a) * Vector2(100, 79) * (1.0 + sin(5*a)*0.045))
-	for i in range(0,pond.size(),3):
+	for i in range(0,pond.size(),5):
 		if i < 34 or i > 47:
 			_plant(index * 3,pond[i],rng.randf_range(28, 47))
-			if i%2 == 0:
+			if i%3 == 0:
 				_plant(8,pond[i]+Vector2(5, 7),rng.randf_range(29, 50))
 	for points in [TRAILS[index], SIDE_TRAILS[index]]:
 		var curve := Curve2D.new()
@@ -141,27 +143,32 @@ func _surface(c: CanvasItem, outline: PackedVector2Array, tile: int, tint: Color
 
 
 func draw_ground(c: CanvasItem, clock: float, small := false) -> void:
-	c.draw_texture_rect_region(terrain, Rect2(Vector2.ZERO, WORLD), Rect2(630,630,620,620), Color("#90d1e7"))
+	c.draw_texture_rect_region(terrain, Rect2(Vector2.ZERO, WORLD), Rect2(630,630,620,620), Color("#ffffff"))
 	var edge := shore.duplicate()
 	edge.append(shore[0])
 	c.draw_polyline(edge, Color("#edfff8"), 13, true)
-	c.draw_polyline(edge, Color("#7d695b"), 6, true)
+	c.draw_polyline(edge, Color("#89cdee"), 6, true)
 	_surface(c, shore, region, Color.WHITE)
 	for route in paths:
-		var tint: Color = [Color("#e9af69"), Color("#fff6ce"), Color("#e6ca9c")][region]
+		var tint: Color = [Color("#b5e3fa"), Color("#fff6ce"), Color("#fefbff")][region]
 		for width in [53, 46, 39, 32]:
 			c.draw_polyline(route, Color(tint, 0.24), width, true)
 			c.draw_circle(route[0], width*0.5, Color(tint, 0.18))
 			c.draw_circle(route[-1], width*0.5, Color(tint, 0.18))
 	if not small:
-		for p in detail:
-			c.draw_line(p, p + Vector2(4, -3), Color("#72512942"), 2, true)
-			c.draw_line(p + Vector2(4, 1), p + Vector2(8, -1), Color("#ffffffad"), 2, true)
+		for i in detail.size():
+			var p := detail[i]
+			if i % 5 == 0:
+				var ray := Vector2.UP * (3 + sin(clock * 2 + i))
+				c.draw_line(p - ray, p + ray, Color.WHITE, 1.6, true)
+				c.draw_line(p - ray.orthogonal(), p + ray.orthogonal(), Color.WHITE, 1.6, true)
+			else:
+				c.draw_circle(p, 1 + i % 3, Color("#ffffff99"), true, -1, true)
 	var rim := pond.duplicate()
 	rim.append(pond[0])
-	c.draw_polyline(rim, Color("#8a7057"), 11, true)
+	c.draw_polyline(rim, Color("#85ceee"), 11, true)
 	c.draw_polyline(rim, Color("#e4ffff"), 7, true)
-	_surface(c, pond, 3, Color("#84caf2"))
+	_surface(c, pond, 3, Color("#98dbff"))
 	if small:
 		return
 	for plant in garden:
@@ -175,11 +182,11 @@ func draw_ground(c: CanvasItem, clock: float, small := false) -> void:
 	c.draw_texture_rect_region(props, Rect2(pier-Vector2(41, 77), Vector2(82, 104)), Rect2(440,422,362,410))
 	for item in layers:
 		var foot := Vector2(item.rect.get_center().x, item.y)
-		var r: float = item.rect.size.x * 0.3
-		for width in [0.85, 1.12, 1.3]:
-			c.draw_circle(foot - Vector2(r * 0.58, 6), width * 9, Color("#172d4710"))
-			c.draw_circle(foot + Vector2(r * 0.58, -6), width * 9, Color("#172d4710"))
-			c.draw_line(foot-Vector2(r * 0.58,6), foot+Vector2(r * 0.58,-6), Color("#172d4710"), 18*width, true)
+		var radii := Vector2(item.rect.size.x * 0.41, 10)
+		var shadow := PackedVector2Array()
+		for i in 32:
+			shadow.append(foot + Vector2(0, -6) + Vector2.from_angle(TAU * i / 32) * radii)
+		c.draw_colored_polygon(shadow, Color("#498ece40"))
 
 
 func draw_object(c: CanvasItem, item: Dictionary, clock: float, origin: Vector2, zoom: float) -> void:

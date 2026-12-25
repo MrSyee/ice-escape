@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254" viewBox="0 0 900 900">
+<defs>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#d5f0ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+ <linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff8880"/><stop offset="1" stop-color="#ff5764"/></linearGradient>
+ <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#91dfff"/><stop offset="1" stop-color="#5ca8e2"/></linearGradient>
+ <g id="door">
+  <path d="M-34 0V-55A34 34 0 0 1 34-55V0" fill="#b0d6ed" stroke="#fcfdff" stroke-width="8"/>
+  <path d="M-28 0V-51A28 28 0 0 1 28-51V0" fill="#5085ac" stroke="#467599" stroke-width="3"/>
+  <path d="M-23-41A23 23 0 0 1 23-41" fill="#ffdf8a"/>
+  <circle cx="14" cy="-21" r="4" fill="#ffe087" stroke="none"/>
+  <rect x="-41" y="-3" width="82" height="10" rx="5" fill="white" stroke="#accfe7" stroke-width="2"/>
+ </g>
+ <g id="win" stroke-width="5" stroke="white">
+  <rect x="-19" y="-26" width="38" height="52" rx="10" fill="#ffda81"/>
+  <path d="M0-24V24M-17 0H17"/><path d="M-22 28H22" stroke="#a8d2ec" stroke-width="7"/>
+ </g>
+ <g id="clock">
+  <circle r="36" fill="#fff8df" stroke="#e9b563" stroke-width="6"/>
+  <path d="M-18-10L0 2 13-18" fill="none" stroke="#46769d" stroke-width="5"/>
+  <circle r="4" fill="#e6a25c" stroke="none"/>
+ </g>
+ <g id="lamp">
+  <path d="M0-19V15" stroke="#46779a" stroke-width="4"/>
+  <rect x="-10" y="-12" width="20" height="25" rx="8" fill="#ffbc50" stroke="#d57849" stroke-width="2"/>
+  <path d="M-5-5V1" stroke="#fff9c0" stroke-width="4"/>
+ </g>
+ <g id="awning">
+  <path d="M-129 3Q-138 17-120 19H117Q138 17 128 3L94-46H-94Z" fill="url(#blue)" stroke="#4981aa"/>
+  <path d="M-124 7H124" stroke="#d3f6ff" stroke-width="9"/>
+ </g>
+ <g id="snowRoof">
+  <path d="M15 148Q8 149 10 135Q63 71 128 28Q151 13 173 29Q240 74 289 136Q294 155 272 154L151 60Z" fill="#c4e7ff" stroke="#a1d0ef"/>
+  <path d="M12 138Q43 87 129 25Q150 12 174 26Q261 94 287 136Q276 145 260 131L163 57Q150 48 134 59L48 127Q26 144 12 138" stroke="none" fill="white"/>
+ </g>
+ <g id="cottage">
+  <path d="M33 275V132L150 40 267 132V275Q241 296 33 275Z" stroke="#b14f64"/>
+  <path d="M36 167L150 73 264 167V137L150 44 36 137Z" fill="#ba4560" opacity=".43" stroke="none"/>
+  <path d="M32 263H268" stroke="#b7dbef" stroke-width="27"/>
+  <path d="M28 255H272" stroke="#f8fdff" stroke-width="17"/>
+  <use xlink:href="#win" x="73" y="198"/><use xlink:href="#win" x="227" y="198"/>
+  <use xlink:href="#door" x="150" y="278"/>
+ </g>
+ <g id="spire">
+  <path d="M144 12V47" stroke="#547b9c" stroke-width="5"/>
+  <path d="M147 9Q180 6 200 20L147 32Z" fill="#ff5c65" stroke="none"/>
+ </g>
+</defs>
+<g stroke="#679ac1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="url(#wall)">
+ <!-- Post office -->
+ <rect x="212" y="35" width="32" height="70" rx="7" fill="#ec7181" stroke="#b75b71"/>
+ <path d="M209 38H246" stroke="#cde7ff" stroke-width="19"/><path d="M209 34H246" stroke="white" stroke-width="16"/>
+ <use xlink:href="#cottage" fill="url(#red)"/>
+ <use xlink:href="#snowRoof"/>
+ <rect x="109" y="108" width="82" height="54" rx="9" fill="#fff7df" stroke="#c35160"/>
+ <path d="M112 115L150 142 188 115" fill="none" stroke="#df6465" stroke-width="5"/>
+ <!-- Windmill -->
+ <g transform="translate(300)">
+  <path d="M61 103H239L276 271Q233 297 24 274Z" fill="url(#wall)"/>
+  <path d="M61 102H238L243 125Q145 141 58 125" fill="#b6dcfa" stroke="none"/>
+  <path d="M39 108Q74 45 149 29Q222 44 262 108Q151 126 39 108" fill="url(#red)" stroke="#b24e64"/>
+  <path d="M66 73Q106 24 150 20Q209 32 235 75Q201 84 177 67Q147 79 113 64Q85 82 66 73" fill="white" stroke="#d7edff"/>
+  <path d="M30 258Q150 278 270 258" fill="none" stroke="#94cbf1" stroke-width="22"/>
+  <use xlink:href="#door" x="150" y="280"/>
+  <use xlink:href="#win" x="73" y="218"/><use xlink:href="#win" x="227" y="218"/>
+ </g>
+ <!-- Clock tower -->
+ <g transform="translate(600)">
+  <rect x="53" y="92" width="194" height="190" rx="19"/>
+  <path d="M61 116H238V135H61Z" fill="#c4e6fa" stroke="none"/>
+  <path d="M25 113Q91 79 145 30Q215 84 275 113Z" fill="#51b6c9"/>
+  <path d="M25 109L95 78 140 33Q154 27 161 39L203 79 271 111Q211 105 158 71Q88 105 25 109Z" fill="white" stroke="#b5def6"/>
+  <use xlink:href="#spire"/>
+  <use xlink:href="#clock" x="150" y="148"/>
+  <path d="M54 258H247" stroke="#a2cee6" stroke-width="24"/>
+  <use xlink:href="#door" x="150" y="282"/>
+ </g>
+ <!-- Boat house -->
+ <g transform="translate(0 300)">
+  <use xlink:href="#cottage" fill="#f48670"/>
+  <path d="M21 139L150 34 279 139" stroke="#487caf" stroke-width="34" fill="none"/>
+  <path d="M21 131L150 26 279 131" stroke="#80c9f5" stroke-width="23" fill="none"/>
+  <circle cx="150" cy="125" r="30" fill="none" stroke="white" stroke-width="16"/>
+  <path d="M145 95H155M145 155H155M120 120V130M180 120V130" stroke="#ec5949" stroke-width="16"/>
+ </g>
+ <!-- Fish stall -->
+ <g transform="translate(300 300)">
+  <rect x="31" y="76" width="238" height="202" rx="14" fill="#ffc983" stroke="#c48553"/>
+  <rect x="48" y="83" width="204" height="120" rx="8" fill="#548ba4" stroke="none"/>
+  <path d="M32 45H268L291 113Q293 137 271 137H29Q7 137 9 113Z" fill="#fff6df" stroke="#dc9862"/>
+  <path d="M33 45H66L51 123Q28 152 9 122ZM100 45H132L130 122Q110 151 88 122ZM168 45H200L212 122Q190 151 170 122ZM234 45H267L291 122Q272 152 249 122Z" fill="#ff9267" stroke="none"/>
+  <path d="M38 46H262" stroke="#fff0cb" stroke-width="14"/>
+  <path d="M29 216H271V266Q271 279 258 279H42Q29 279 29 266Z" fill="#6ecdd0"/>
+  <path d="M31 211H269" stroke="#fff5d7" stroke-width="20"/>
+  <path d="M91 172Q126 127 185 167L213 148V195L185 181Q127 217 91 172Z" fill="#92deff" stroke="#347590"/>
+  <circle cx="118" cy="169" r="5" fill="#285471" stroke="none"/>
+  <path d="M91 247H209" stroke="#e8fdff" stroke-width="8"/>
+ </g>
+ <!-- Light house -->
+ <g transform="translate(600 300)">
+  <path d="M95 90H205L254 279H46Z" fill="url(#wall)"/>
+  <path d="M87 125H213L224 169H76ZM64 209H236L249 259H51Z" fill="#ff6a69" stroke="none"/>
+  <rect x="93" y="50" width="114" height="54" rx="14" fill="#ffdc78"/>
+  <path d="M123 57V98M177 57V98" stroke-width="6"/>
+  <path d="M62 59Q146-23 238 59Z" fill="#ff676d"/>
+  <path d="M62 104H238" stroke="#426991" stroke-width="16"/>
+  <use xlink:href="#door" x="150" y="279"/>
+ </g>
+ <!-- Tea house -->
+ <g transform="translate(0 600)">
+  <rect x="39" y="117" width="222" height="161" rx="12" fill="#ffe7bd" stroke="#ad6555"/>
+  <path d="M60 126V278M240 126V278M42 264H258" stroke="#cb655a" stroke-width="12"/>
+  <use xlink:href="#awning" x="150" y="124"/>
+  <use xlink:href="#awning" transform="translate(150 75) scale(.69 .86)"/>
+  <use xlink:href="#lamp" x="54" y="156"/><use xlink:href="#lamp" x="246" y="156"/>
+  <use xlink:href="#win" x="87" y="211"/><use xlink:href="#win" x="213" y="211"/>
+  <use xlink:href="#door" x="150" y="279"/>
+ </g>
+ <!-- Bell pavilion -->
+ <g transform="translate(300 600)">
+  <path d="M57 112V263M243 112V263" stroke="#c75159" stroke-width="25"/>
+  <path d="M63 112V263M249 112V263" stroke="#ff9174" stroke-width="8"/>
+  <rect x="25" y="254" width="250" height="28" rx="10" fill="#a6c7df"/>
+  <path d="M150 103V146" stroke="#754e50" stroke-width="14"/>
+  <circle cx="150" cy="220" r="14" fill="#db8b34" stroke="#925737"/>
+  <path d="M90 214Q103 201 105 164C111 117 189 117 195 164Q196 199 210 214Z" fill="#ffcc55" stroke="#cc802b"/>
+  <path d="M94 211H206M128 152L123 175" stroke="#fff2aa" stroke-width="9"/>
+  <use xlink:href="#awning" x="150" y="103"/>
+  <use xlink:href="#awning" transform="translate(150 60) scale(.61 .82)"/>
+ </g>
+ <!-- Observatory -->
+ <g transform="translate(600 600)">
+  <rect x="37" y="130" width="226" height="147" rx="13"/>
+  <path d="M25 138A125 107 0 0 1 275 138Z" fill="#7888ce" stroke="#526aaf"/>
+  <path d="M98 132Q100 55 150 34Q201 52 203 132" fill="#9aa7ea" stroke="#526aaf"/>
+  <path d="M29 137H272" stroke="#465991" stroke-width="16"/>
+  <g transform="translate(156 98) rotate(-29)">
+   <rect x="-12" y="-18" width="121" height="36" rx="11" fill="#ffcc68" stroke="#9e6a49"/>
+   <rect x="76" y="-29" width="33" height="58" rx="10" fill="#4a6699"/>
+   <ellipse cx="107" cy="0" rx="10" ry="24" fill="#9eedff"/>
+  </g>
+  <use xlink:href="#win" x="79" y="206"/><use xlink:href="#win" x="222" y="206"/>
+  <use xlink:href="#door" x="150" y="277"/>
+ </g>
+</g>
+</svg>
