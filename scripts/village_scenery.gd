@@ -1,121 +1,190 @@
 extends RefCounted
 
-# Silhouettes use the same illustration pixels as village_walk.gd. Their base
-# determines when a penguin passes from behind the scenery to the front.
-const BUILDINGS := [
-	[
-		[121,889, 172,853, 172,797, 204,793, 202,827, 243,807, 315,865, 367,901, 364,969, 318,969, 316,980, 131,980],
-		[929,551, 988,534, 989,527, 990,465, 1045,390, 1090,461, 1091,526, 1096,539, 1146,558, 1144,601, 1096,609, 981,607, 931,593],
-		[168,214, 180,182, 209,182, 209,154, 203,149, 246,65, 295,150, 288,158, 288,181, 330,200, 356,251, 353,287, 171,290]
-	],
-	[
-		[847,881, 877,868, 877,844, 919,815, 974,817, 975,797, 1004,798, 1015,887, 1037,942, 994,954, 856,950],
-		[117,454, 139,446, 140,420, 199,390, 257,421, 258,448, 279,465, 290,518, 119,527],
-		[970,222, 980,109, 973,105, 976,72, 1004,35, 1038,74, 1037,108, 1032,111, 1036,147, 1066,147, 1091,182, 1084,219, 1007,234]
-	],
-	[
-		[153,820, 183,785, 245,805, 305,780, 330,831, 305,837, 303,899, 313,920, 178,914, 172,854],
-		[953,440, 985,447, 1035,405, 1079,449, 1115,446, 1106,503, 1092,512, 1104,583, 967,591, 976,510, 952,491],
-		[524,143, 559,114, 573,55, 614,20, 652,31, 695,28, 700,72, 682,88, 696,117, 727,146, 716,188, 668,208, 577,205, 527,181]
-	]
-]
-# Reuse trees from the same painting to break up the open areas.
-const TREE_SHAPES := [
-	[89,682, 96,700, 108,710, 103,713, 115,731, 108,731, 130,758, 118,757, 141,784, 125,789, 127,807, 100,803, 100,830, 80,830, 80,802, 62,811, 69,801, 62,795, 68,785, 58,785, 66,771, 56,760, 69,750, 74,733, 68,732, 79,713, 74,709],
-	[960,545, 970,516, 949,508, 914,511, 912,501, 930,484, 964,487, 973,506, 970,480, 937,475, 934,465, 952,454, 967,459, 974,445, 1003,449, 1001,460, 1031,465, 1033,483, 1003,488, 981,504, 994,510, 1009,495, 1036,502, 1030,518, 989,515, 975,524, 977,546],
-	[343,366, 340,345, 314,341, 312,329, 332,319, 340,306, 358,305, 375,317, 373,327, 386,338, 373,344, 352,344, 349,367]
-]
-const ROOTS := [Vector2(90,830), Vector2(969,546), Vector2(346,367)]
+const DIR := "res://idea-demo/village/"
+const WORLD := Vector2(1254, 1254)
 const GROVES := [
-	[Vector2(451,934), Vector2(544,646), Vector2(716,540), Vector2(797,851), Vector2(392,545)],
-	[Vector2(734,911), Vector2(536,481), Vector2(699,631)],
-	[Vector2(565,960), Vector2(695,581), Vector2(486,532)]
+	[Vector2(166, 809), Vector2(558, 806), Vector2(772, 824), Vector2(646, 512), Vector2(380, 449), Vector2(855, 368), Vector2(270, 589)],
+	[Vector2(1073, 767), Vector2(582, 693), Vector2(448, 507), Vector2(772, 321), Vector2(305, 819), Vector2(421, 285)],
+	[Vector2(140, 751), Vector2(567, 743), Vector2(787, 831), Vector2(445, 394), Vector2(752, 365), Vector2(949, 710)]
 ]
-const HUB := Vector2(1045,457)
+# Landmark, bench, pier and play area all have their own ground anchors.
+const BENCH := [Vector2(222, 747), Vector2(944, 741), Vector2(243, 724)]
+const PIER := [Vector2(485, 987), Vector2(682, 899), Vector2(476, 935)]
+const PLAY := [Vector2(362, 714), Vector2(766, 712), Vector2(370, 705)]
+const HOUSE_WIDTHS := [[218, 158, 110], [191, 178, 136], [195, 179, 172]]
+const HOUSE_HEIGHTS := [[216, 212, 230], [185, 159, 213], [182, 182, 179]]
+const TRAILS := [
+	[Vector2(244, 1004), Vector2(390, 1015), Vector2(411, 860), Vector2(352, 664), Vector2(277, 471), Vector2(253, 311)],
+	[Vector2(919, 978), Vector2(850, 850), Vector2(744, 755), Vector2(604, 589), Vector2(446, 523), Vector2(204, 559)],
+	[Vector2(275, 955), Vector2(411, 960), Vector2(397, 794), Vector2(481, 612), Vector2(511, 390), Vector2(630, 229)]
+]
+const SIDE_TRAILS := [
+	[Vector2(352, 664), Vector2(657, 715), Vector2(847, 596), Vector2(1037, 635)],
+	[Vector2(604, 589), Vector2(713, 448), Vector2(894, 405), Vector2(1005, 256)],
+	[Vector2(481, 612), Vector2(676, 523), Vector2(818, 634), Vector2(1034, 623)]
+]
 
+var region: int
+var nature := _load("nature.png")
+var terrain := _load("terrain.png")
+var buildings := _load("buildings.png")
+var props := _load("props.png")
+var rotor := _load("sails.svg")
 var layers: Array[Dictionary] = []
+var solids: Array[Rect2] = []
+var pond := PackedVector2Array()
+var paths: Array[PackedVector2Array] = []
+var shore: PackedVector2Array
+var detail := PackedVector2Array()
+var garden: Array[Dictionary] = []
 
 
-func _init(region: int, art_size: Vector2) -> void:
+static func _load(file: String) -> Texture2D:
+	var image := Image.load_from_file(DIR + file)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func _add(sheet: Texture2D, cell: int, foot: Vector2, size: Vector2, base: Vector2, kind := "") -> void:
+	var src := Rect2(Vector2(cell % 3, cell / 3) * 418, Vector2(418, 418))
+	if sheet == props and cell == 3:
+		src = Rect2(10, 488, 397, 298)
+	var rect := Rect2(foot - Vector2(size.x / 2, size.y), size)
+	layers.append({"y": foot.y, "rect": rect, "texture": sheet, "src": src, "kind": kind})
+	if base != Vector2.ZERO:
+		solids.append(Rect2(foot - Vector2(base.x / 2, base.y - 3), base))
+
+
+func _plant(cell: int, point: Vector2, width: float) -> void:
+	garden.append({"src": Rect2(Vector2(cell % 3, cell / 3) * 418, Vector2(418, 418)),
+		"rect": Rect2(point - Vector2(width / 2, width * 0.85), Vector2(width, width * 0.9))})
+
+
+func build(index: int, doors: Array, boundary: PackedVector2Array) -> void:
+	region = index
+	shore = boundary
+	layers.clear()
+	solids.clear()
+	paths.clear()
+	pond.clear()
+	detail.clear()
+	garden.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 186 + index
 	for i in 3:
-		_add(BUILDINGS[region][i], art_size, Vector2.ZERO, region == 0 and i == 1)
-	_add(TREE_SHAPES[region], art_size, Vector2.ZERO)
+		var dims := Vector2(HOUSE_WIDTHS[index][i], HOUSE_HEIGHTS[index][i])
+		_add(buildings, index*3+i, doors[i] - Vector2(0, 12), dims,
+			Vector2(dims.x * 0.82, 45), "mill" if index == 0 and i == 1 else "house")
+	for tree: Vector2 in GROVES[index]:
+		_add(props, index, tree, Vector2(130, 161) if index == 0 else Vector2(143, 145), Vector2(27, 19))
+		_plant(index * 3, tree + Vector2(24, 8), 50)
+		_plant(index * 3 + 1, tree + Vector2(-16, 8), 42)
+	for i in shore.size():
+		var a := shore[i]
+		var b := shore[(i+1) % shore.size()]
+		var n := ceili(a.distance_to(b)/52.0)
+		for j in n:
+			var p := a.lerp(b, float(j)/n)
+			if index == 1 and p.x > 800 and p.y > 930:
+				continue
+			if index != 1 and j == 0 and i%2 == 0 and p.y < 990:
+				var root := p.move_toward(WORLD * 0.5, -26)
+				_add(props, index, root, Vector2(112, 138), Vector2.ZERO)
+			_plant(index * 3, p, rng.randf_range(40, 82))
+			_plant(index * 3 + rng.randi_range(1, 2), p.move_toward(WORLD * 0.5, 13), rng.randf_range(26, 48))
+	_add(props, 3, BENCH[index], Vector2(97, 65), Vector2(89, 18), "bench")
+	_add(props, [5, 7, 8][index], doors[0] + (Vector2(83, 6) if region == 1 else Vector2(-86, 24)), Vector2(59, 66), Vector2(27, 17))
+	_add(props, [6, 7, 8][index], doors[1] + Vector2(-91, 14), Vector2(73, 75), Vector2(38, 16))
+	_add(props, [6, 7, 8][index], doors[2] + Vector2(77, 20), Vector2(58, 64), Vector2(32, 16))
+	for i in 56:
+		var a := TAU * i / 56
+		pond.append(PIER[index] + Vector2(16, 30) + Vector2.from_angle(a) * Vector2(100, 79) * (1.0 + sin(5*a)*0.045))
+	for i in range(0,pond.size(),3):
+		if i < 34 or i > 47:
+			_plant(index * 3,pond[i],rng.randf_range(28, 47))
+			if i%2 == 0:
+				_plant(8,pond[i]+Vector2(5, 7),rng.randf_range(29, 50))
+	for points in [TRAILS[index], SIDE_TRAILS[index]]:
+		var curve := Curve2D.new()
+		for i in points.size():
+			var tangent: Vector2 = (points[mini(i+1, points.size()-1)] - points[maxi(0, i-1)]) / 6.0
+			curve.add_point(points[i], -tangent, tangent)
+		paths.append(curve.get_baked_points())
+	for i in 315:
+		var point := Vector2(rng.randf_range(0, WORLD.x), rng.randf_range(0, WORLD.y))
+		if Geometry2D.is_point_in_polygon(point, shore):
+			detail.append(point)
+			if i%4 == 0 and point.distance_to(PIER[index]) > 139 and not blocked(point):
+				var on_path := false
+				for route in paths:
+					for sample in route:
+						if point.distance_squared_to(sample) < 1400:
+							on_path = true
+							break
+				if not on_path:
+					_plant(index*3+rng.randi_range(1,2),point,rng.randf_range(15,34))
+
+
+func blocked(point: Vector2) -> bool:
+	for base in solids:
+		if base.has_point(point):
+			return true
+	var pier: Vector2 = PIER[region]
+	return Geometry2D.is_point_in_polygon(point, pond) and not Rect2(pier - Vector2(30, 90), Vector2(60, 105)).has_point(point)
+
+
+func _surface(c: CanvasItem, outline: PackedVector2Array, tile: int, tint: Color) -> void:
+	var uv := PackedVector2Array()
+	for p in outline:
+		uv.append(Vector2(tile % 2, tile / 2) * 0.5 + Vector2(0.004, 0.004) + p / WORLD * 0.492)
+	c.draw_polygon(outline, PackedColorArray([tint]), uv, terrain)
+
+
+func draw_ground(c: CanvasItem, clock: float, small := false) -> void:
+	c.draw_texture_rect_region(terrain, Rect2(Vector2.ZERO, WORLD), Rect2(630,630,620,620), Color("#90d1e7"))
+	var edge := shore.duplicate()
+	edge.append(shore[0])
+	c.draw_polyline(edge, Color("#edfff8"), 13, true)
+	c.draw_polyline(edge, Color("#7d695b"), 6, true)
+	_surface(c, shore, region, Color.WHITE)
+	for route in paths:
+		var tint: Color = [Color("#e9af69"), Color("#fff6ce"), Color("#e6ca9c")][region]
+		for width in [53, 46, 39, 32]:
+			c.draw_polyline(route, Color(tint, 0.24), width, true)
+			c.draw_circle(route[0], width*0.5, Color(tint, 0.18))
+			c.draw_circle(route[-1], width*0.5, Color(tint, 0.18))
+	if not small:
+		for p in detail:
+			c.draw_line(p, p + Vector2(4, -3), Color("#72512942"), 2, true)
+			c.draw_line(p + Vector2(4, 1), p + Vector2(8, -1), Color("#ffffffad"), 2, true)
+	var rim := pond.duplicate()
+	rim.append(pond[0])
+	c.draw_polyline(rim, Color("#8a7057"), 11, true)
+	c.draw_polyline(rim, Color("#e4ffff"), 7, true)
+	_surface(c, pond, 3, Color("#84caf2"))
+	if small:
+		return
+	for plant in garden:
+		c.draw_texture_rect_region(nature, plant.rect, plant.src)
+	var pier: Vector2 = PIER[region]
+	for i in 8:
+		var wave := pier + Vector2(-45 + i*18, 39 + sin(i*3.7)*26)
+		c.draw_line(wave, wave + Vector2(9 + sin(clock*2+i)*4, 0), Color("#ffffffaa"), 1.5, true)
 	if region == 1:
-		_add([232,254, 264,232, 245,222, 276,195, 316,181, 378,222,
-			353,238, 316,229, 293,272, 277,272, 282,249], art_size, Vector2.ZERO)
-	elif region == 2:
-		_add([260,500, 297,479, 306,452, 318,430, 332,454, 369,491,
-			333,489, 325,536, 304,538, 311,505], art_size, Vector2.ZERO)
-		_add([371,845, 411,810, 423,784, 462,823, 505,845, 457,853,
-			451,884, 422,894, 419,852], art_size, Vector2.ZERO)
-	for root: Vector2 in GROVES[region]:
-		_add(TREE_SHAPES[region], art_size, root - ROOTS[region])
+		c.draw_texture_rect_region(props, Rect2(855, 1002, 105, 132), Rect2(440,422,362,410))
+	c.draw_texture_rect_region(props, Rect2(pier-Vector2(41, 77), Vector2(82, 104)), Rect2(440,422,362,410))
+	for item in layers:
+		var foot := Vector2(item.rect.get_center().x, item.y)
+		var r: float = item.rect.size.x * 0.3
+		for width in [0.85, 1.12, 1.3]:
+			c.draw_circle(foot - Vector2(r * 0.58, 6), width * 9, Color("#172d4710"))
+			c.draw_circle(foot + Vector2(r * 0.58, -6), width * 9, Color("#172d4710"))
+			c.draw_line(foot-Vector2(r * 0.58,6), foot+Vector2(r * 0.58,-6), Color("#172d4710"), 18*width, true)
 
 
-func _add(coords: Array, art_size: Vector2, offset: Vector2, mill := false) -> void:
-	var points := PackedVector2Array()
-	var uv := PackedVector2Array()
-	var base := 0.0
-	for i in range(0, coords.size(), 2):
-		var point := Vector2(coords[i], coords[i+1])
-		points.append(point + offset)
-		uv.append(point / art_size)
-		base = maxf(base, point.y + offset.y)
-	layers.append({"y": base, "points": points, "uv": uv, "mill": mill})
-
-
-# Cover the original four blade tips with nearby snow before drawing the village.
-func clear_sails(canvas: CanvasItem, art: Texture2D) -> void:
-	for tip in [
-		[Vector2(968,406),Vector2(996,379),Vector2(1036,435),Vector2(1024,453)],
-		[Vector2(1092,385),Vector2(1120,412),Vector2(1066,453),Vector2(1050,438)],
-		[Vector2(964,503),Vector2(992,531),Vector2(1039,475),Vector2(1025,460)],
-		[Vector2(1089,534),Vector2(1117,506),Vector2(1062,460),Vector2(1048,477)]
-	]:
-		var source := []
-		for point: Vector2 in tip:
-			source.append(point - Vector2(420, 0))
-		_patch(canvas, art, tip, source)
-
-
-func draw_mill(canvas: CanvasItem, art: Texture2D, angle: float) -> void:
-	var wall := PackedVector2Array([Vector2(987,463),Vector2(1092,463),
-		Vector2(1096,528),Vector2(984,528)])
-	_patch(canvas, art, wall, [Vector2(1024,525),Vector2(1061,525),
-		Vector2(1058,549),Vector2(1026,549)])
-	canvas.draw_colored_polygon(PackedVector2Array([Vector2(987,466),Vector2(1029,466),
-		Vector2(992,528),Vector2(984,528)]), Color("#57304244"))
-	canvas.draw_texture_rect_region(art, Rect2(1035,499,20,25), Rect2(1035,499,20,25))
-	canvas.draw_line(Vector2(986, 466), Vector2(1094, 466), Color("#422d28"), 6)
-	canvas.draw_line(Vector2(985, 472), Vector2(1095, 472), Color("#63394480"), 8)
-	var roof := PackedVector2Array([Vector2(979,465), Vector2(1001,431),
-		Vector2(1084,431), Vector2(1104,465)])
-	_patch(canvas, art, roof, [Vector2(980,465), Vector2(992,448),
-		Vector2(1092,448), Vector2(1102,465)])
-	var cap := PackedVector2Array([Vector2(999,434), Vector2(1037,391),
-		Vector2(1053,391), Vector2(1087,434)])
-	_patch(canvas, art, cap, [Vector2(1031,425), Vector2(1037,391),
-		Vector2(1053,391), Vector2(1055,428)])
-	canvas.draw_line(Vector2(1034, 466), Vector2(1056, 466), Color("#704027"), 7)
-	for i in 4:
-		var axis := Vector2.from_angle(angle + i * PI * 0.5)
-		var cross := axis.orthogonal()
-		var corners := PackedVector2Array()
-		for p in [Vector2(19,-7),Vector2(87,-15),Vector2(87,15),Vector2(19,7)]:
-			corners.append(HUB + axis * p.x + cross * p.y)
-		canvas.draw_line(HUB, HUB + axis * 23, Color("#794023"), 7, true)
-		canvas.draw_line(HUB, HUB + axis * 23, Color("#ffc066"), 3, true)
-		_patch(canvas, art, corners, [Vector2(1055,439), Vector2(1093,389),
-			Vector2(1116,412), Vector2(1066,450)])
-		corners.append(corners[0])
-		canvas.draw_polyline(corners, Color("#89451c"), 2, true)
-	canvas.draw_circle(HUB, 9, Color("#713219"), true, -1, true)
-	canvas.draw_circle(HUB, 6, Color("#ffc554"), true, -1, true)
-	canvas.draw_circle(HUB, 3, Color("#713219"), true, -1, true)
-
-
-func _patch(canvas: CanvasItem, art: Texture2D, points: PackedVector2Array, source: Array) -> void:
-	var uv := PackedVector2Array()
-	for point: Vector2 in source:
-		uv.append(point / art.get_size())
-	canvas.draw_polygon(points, PackedColorArray([Color.WHITE]), uv, art)
+func draw_object(c: CanvasItem, item: Dictionary, clock: float, origin: Vector2, zoom: float) -> void:
+	c.draw_texture_rect_region(item.texture, item.rect, item.src)
+	if item.kind == "mill":
+		var hub: Vector2 = item.rect.position + item.rect.size * Vector2(0.5, 0.45)
+		c.draw_set_transform((hub-origin)*zoom, clock*0.71, Vector2.ONE*zoom)
+		c.draw_texture_rect(rotor, Rect2(-112,-112,224,224), false)

@@ -69,7 +69,7 @@ func run() -> void:
 			assert(walk.visits.has_section_key(walk.NAMES[region], walk.PLACES[region][i]))
 			assert(walk.residents.size() == 7 + i)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(walk.save_path))
-	print("Village: joystick, camera, 9 reachable doors, classic rounds and return OK")
+	print("Village: joystick, camera, fishing, bench, ball, 9 doors and classic rounds OK")
 	quit()
 
 
@@ -78,14 +78,28 @@ func check_village_life() -> void:
 	for i in 3:
 		var behind: Vector2 = walk.DOORS[walk.region][i] - Vector2(0, 90)
 		assert(walk.walkable(behind), str(behind))
-		assert(Geometry2D.is_point_in_polygon(behind, walk.scenery.layers[i].points))
+		var house: Dictionary = walk.scenery.layers[i]
+		assert(house.texture == walk.scenery.buildings and house.rect.has_point(behind))
+		assert(not walk.walkable(house.rect.end - Vector2(house.rect.size.x/2, 5)))
 	for tree in walk.Scenery.GROVES[walk.region]:
 		assert(not walk.walkable(tree))
-		assert(walk.walkable(tree - Vector2(0, 24)))
-	for frame in 160:
+		assert(walk.walkable(tree - Vector2(0, 24)), str(tree))
+	assert(walk.walkable(walk.hero))
+	var pier: Vector2 = walk.Scenery.PIER[walk.region]
+	assert(walk.walkable(pier) and not walk.walkable(pier + Vector2(50, 20)))
+	var activities := {}
+	var returned := {}
+	for frame in 340:
 		walk._wander(0.05)
 		for npc in walk.residents:
-			assert(walk.walkable(npc.pos))
+			assert(walk.walkable(npc.pos), str([walk.region, npc.action, npc.pos]))
+			if npc.active:
+				assert(npc.pos == npc.station and not npc.walking)
+				activities[npc.action] = true
+			elif npc.pos == npc.home and activities.has(npc.action):
+				returned[npc.action] = true
+		assert(walk.residents[2].active == walk.residents[3].active)
+	assert(returned.has_all(["fish", "rest", "play"]))
 	for npc in walk.residents:
 		assert(npc.phase > 6.0)
 

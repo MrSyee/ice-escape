@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <g stroke="#110f11" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Left foot carries the weight, right heel lifts. Mirror for the other step. -->
+  <g fill="#ffc264">
+   <path d="M51 201 Q24 214 33 230 Q36 236 45 232 Q45 245 62 242 Q76 239 93 218 L84 202Z"/>
+   <path d="M45 232 Q46 226 52 222" fill="none"/>
+   <path d="M169 203 Q175 223 198 224 Q211 225 211 216 Q222 221 226 211 Q232 197 209 184Z"/>
+   <path d="M211 216 Q209 210 204 208" fill="none"/>
+  </g>
+  <g fill="#ff4859">
+   <path d="M39 114 Q25 136 19 171 C16 194 35 185 48 161 L66 118Z"/>
+   <path d="M211 103 Q235 119 246 140 C259 167 226 153 212 141 L192 111Z"/>
+   <path d="M38 151 C38 81 65 21 126 20 C187 19 210 69 217 120 C226 177 223 205 183 214 Q135 222 78 217 C36 214 26 192 38 151Z"/>
+   <path d="M39 112 Q34 135 34 158 L64 142 L62 109 M209 103 L217 135 L185 133 L190 90" stroke="none"/>
+   <path d="M103 179 Q127 192 149 179 Q137 198 124 200 Q111 194 103 179Z" fill="#c52c43" stroke="none" opacity=".5"/>
+   <path d="M105 177 L125 189 L146 177" fill="none"/>
+  </g>
+  <ellipse cx="201" cy="205" rx="10" ry="8" fill="#fffaf2" stroke="none"/>
+ </g>
+</svg>

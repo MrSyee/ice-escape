@@ -1,0 +1,13 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" width="400" height="400">
+ <defs>
+  <g id="vane" stroke="#64361e" stroke-linejoin="round">
+   <path d="M-3 0V-96H3V0" fill="#db8f3a" stroke-width="2"/>
+   <path d="M-7 -22L-15 -93H15L7 -22Z" fill="#ffe7b7" stroke-width="3.5"/>
+   <path d="M0 -22V-94M-9 -39H9M-11 -57H11M-13 -75H13" stroke="#a15a28" stroke-width="2"/>
+   <path d="M-6 -23L-14 -92H14" fill="none" stroke="#ffc465" stroke-width="1.4"/>
+  </g>
+ </defs>
+ <use xlink:href="#vane"/><use xlink:href="#vane" transform="rotate(90)"/><use xlink:href="#vane" transform="rotate(180)"/><use xlink:href="#vane" transform="rotate(270)"/>
+ <circle r="10" fill="#ffc260" stroke="#64361e" stroke-width="3"/>
+ <circle r="4" fill="#71321e"/>
+</svg>

@@ -3,37 +3,26 @@ extends Control
 signal arrived(location: int)
 
 const Scenery := preload("res://scripts/village_scenery.gd")
-const FRIEND_BACK := [
-	preload("res://assets/characters/penguin-green-up.png"),
-	preload("res://assets/characters/penguin-blue-up.png"),
-	preload("res://assets/characters/penguin-yellow-up.png")
-]
-const HOMES := [
-	[Vector2(389,1043), Vector2(228,1050), Vector2(304,791), Vector2(860,618), Vector2(387,298), Vector2(667,608)],
-	[Vector2(787,942), Vector2(976,980), Vector2(687,866), Vector2(306,555), Vector2(1002,337), Vector2(614,519)],
-	[Vector2(238,998), Vector2(375,958), Vector2(325,748), Vector2(949,648), Vector2(621,283), Vector2(666,671)]
-]
-const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
-const HERO := preload("res://assets/characters/penguin-red.png")
-const BACK := preload("res://assets/characters/penguin-red-up.png")
-const FRIENDS := [
+const COATS := ["ff4859", "92d73f", "32a7ff", "ffd400"]
+const FACES := [
+	preload("res://assets/characters/penguin-red.png"),
 	preload("res://assets/characters/penguin-green.png"),
 	preload("res://assets/characters/penguin-blue.png"),
 	preload("res://assets/characters/penguin-yellow.png")
 ]
+const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
 const NAMES := ["눈꽃 마을", "노을 포구", "달빛 고개"]
 const PLACES := [
 	["빨간 우체국", "풍차 언덕", "숲속 시계탑"],
 	["돛단배 창고", "새벽 어시장", "노을 등대"],
 	["산길 찻집", "구름 종각", "별빛 천문대"]
 ]
-const ART := ["snow", "port", "pass"]
 const DOORS := [
 	[Vector2(243, 1000), Vector2(1037, 622), Vector2(253, 307)],
 	[Vector2(919, 966), Vector2(204, 547), Vector2(1005, 251)],
 	[Vector2(275, 945), Vector2(1034, 614), Vector2(630, 224)]
 ]
-const SPAWNS := [Vector2(307, 1067), Vector2(857, 993), Vector2(318, 1023)]
+const SPAWNS := [Vector2(338, 1045), Vector2(815, 960), Vector2(375, 984)]
 # Feet collide in illustration coordinates. The perimeter excludes water and dense forest.
 const EDGES := [
 	[
@@ -54,34 +43,19 @@ const EDGES := [
 		917,1010, 841,1064, 603,1170, 325,1057, 85,916, 157,769, 63,678
 	]
 ]
-# Building footprints, benches, trees and boulders. Flowers and bare ground stay walkable.
-const BLOCKS := [
-	[
-		Rect2(118, 924, 250, 60), Rect2(923, 552, 225, 57), Rect2(163, 240, 195, 52),
-		Rect2(297, 327, 70, 37), Rect2(935, 636, 63, 38), Rect2(562, 1060, 77, 44),
-		Rect2(699, 1050, 53, 55), Rect2(775, 166, 53, 66), Rect2(150, 973, 43, 54),
-		Rect2(293, 977, 63, 33), Rect2(651, 1090, 43, 38)],
-	[
-		Rect2(843, 902, 194, 51), Rect2(105, 485, 183, 48), Rect2(966, 194, 121, 41),
-		Rect2(268, 265, 193, 60), Rect2(781, 118, 183, 154), Rect2(858, 265, 111, 61),
-		Rect2(835, 535, 159, 46), Rect2(389, 707, 133, 62), Rect2(538, 1015, 94, 44)],
-	[
-		Rect2(150, 874, 183, 49), Rect2(951, 544, 170, 45), Rect2(523, 171, 207, 37),
-		Rect2(389, 877, 123, 53), Rect2(273, 520, 126, 25), Rect2(310, 360, 78, 43),
-		Rect2(845, 347, 84, 87), Rect2(787, 572, 97, 51), Rect2(892, 516, 60, 52),
-		Rect2(519, 415, 101, 34), Rect2(376, 622, 65, 33), Rect2(792, 960, 98, 49)]
-]
 const INK := Color("#19384a")
 const PAPER := Color("#fff6df")
 const STICK_RADIUS := 58.0
 const IDLE := -2
 var last_positions := SPAWNS.duplicate()
 var scenery: Scenery
+var backs: Array[Texture2D] = []
+var soles: Texture2D
+var activity_time := 0.0
 var residents: Array[Dictionary] = []
 var region := 0
 var hero: Vector2 = SPAWNS[0]
 var camera_center := hero
-var art: ImageTexture
 var perimeter: PackedVector2Array
 var stick_id := IDLE
 var stick := Vector2.ZERO
@@ -95,6 +69,15 @@ var save_path := "user://village-demo.cfg"
 
 
 func _ready() -> void:
+	scenery = Scenery.new()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var drawing := FileAccess.get_file_as_string(Scenery.DIR + "step.svg")
+	for color: String in COATS:
+		var image := Image.new()
+		image.load_svg_from_string(drawing.replace("ff4859", color))
+		image.generate_mipmaps()
+		backs.append(ImageTexture.create_from_image(image))
+	soles = Scenery._load("feet.svg")
 	visits.load(save_path)
 	_switch(0)
 
@@ -109,25 +92,30 @@ func _switch(index: int) -> void:
 	var edge: Array = EDGES[index]
 	for i in range(0, edge.size(), 2):
 		perimeter.append(Vector2(edge[i], edge[i + 1]))
-	var file := "res://idea-demo/village/%s-field.png" % ART[index]
-	var image := Image.load_from_file(file)
-	image.generate_mipmaps()
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art = ImageTexture.create_from_image(image)
-	scenery = Scenery.new(region, art.get_size())
+	scenery.build(region, DOORS[region], perimeter)
+	activity_time = 0.0
 	residents.clear()
-	for i in HOMES[region].size():
-		_add_resident(HOMES[region][i], i % 3)
+	var dock: Vector2 = Scenery.PIER[index]
+	var seat: Vector2 = Scenery.BENCH[index]
+	var lawn: Vector2 = Scenery.PLAY[index]
+	_add_resident(dock + Vector2(0, -99), 1, "fish", dock)
+	_add_resident(seat + Vector2(73, 18), 0, "rest", seat + Vector2(0, 3))
+	for side in [-1, 1]:
+		var end := lawn + Vector2(side * 54, 0)
+		_add_resident(end + Vector2(0, 64), 2 if side == -1 else 0, "play", end)
+	for i in [1, 2]:
+		_add_resident(DOORS[region][i] + Vector2(0, 62), i)
 	for i in 3:
 		if visits.has_section_key(NAMES[region], PLACES[region][i]):
 			_add_resident(DOORS[region][i], i)
 	facing_back = false
 
 
-func _add_resident(home: Vector2, color: int) -> void:
+func _add_resident(home: Vector2, color: int, action := "", station := Vector2.ZERO) -> void:
 	var phase := float(residents.size())
 	residents.append({"home": home, "pos": home, "goal": home, "wait": phase * 0.16,
-		"phase": phase, "color": color, "back": false, "y": home.y})
+		"phase": phase, "color": color, "back": false, "y": home.y, "action": action,
+		"station": station, "active": false, "walking": false, "timer": 0.0})
 
 
 func complete(index: int) -> void:
@@ -188,13 +176,7 @@ func _gui_input(event: InputEvent) -> void:
 func walkable(point: Vector2) -> bool:
 	if not Geometry2D.is_point_in_polygon(point, perimeter):
 		return false
-	for trunk: Vector2 in Scenery.GROVES[region]:
-		if point.distance_squared_to(trunk) < 15 * 15:
-			return false
-	for obstacle: Rect2 in BLOCKS[region]:
-		if obstacle.has_point(point):
-			return false
-	return true
+	return not scenery.blocked(point)
 
 
 func _clear_walk(start: Vector2, end: Vector2) -> bool:
@@ -206,7 +188,11 @@ func _clear_walk(start: Vector2, end: Vector2) -> bool:
 
 
 func _wander(delta: float) -> void:
+	activity_time += delta
 	for npc in residents:
+		if not npc.action.is_empty():
+			_activity(npc, delta)
+			continue
 		npc.wait -= delta
 		if npc.wait > 0:
 			continue
@@ -223,6 +209,7 @@ func _wander(delta: float) -> void:
 		if not walkable(next):
 			npc.goal = npc.pos
 			continue
+		npc.walking = next != npc.goal
 		npc.back = next.y < npc.pos.y
 		npc.phase += npc.pos.distance_to(next) * 0.21
 		npc.pos = next
@@ -230,6 +217,22 @@ func _wander(delta: float) -> void:
 		if next == npc.goal:
 			npc.wait = randf_range(0.6, 2.3)
 			npc.back = false
+
+
+func _activity(npc: Dictionary, delta: float) -> void:
+	# Each activity includes an approach, a stay, and a stroll back.
+	# Both players share the same clock so they throw and catch together.
+	var cycle: float = {"fish": 15.0, "rest": 13.0, "play": 11.0}[npc.action]
+	var elapsed := fmod(activity_time, cycle)
+	npc.goal = npc.station if elapsed < cycle - 3.0 else npc.home
+	var next: Vector2 = npc.pos.move_toward(npc.goal, delta * 62)
+	npc.walking = next != npc.pos
+	npc.phase += npc.pos.distance_to(next) * 0.22
+	npc.back = next.y < npc.pos.y
+	npc.pos = next
+	npc.y = next.y
+	npc.active = npc.pos == npc.station and not npc.walking
+	npc.timer = npc.timer + delta if npc.active else 0.0
 
 
 func _process(delta: float) -> void:
@@ -276,56 +279,101 @@ func _pill(center: Vector2, width: float, height: float, color: Color, title: St
 
 
 func _draw() -> void:
-	if not art:
+	if scenery == null:
 		return
-	var zoom := maxf(1.34, maxf(size.x, size.y) / art.get_width())
+	var zoom := maxf(1.15, maxf(size.x, size.y) / Scenery.WORLD.x)
 	var extent := size / zoom
-	var origin := (camera_center - extent * 0.5).clamp(Vector2.ZERO, art.get_size() - extent)
-	draw_texture_rect_region(art, Rect2(Vector2.ZERO, size), Rect2(origin, extent))
+	var origin := (camera_center - extent * 0.5).clamp(Vector2.ZERO, Scenery.WORLD - extent)
 	draw_set_transform(-origin * zoom, 0, Vector2.ONE * zoom)
-	if region == 0:
-		scenery.clear_sails(self, art)
-	for trunk: Vector2 in Scenery.GROVES[region]:
-		draw_set_transform((trunk - origin) * zoom, 0, Vector2(zoom, zoom * 0.32))
-		draw_circle(Vector2.ZERO, 32, Color("#17334c30"))
-	draw_set_transform(Vector2.ZERO)
-	for i in 3:
-		var door: Vector2 = (DOORS[region][i] - origin) * zoom
-		draw_arc(door, 22 + sin(bob * 3) * 2, 0, TAU, 36, PAPER, 3, true)
-	# Draw both scenery and walkers from back to front, based on their feet.
+	scenery.draw_ground(self, bob)
+	for point: Vector2 in DOORS[region]:
+		draw_arc(point, 19 + sin(bob * 3) * 2, 0, TAU, 36, PAPER, 3, true)
 	var items := scenery.layers + residents
 	items.append({"y": hero.y})
 	items.sort_custom(func(a, b): return a.y < b.y)
 	for item in items:
-		if item.has("points"):
+		if item.has("rect"):
 			draw_set_transform(-origin * zoom, 0, Vector2.ONE * zoom)
-			draw_polygon(item.points, PackedColorArray([Color.WHITE]), item.uv, art)
-			if item.mill:
-				scenery.draw_mill(self, art, bob * 0.71)
+			scenery.draw_object(self, item, bob, origin, zoom)
 		elif item.has("pos"):
-			var pose: Texture2D = FRIEND_BACK[item.color] if item.back else FRIENDS[item.color]
-			_draw_actor((item.pos - origin) * zoom, pose, 0.72, item.phase, item.wait <= 0)
+			var feet: Vector2 = (item.pos - origin) * zoom
+			var seated: bool = item.active and item.action == "rest"
+			if item.active and item.action == "play":
+				var receive: float = cos(item.timer * PI) * (1 if item.color == 2 else -1)
+				feet.y -= 10 * pow(maxf(0.0, receive), 10)
+			_draw_actor(feet, item.color + 1, 0.73, item.phase, item.walking, item.back, seated)
+			if item.active:
+				draw_set_transform(feet, 0, Vector2.ONE * zoom)
+				if item.action == "fish":
+					_fishing(item.timer)
+				elif seated:
+					var rise := fmod(item.timer * 12, 23)
+					draw_string(FONT, Vector2(14, -44-rise), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
+				elif item.action == "play" and item.color == 2:
+					_ball(item.timer)
 		else:
-			_draw_actor((hero - origin) * zoom, BACK if facing_back else HERO, 1.0, stride, moving)
+			_draw_actor((hero - origin) * zoom, 0, 1.0, stride, moving, facing_back)
 	draw_set_transform(Vector2.ZERO)
 	for i in 3:
 		var door: Vector2 = (DOORS[region][i] - origin) * zoom
 		var label: String = PLACES[region][i]
 		if visits.has_section_key(NAMES[region], label):
 			label = "✓ " + label
-		var height := 282 if region == 0 and i == 1 else 205
-		height = mini(height, int(DOORS[region][i].y) - 30)
-		_pill(door - Vector2(0, height * zoom), 126, 34, INK, label, 18, PAPER)
+		var height: float = Scenery.HOUSE_HEIGHTS[region][i] + 28
+		if i == 1 and region == 0:
+			height += 18
+		_pill(door - Vector2(0, minf(height, DOORS[region][i].y - 25) * zoom), 126, 34, INK, label, 18, PAPER)
 	_draw_hud()
 
 
-func _draw_actor(feet: Vector2, sprite: Texture2D, factor: float, phase: float, walking: bool) -> void:
-	draw_set_transform(feet, 0, Vector2(1, 0.32) * factor)
-	draw_circle(Vector2.ZERO, 24, Color("#1a344653"))
-	var sway := sin(phase) if walking else 0.0
-	draw_set_transform(feet, sway * 0.12, Vector2.ONE * factor)
-	var lift := absf(sway) * 5 if walking else sin(bob * 2 + phase) * 1.2
-	draw_texture_rect(sprite, Rect2(-34, -64 - lift, 68, 68), false)
+func _fishing(t: float) -> void:
+	var pull := maxf(0, sin(fmod(t, 4.5) * 2.2 - 6.7)) if fmod(t, 4.5) > 3.0 else 0.0
+	var tip := Vector2(61 - pull*19, -54 - pull*31)
+	var float_pos := Vector2(61 - pull*19, 47 + sin(t*5)*3 - pull*68)
+	draw_line(Vector2(13, -12), tip, Color("#58321c"), 4, true)
+	draw_line(Vector2(13, -12), tip, Color("#ffbe54"), 2, true)
+	draw_line(tip, float_pos, INK, 1, true)
+	draw_circle(float_pos, 4, Color("#eb523c"), true, -1, true)
+	if pull > 0.08:
+		draw_circle(float_pos + Vector2.DOWN*9, 7, Color("#ffb62d"))
+		draw_colored_polygon(PackedVector2Array([float_pos+Vector2(0,12), float_pos+Vector2(-6,22),
+			float_pos+Vector2(6,22)]), Color("#f47932"))
+		draw_circle(float_pos+Vector2(3,7), 1.5, INK)
+	else:
+		draw_arc(float_pos, 7 + fmod(t*12, 9), 0, TAU, 24, Color("#ffffffab"), 1.4, true)
+
+
+func _ball(t: float) -> void:
+	var f := pingpong(t, 1.0)
+	var p := Vector2(17 + 74*f, -22 - 165*f*(1-f))
+	draw_circle(p, 10, INK, true, -1, true)
+	draw_circle(p, 9, Color("#ff694f"), true, -1, true)
+	draw_arc(p+Vector2(-4,0), 6, -1.4, 1.4, 10, PAPER, 3, true)
+
+
+func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking: bool, back: bool, seated := false) -> void:
+	if not seated:
+		draw_set_transform(feet, 0, Vector2(1, 0.32) * factor)
+		draw_circle(Vector2.ZERO, 23, Color("#1a344653"))
+	var step := -1.0 if walking and sin(phase) < 0 else 1.0
+	var lift := 20.0 if seated else (absf(sin(phase))*4 if walking else sin(bob*2+phase)*1.2)
+	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
+	var rect := Rect2(-34, -64, 68, 68)
+	if back:
+		draw_texture_rect(backs[color], rect, false)
+	elif walking:
+		draw_texture_rect(soles, rect, false)
+		# Retain the original face and belly above the new alternating feet.
+		var body := PackedVector2Array([Vector2(0,0), Vector2(256,0), Vector2(256,195),
+			Vector2(205,205), Vector2(196,216), Vector2(177,223), Vector2(75,223),
+			Vector2(59,216), Vector2(48,206), Vector2(0,195)])
+		var uv := body.duplicate()
+		for i in body.size():
+			uv[i] /= 256.0
+			body[i] = rect.position + uv[i] * rect.size
+		draw_polygon(body, PackedColorArray([Color.WHITE]), uv, FACES[color])
+	else:
+		draw_texture_rect(FACES[color], rect, false)
 
 
 func _draw_hud() -> void:
@@ -333,8 +381,10 @@ func _draw_hud() -> void:
 	_pill(Vector2(92, 40), 156, 43, INK, "%s   %d / 3" % [NAMES[region], count], 19, PAPER)
 	var corner := Vector2(size.x - 121, 17)
 	draw_rect(Rect2(corner - Vector2(3, 3), Vector2(110, 110)), INK)
-	draw_texture_rect(art, Rect2(corner, Vector2(104, 104)), false)
-	var scale_map := 104.0 / art.get_width()
+	var scale_map := 104.0 / Scenery.WORLD.x
+	draw_set_transform(corner, 0, Vector2.ONE * scale_map)
+	scenery.draw_ground(self, bob, true)
+	draw_set_transform(Vector2.ZERO)
 	for i in 3:
 		var dest: Vector2 = corner + DOORS[region][i] * scale_map
 		draw_circle(dest, 6, INK)
