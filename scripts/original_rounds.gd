@@ -102,11 +102,14 @@ static func build(index: int) -> Dictionary:
 
 static func build_shape(entry: Dictionary, first := true) -> Dictionary:
 	var board := Board.new(entry.rows)
+	var pairs := {"A": [], "B": []}
 	var positions := PackedInt32Array()
 	var goal := -1
 	for cell: int in board.fixed_cells:
 		var row: String = entry.rows[cell >> 4]
 		var mark := row[cell % Board.SIZE]
+		if pairs.has(mark):
+			pairs[mark].append(cell)
 		if mark == "G":
 			goal = cell
 		elif mark.is_valid_int():
@@ -114,6 +117,10 @@ static func build_shape(entry: Dictionary, first := true) -> Dictionary:
 			if piece >= positions.size():
 				positions.resize(piece + 1)
 			positions[piece] = cell
+	for pair in pairs.values():
+		board.holes.append_array(PackedInt32Array(pair))
+	if entry.get("guard", false):
+		board.seal = board.holes[0]
 	board.targets[goal] = entry.piece
 	var puzzle := Solver.new().solve(board, positions, goal, entry.piece)
 	puzzle.goal_cell = goal

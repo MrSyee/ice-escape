@@ -79,7 +79,7 @@ func check_village_life() -> void:
 		var behind: Vector2 = walk.DOORS[walk.region][i] - Vector2(0, 90)
 		assert(walk.walkable(behind), str(behind))
 		var house: Dictionary = walk.scenery.layers[i]
-		assert(house.texture == walk.scenery.buildings and house.rect.has_point(behind))
+		assert(house.texture == (walk.scenery.winter if walk.region == 0 else walk.scenery.buildings) and house.rect.has_point(behind))
 		assert(not walk.walkable(house.rect.end - Vector2(house.rect.size.x/2, 5)))
 	for tree in walk.Scenery.GROVES[walk.region]:
 		assert(not walk.walkable(tree))

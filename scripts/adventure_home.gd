@@ -13,6 +13,7 @@ const ITEMS := [
 	["전나무", 30, 0, Vector2(107, 130)],
 ]
 var scores: Array = []
+var port_scores: Array = []
 var placed: Dictionary = {}
 var new_friends := 0
 var shopping := false
@@ -22,7 +23,7 @@ var countdown := 0.0
 
 
 func fish() -> int:
-	var balance := scores.size() * 10
+	var balance := (scores.size() + port_scores.size()) * 10
 	for i in placed:
 		balance -= ITEMS[i][1]
 	return balance
@@ -37,7 +38,7 @@ func refresh() -> void:
 		scenery._add(scenery.props, ITEMS[i][2], placed[i], ITEMS[i][3], Vector2.ZERO, "decoration")
 	for i in 3:
 		if scores.size() >= [1, 5, 10][i] and new_friends == i:
-			_add_resident(DOORS[0][i] + Vector2(0, 65), i)
+			_add_resident(DOORS[0][i] + Vector2(0, 65), 3 if i == 0 else i)
 			new_friends += 1
 	show()
 
@@ -122,8 +123,8 @@ func _draw_hud() -> void:
 			box.bg_color = Color("#ffe198") if choice == i else PAPER
 			box.set_corner_radius_all(16)
 			draw_style_box(box, Rect2(x-width/2+2,size.y-91,width-4,86))
-			var src := Rect2(Vector2(item[2] % 3, int(item[2]/3)) * 418, Vector2(418,418))
-			draw_texture_rect_region(scenery.props, Rect2(x-21,size.y-89,42,42),src)
+			var src := Scenery.cell_rect(Scenery.WINTER_PROPS[item[2]])
+			draw_texture_rect_region(scenery.winter, Rect2(x-21,size.y-89,42,42),src)
 			var price := "옮기기" if placed.has(i) else "%d마리" % item[1]
 			draw_multiline_string(FONT, Vector2(x-width/2,size.y-31), item[0]+"\n"+price, HORIZONTAL_ALIGNMENT_CENTER, width, 15, -1, INK)
 		var tip: String = "장식을 골라 주세요" if choice < 0 else ITEMS[choice][0] + " 놓을 눈밭을 눌러 주세요"
@@ -132,7 +133,7 @@ func _draw_hud() -> void:
 	else:
 		var progress := "눈꽃 마을   %d / 10" % scores.size()
 		if scores.size() == 10:
-			progress = "★  눈꽃 마을 완료"
+			progress = "노을 포구   %d / 10" % port_scores.size()
 		_pill(Vector2(size.x-100,40), 175, 46, PAPER, progress, 18, INK)
 		_pill(Vector2(size.x*0.135,size.y-48), size.x*0.24, 58, PAPER, "꾸미기", 20, INK)
 		_pill(Vector2(size.x*0.865,size.y-48), size.x*0.24, 58, PAPER, "모드", 20, INK)

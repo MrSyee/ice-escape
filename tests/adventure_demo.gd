@@ -28,28 +28,36 @@ func start() -> void:
 	assert(game.home.visible)
 
 
+func click_cell(cell: int) -> void:
+	var rect: Rect2 = game.view._board_rect()
+	var tile: float = rect.size.x / game.view.board.extent.x
+	var point: Vector2 = rect.position + game.view._cell_center(cell, tile)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = game.view.get_global_transform_with_canvas() * point
+		root.push_input(event, true)
+
+
 func solve(index: int) -> void:
 	assert(game.stage == index)
-	if index == 0:
-		while game.view.locked:
-			await process_frame
-		var rect: Rect2 = game.view._board_rect()
-		var tile: float = rect.size.x / game.view.board.extent.x
-		var goal: Vector2 = rect.position + game.view._cell_center(game.view.goal_cell, tile)
-		for down in [true, false]:
-			var event := InputEventMouseButton.new()
-			event.button_index = MOUSE_BUTTON_LEFT
-			event.pressed = down
-			event.position = game.view.get_global_transform_with_canvas() * goal
-			root.push_input(event, true)
-		assert(game.view.locked)
 	while not game.clear_result.visible:
 		if not game.view.locked:
 			assert(not game.remaining_solution.is_empty())
-			game.hint.pressed.emit()
+			var action: int = game.remaining_solution[0]
+			var piece := action >> 2
+			var dir := action % 4
+			if game.view.selected != piece:
+				click_cell(game.view.positions[piece])
+			var path: PackedInt32Array = game.view.board.trace(game.view.positions, piece, dir)
+			for cell in path:
+				assert(game.view.board.fixed_cells.has(cell))
+			click_cell(game.view._first_step(dir, path))
+			assert(game.view.locked, str([game.port, index, action]))
 		await process_frame
 	assert(game.moves == game.minimum)
-	assert(game.home.scores[index] == 3)
+	assert(game._scores()[index] == 3)
 	game.next_round.pressed.emit()
 	assert(game.map.visible)
 	await create_timer(0.9).timeout
@@ -60,6 +68,8 @@ func run() -> void:
 	await start()
 	tap(Vector2(240,750))
 	assert(game.map.visible)
+	tap(game.map.SWITCH.get_center())
+	assert(not game.port)
 	tap(game.map.STOPS[4])
 	assert(game.stage == -1 and game.map.selected == 0)
 	tap(game.map.START.get_center())
@@ -99,6 +109,26 @@ func run() -> void:
 		assert(game.home.scores.size() == i + 1)
 	tap(game.map.HOME.get_center())
 	assert(game.home.fish() == 90 and game.home.residents.size() == 9)
+	tap(Vector2(240,750))
+	assert(game.map.port and game.map.selected == 0)
+	tap(game.map.SWITCH.get_center())
+	assert(not game.port and game.map.selected == 9)
+	tap(game.map.SWITCH.get_center())
+	for i in 10:
+		tap(game.map.START.get_center())
+		assert(game.view.board.holes.size() == (2 if i < 6 else 4))
+		for hole in game.view.board.holes:
+			assert(game.view.board.walls[hole] == 0)
+		await solve(i)
+		assert(game.home.port_scores.size() == i + 1)
+	game.queue_free()
+	await process_frame
+	await start()
+	assert(game.port and game.home.fish() == 190 and game.home.placed[0] == moved)
+	assert(game.home.scores.size() == 10 and game.home.port_scores.size() == 10)
+	assert(game.home.profiles.size() == 5)
+	for profile in game.home.profiles:
+		assert(profile.get_size() == Vector2(512,256))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 10 wins, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 20 wins, fish, placement, reload and replay OK")
 	quit()

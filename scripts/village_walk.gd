@@ -5,12 +5,13 @@ signal arrived(location: int)
 @export var home_mode := false
 
 const Scenery := preload("res://scripts/village_scenery.gd")
-const COATS := ["ff4859", "92d73f", "32a7ff", "ffd400"]
+const COATS := ["ff4859", "92d73f", "32a7ff", "ffd400", "1b1a1a"]
 const FACES := [
 	preload("res://assets/characters/penguin-red.png"),
 	preload("res://assets/characters/penguin-green.png"),
 	preload("res://assets/characters/penguin-blue.png"),
-	preload("res://assets/characters/penguin-yellow.png")
+	preload("res://assets/characters/penguin-yellow.png"),
+	preload("res://assets/characters/penguin-black.png")
 ]
 const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
 const NAMES := ["눈꽃 마을", "노을 포구", "달빛 고개"]
@@ -51,6 +52,8 @@ const STICK_RADIUS := 58.0
 const IDLE := -2
 var last_positions := SPAWNS.duplicate()
 var scenery: Scenery
+var profiles: Array[Texture2D] = []
+var facing_side := 0
 var backs: Array[Texture2D] = []
 var fronts: Array[Texture2D] = []
 var soles: Texture2D
@@ -79,7 +82,12 @@ func _ready() -> void:
 		front.generate_mipmaps()
 		fronts.append(ImageTexture.create_from_image(front))
 	var drawing := FileAccess.get_file_as_string(Scenery.DIR + "step.svg")
+	var profile := FileAccess.get_file_as_string(Scenery.DIR + "profile-walk.svg")
 	for color: String in COATS:
+		var steps := Image.new()
+		steps.load_svg_from_string(profile.replace("ff4859", color))
+		steps.generate_mipmaps()
+		profiles.append(ImageTexture.create_from_image(steps))
 		var image := Image.new()
 		image.load_svg_from_string(drawing.replace("ff4859", color))
 		image.generate_mipmaps()
@@ -122,7 +130,7 @@ func _switch(index: int) -> void:
 func _add_resident(home: Vector2, color: int, action := "", station := Vector2.ZERO) -> void:
 	var phase := float(residents.size())
 	residents.append({"home": home, "pos": home, "goal": home, "wait": phase * 0.16,
-		"phase": phase, "color": color, "back": false, "y": home.y, "action": action,
+		"phase": phase, "color": color, "back": false, "side": 0, "y": home.y, "action": action,
 		"station": station, "active": false, "walking": false, "timer": 0.0})
 
 
@@ -195,6 +203,10 @@ func _clear_walk(start: Vector2, end: Vector2) -> bool:
 	return true
 
 
+static func _side(direction: Vector2) -> int:
+	return int(signf(direction.x)) if absf(direction.x) > absf(direction.y) else 0
+
+
 func _wander(delta: float) -> void:
 	activity_time += delta
 	for npc in residents:
@@ -218,6 +230,7 @@ func _wander(delta: float) -> void:
 			npc.goal = npc.pos
 			continue
 		npc.walking = next != npc.goal
+		npc.side = _side(next - npc.pos)
 		npc.back = next.y < npc.pos.y
 		npc.phase += npc.pos.distance_to(next) * 0.21
 		npc.pos = next
@@ -236,6 +249,7 @@ func _activity(npc: Dictionary, delta: float) -> void:
 	var next: Vector2 = npc.pos.move_toward(npc.goal, delta * 62)
 	npc.walking = next != npc.pos
 	npc.phase += npc.pos.distance_to(next) * 0.22
+	npc.side = _side(next - npc.pos)
 	npc.back = next.y < npc.pos.y
 	npc.pos = next
 	npc.y = next.y
@@ -264,6 +278,7 @@ func _process(delta: float) -> void:
 	moving = hero != before
 	if moving:
 		stride += hero.distance_to(before) * 0.08
+		facing_side = _side(hero - before)
 		facing_back = axis.y < -0.2
 	bob += delta
 	_wander(delta)
@@ -319,7 +334,7 @@ func _draw() -> void:
 			if item.active and item.action == "play":
 				var receive: float = cos(item.timer * PI) * (1 if item.color == 2 else -1)
 				feet.y -= 10 * pow(maxf(0.0, receive), 10)
-			_draw_actor(feet, item.color + 1, 0.73, item.phase, item.walking, item.back, seated)
+			_draw_actor(feet, item.color + 1, 0.73, item.phase, item.walking, item.back, seated, item.side)
 			if item.active:
 				draw_set_transform(feet, 0, Vector2.ONE * zoom)
 				if item.action == "fish":
@@ -330,7 +345,7 @@ func _draw() -> void:
 				elif item.action == "play" and item.color == 2:
 					_ball(item.timer)
 		else:
-			_draw_actor((hero - origin) * zoom, 0, 1.0, stride, moving, facing_back)
+			_draw_actor((hero - origin) * zoom, 0, 1.0, stride, moving, facing_back, false, facing_side)
 	draw_set_transform(Vector2.ZERO)
 	if home_mode:
 		_draw_hud()
@@ -372,7 +387,7 @@ func _ball(t: float) -> void:
 	draw_arc(p+Vector2(-4,0), 6, -1.4, 1.4, 10, PAPER, 3, true)
 
 
-func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking: bool, back: bool, seated := false) -> void:
+func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking: bool, back: bool, seated := false, side := 0) -> void:
 	if not seated:
 		draw_set_transform(feet, 0, Vector2(1, 0.32) * factor)
 		draw_circle(Vector2.ZERO, 23, Color("#3277ad52"), true, -1, true)
@@ -380,7 +395,11 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 	var lift := 20.0 if seated else (absf(sin(phase))*4 if walking else sin(bob*2+phase)*1.2)
 	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
 	var rect := Rect2(-34, -64, 68, 68)
-	if back:
+	if walking and side != 0:
+		draw_set_transform(feet - Vector2(0, lift), side * step * 0.04, Vector2(side,1) * factor)
+		var frame := 0 if step > 0 else 256
+		draw_texture_rect_region(profiles[color], rect, Rect2(frame,0,256,256))
+	elif back:
 		draw_texture_rect(backs[color], rect, false)
 	elif walking:
 		draw_texture_rect(soles, rect, false)

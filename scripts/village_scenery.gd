@@ -25,6 +25,10 @@ const SIDE_TRAILS := [
 ]
 
 var region: int
+var wharf := _load("wharf.png")
+var winter := _load("winter.png")
+var surfaces := _load("surfaces.png")
+const WINTER_PROPS := {0: 3, 2: 4, 3: 6, 5: 8, 6: 7, 8: 5}
 var nature := _load("polar-nature.svg")
 var terrain := _load("polar-terrain.svg")
 var buildings := _load("polar-buildings.svg")
@@ -41,12 +45,30 @@ var garden: Array[Dictionary] = []
 
 static func _load(file: String) -> Texture2D:
 	var image := Image.load_from_file(DIR + file)
+	if file in ["winter.png", "wharf.png"]:
+		# Keep soft sprite edges without the translucent matte in the atlas gutters.
+		image.convert(Image.FORMAT_RGBA8)
+		var rgba := image.get_data()
+		var cutoff := 100 if file == "wharf.png" else 35
+		for i in range(3, rgba.size(), 4):
+			rgba[i] = clampi((rgba[i] - cutoff) * 255 / (250 - cutoff), 0, 255)
+		image.set_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, rgba)
+		image.fix_alpha_edges()
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
 
+static func cell_rect(cell: int) -> Rect2:
+	return Rect2(Vector2(cell % 3, cell / 3) * 418, Vector2(418, 418))
+
+
 func _add(sheet: Texture2D, cell: int, foot: Vector2, size: Vector2, base: Vector2, kind := "") -> void:
-	var src := Rect2(Vector2(cell % 3, cell / 3) * 418, Vector2(418, 418))
+	if region == 0 and sheet == buildings:
+		sheet = winter
+	elif region == 0 and sheet == props and WINTER_PROPS.has(cell):
+		sheet = winter
+		cell = WINTER_PROPS[cell]
+	var src := cell_rect(cell)
 	if sheet == props and cell == 3:
 		src = Rect2(10, 488, 397, 298)
 	var rect := Rect2(foot - Vector2(size.x / 2, size.y), size)
@@ -56,7 +78,9 @@ func _add(sheet: Texture2D, cell: int, foot: Vector2, size: Vector2, base: Vecto
 
 
 func _plant(cell: int, point: Vector2, width: float) -> void:
-	garden.append({"src": Rect2(Vector2(cell % 3, cell / 3) * 418, Vector2(418, 418)),
+	if region == 0:
+		cell = 4 if cell == 8 else cell + 1
+	garden.append({"src": cell_rect(cell),
 		"rect": Rect2(point - Vector2(width / 2, width * 0.85), Vector2(width, width * 0.9))})
 
 
@@ -139,11 +163,11 @@ func _surface(c: CanvasItem, outline: PackedVector2Array, tile: int, tint: Color
 	var uv := PackedVector2Array()
 	for p in outline:
 		uv.append(Vector2(tile % 2, tile / 2) * 0.5 + Vector2(0.004, 0.004) + p / WORLD * 0.492)
-	c.draw_polygon(outline, PackedColorArray([tint]), uv, terrain)
+	c.draw_polygon(outline, PackedColorArray([tint]), uv, surfaces if region == 0 else terrain)
 
 
 func draw_ground(c: CanvasItem, clock: float, small := false) -> void:
-	c.draw_texture_rect_region(terrain, Rect2(Vector2.ZERO, WORLD), Rect2(630,630,620,620), Color("#ffffff"))
+	c.draw_texture_rect_region(surfaces if region == 0 else terrain, Rect2(Vector2.ZERO, WORLD), Rect2(630,630,620,620), Color("#ffffff"))
 	var edge := shore.duplicate()
 	edge.append(shore[0])
 	c.draw_polyline(edge, Color("#edfff8"), 13, true)
@@ -172,14 +196,18 @@ func draw_ground(c: CanvasItem, clock: float, small := false) -> void:
 	if small:
 		return
 	for plant in garden:
-		c.draw_texture_rect_region(nature, plant.rect, plant.src)
+		c.draw_texture_rect_region(wharf if region == 0 else nature, plant.rect, plant.src)
 	var pier: Vector2 = PIER[region]
 	for i in 8:
 		var wave := pier + Vector2(-45 + i*18, 39 + sin(i*3.7)*26)
 		c.draw_line(wave, wave + Vector2(9 + sin(clock*2+i)*4, 0), Color("#ffffffaa"), 1.5, true)
 	if region == 1:
 		c.draw_texture_rect_region(props, Rect2(855, 1002, 105, 132), Rect2(440,422,362,410))
-	c.draw_texture_rect_region(props, Rect2(pier-Vector2(41, 77), Vector2(82, 104)), Rect2(440,422,362,410))
+	var dock := Rect2(pier-Vector2(41, 77), Vector2(82, 104))
+	if region == 0:
+		c.draw_texture_rect_region(wharf, dock, Rect2(48, 18, 368, 400))
+	else:
+		c.draw_texture_rect_region(props, dock, Rect2(440,422,362,410))
 	for item in layers:
 		var foot := Vector2(item.rect.get_center().x, item.y)
 		var radii := Vector2(item.rect.size.x * 0.41, 10)

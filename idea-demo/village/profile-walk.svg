@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="256" viewBox="0 0 512 256">
+ <defs>
+  <g id="body" stroke="#110f11" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+   <path fill="#ff4859" d="M46 167C47 87 76 22 144 22C205 22 224 93 223 159C222 202 193 220 136 220Q67 220 48 192Q25 185 18 165Q35 174 46 167Z"/>
+   <path fill="white" stroke="none" d="M221 131Q227 192 192 207C165 222 126 220 98 215Q134 194 142 136C147 89 156 51 182 50Q213 50 221 131Z"/>
+   <ellipse cx="184" cy="87" rx="10" ry="14" fill="#110f11" stroke="none"/>
+   <ellipse cx="167" cy="111" rx="16" ry="10" fill="#ffd8e4" stroke="none"/>
+   <path d="M214 90Q226 85 242 103Q230 116 216 109Q208 105 214 90Z" fill="#ffc264"/>
+   <path d="M225 102Q233 104 241 103" fill="none"/>
+  </g>
+  <path id="foot" d="M-15 0Q-21 17 -7 20L32 20Q44 18 38 8Q37 1 16 -2L12 -12H-12Z" fill="#ffc264" stroke="#110f11" stroke-width="3.5"/>
+ </defs>
+ <g>
+  <use xlink:href="#foot" transform="translate(86 211) rotate(24)"/>
+  <use xlink:href="#foot" transform="translate(170 218) rotate(-13)"/>
+  <use xlink:href="#body"/>
+  <path d="M120 130C108 130 56 143 51 161C46 178 87 171 117 157" fill="#ff4859" stroke="#110f11" stroke-width="3.5" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(256 0)">
+  <use xlink:href="#foot" transform="translate(149 208) rotate(-24)"/>
+  <use xlink:href="#foot" transform="translate(114 222)"/>
+  <use xlink:href="#body" y="-4"/>
+  <path d="M109 124C94 139 101 184 117 190C133 194 137 158 129 139" fill="#ff4859" stroke="#110f11" stroke-width="3.5" stroke-linecap="round"/>
+ </g>
+</svg>

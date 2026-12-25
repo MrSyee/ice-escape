@@ -1,6 +1,9 @@
 extends "res://scripts/game.gd"
 
 const World := preload("res://scripts/snow_village.gd")
+const Port := preload("res://scripts/sunset_port.gd")
+var port := false
+var sunset := preload("res://scripts/village_scenery.gd")._load("sunset.png")
 var progress_path := "user://adventure-demo.cfg"
 var stage := -1
 var unlocked := false
@@ -19,11 +22,14 @@ func _ready() -> void:
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
 		home.scores = config.get_value(World.NAME, "stars", [])
+		home.port_scores = config.get_value(Port.NAME, "stars", [])
+		port = home.scores.size() == 10 and config.get_value("home", "port", true)
 		home.placed = config.get_value("home", "decorations", {})
 	home.changed.connect(_save_progress)
 	home.adventure.connect(_show_map)
 	home.modes.connect(_show_modes)
 	map.enter_stage.connect(_play_stage)
+	map.change_region.connect(_switch_region)
 	map.go_home.connect(_open_main_menu)
 	var back := Button.new()
 	back.text = "내 마을로"
@@ -40,6 +46,8 @@ func _fit_snow() -> void:
 func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.set_value(World.NAME, "stars", home.scores)
+	config.set_value(Port.NAME, "stars", home.port_scores)
+	config.set_value("home", "port", port)
 	config.set_value("home", "decorations", home.placed)
 	if config.save(progress_path) != OK:
 		push_error("모험 기록을 저장할 수 없어요.")
@@ -58,14 +66,25 @@ func _show_modes() -> void:
 	_show_classic_menu(false)
 
 
+func _switch_region() -> void:
+	if home.scores.size() == 10:
+		port = not port
+		_save_progress()
+		_show_map()
+
+
+func _scores() -> Array:
+	return home.port_scores if port else home.scores
+
+
 func _show_map() -> void:
 	home.hide()
-	map.open(home.scores, unlocked)
+	map.open(_scores(), unlocked, port, home.scores.size() == 10)
 	unlocked = false
 
 
 func _play_stage(index: int) -> void:
-	if index < 0 or index > home.scores.size() or index >= World.STAGES.size():
+	if index < 0 or index > _scores().size() or index >= World.STAGES.size():
 		return
 	_save_classic()
 	stage = index
@@ -73,14 +92,15 @@ func _play_stage(index: int) -> void:
 	board_number = 0
 	view.show_goal_candidates = false
 	map.hide()
-	$Sky.texture = World.BACKGROUND
-	$Snow.show()
-	$Snow.emitting = true
-	$SkyTint.color = Color(World.STAGES[index][3])
+	$Sky.texture = sunset if port else World.BACKGROUND
+	$Snow.visible = not port
+	$Snow.emitting = not port
+	$SkyTint.color = Color.TRANSPARENT if port else Color(World.STAGES[index][3])
+	view.harbor_ice = home.scenery.surfaces if port else null
 	%Menu.text = "지도"
-	question.text = "눈꽃 마을 지도로 돌아갈까요?"
+	question.text = (Port.NAME if port else World.NAME) + " 지도로 돌아갈까요?"
 	_show_game()
-	var round_data := World.puzzle(index)
+	var round_data := Port.puzzle(index) if port else World.puzzle(index)
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -89,7 +109,7 @@ func _refresh_round_hud() -> void:
 	super()
 	if stage >= 0:
 		%Round.text = "%d / 10" % (stage + 1)
-		%Goal.text = World.STAGES[stage][0]
+		%Goal.text = (Port.STAGES if port else World.STAGES)[stage][0]
 
 
 func _show_clear_result() -> void:
@@ -97,23 +117,27 @@ func _show_clear_result() -> void:
 	if stage < 0:
 		return
 	var earned := 3 if moves <= minimum else (2 if moves <= minimum + 5 else 1)
-	if stage == home.scores.size():
-		home.scores.append(earned)
+	if stage == _scores().size():
+		_scores().append(earned)
 		unlocked = true
-		if stage in [0, 4, 9]:
+		if not port and stage in [0, 4, 9]:
 			home.message("새 친구가 마을에 왔어요!")
-		%ClearCounts.text += "\n물고기 +10   ·   " + ("시계탑의 종이 울렸어요!" if stage == 9 else "다음 길이 열렸어요!")
+		%ClearCounts.text += "\n물고기 +10   ·   " + ("다음 길이 열렸어요!" if stage < 9 else ("등대가 켜졌어요!" if port else "노을 포구가 열렸어요!"))
 	else:
-		home.scores[stage] = maxi(home.scores[stage], earned)
-		%ClearCounts.text += "\n최고 기록  " + "★".repeat(home.scores[stage])
+		_scores()[stage] = maxi(_scores()[stage], earned)
+		%ClearCounts.text += "\n최고 기록  " + "★".repeat(_scores()[stage])
 	_save_progress()
-	next_round.text = "지도로"
+	next_round.text = "노을 포구로" if stage == 9 and not port else "지도로"
 
 
 func _advance_round() -> void:
 	if stage < 0:
 		super()
 		return
+	if stage == 9 and not port:
+		port = true
+		unlocked = false
+		_save_progress()
 	_hide_clear_result()
 	_return_to_menu()
 
@@ -127,6 +151,7 @@ func _return_to_menu() -> void:
 	stage = -1
 	%Menu.text = "메뉴"
 	question.text = "메인 메뉴로 돌아갈까요?"
+	view.harbor_ice = null
 	$Sky.texture = lake
 	$Snow.hide()
 	$Snow.emitting = false
