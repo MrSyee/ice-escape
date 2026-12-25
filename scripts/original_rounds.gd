@@ -97,7 +97,10 @@ static func ranked_round(key: int) -> Dictionary:
 
 
 static func build(index: int) -> Dictionary:
-	var entry: Dictionary = ROUNDS[index]
+	return build_shape(ROUNDS[index], index == 0)
+
+
+static func build_shape(entry: Dictionary, first := true) -> Dictionary:
 	var board := Board.new(entry.rows)
 	var positions := PackedInt32Array()
 	var goal := -1
@@ -115,4 +118,4 @@ static func build(index: int) -> Dictionary:
 	var puzzle := Solver.new().solve(board, positions, goal, entry.piece)
 	puzzle.goal_cell = goal
 	puzzle.goal_piece = entry.piece
-	return {"board": board, "positions": positions, "puzzle": puzzle, "new": index == 0}
+	return {"board": board, "positions": positions, "puzzle": puzzle, "new": first}

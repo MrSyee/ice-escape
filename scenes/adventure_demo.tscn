@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game.tscn" id="game"]
+[ext_resource type="Script" path="res://scripts/adventure_demo.gd" id="demo"]
+[ext_resource type="Script" path="res://scripts/adventure_home.gd" id="walk"]
+[ext_resource type="Script" path="res://scripts/adventure_map.gd" id="map"]
+
+[node name="AdventureDemo" instance=ExtResource("game")]
+script = ExtResource("demo")
+
+[node name="Home" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("walk")
+home_mode = true
+
+[node name="Map" type="Control" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("map")
+
+[node name="Snow" type="CPUParticles2D" parent="."]
+visible = false
+emitting = false
+amount = 85
+lifetime = 10.0
+preprocess = 9.0
+emission_shape = 3
+emission_rect_extents = Vector2(450, 120)
+direction = Vector2(-0.18, 1)
+spread = 9.0
+gravity = Vector2(0, 1)
+initial_velocity_min = 58.0
+initial_velocity_max = 107.0
+scale_amount_min = 1.5
+scale_amount_max = 4.5
+color = Color(1, 1, 1, 0.72)

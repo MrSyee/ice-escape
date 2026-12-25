@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="1600" viewBox="0 0 480 800">
+<defs>
+ <linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#6fbff2"/><stop offset=".52" stop-color="#74dbf6"/><stop offset="1" stop-color="#46afe4"/></linearGradient>
+ <linearGradient id="ice" x2=".15" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#ddf5ff"/></linearGradient>
+ <path id="land" d="M48 596Q3 576 32 524Q-2 470 49 432Q78 406 159 418L214 401Q176 352 102 369Q39 384 49 332Q4 289 44 253Q19 208 60 189Q88 137 169 171Q173 127 228 124Q263 86 326 117Q416 99 421 160Q471 183 439 218Q457 276 385 275L289 255Q242 279 308 304Q415 270 441 331Q481 363 442 403Q450 459 369 459L288 459Q261 488 319 505Q428 473 445 543Q479 597 416 612Q381 662 299 631Q219 602 177 639Q77 674 48 596Z"/>
+ <g id="floe"><path d="M0 5L16 -4L56 0L68 11L58 25L12 23Z" fill="#80cef1"/><path d="M0 5L16 -7L56 -4L68 6L51 16L13 14Z" fill="#f5ffff"/></g>
+</defs>
+<rect width="480" height="800" fill="url(#sea)"/>
+<g stroke-linecap="round" fill="none">
+ <use xlink:href="#land" y="14" stroke="#b5f4ff" stroke-width="12"/>
+ <use xlink:href="#land" y="10" stroke="#6bb5e6" stroke-width="11"/>
+ <use xlink:href="#land" y="6" stroke="#abe2ff" stroke-width="10"/>
+ <use xlink:href="#land" fill="url(#ice)" stroke="white" stroke-width="6"/>
+ <path d="M69 537Q40 467 127 467T274 423M154 312Q81 323 100 251T206 211M293 383Q379 406 383 355" stroke="#ccecff" stroke-width="22"/>
+ <path d="M5 170h40M19 178h10M401 298h76M423 305h28M15 410h26M181 384h15M345 481h38M282 291h11M440 478h25M15 648h47M220 656h44" stroke="#d5fbff" stroke-width="3"/>
+</g>
+<use xlink:href="#floe" transform="translate(353 287) scale(.56)"/>
+<use xlink:href="#floe" transform="translate(4 391) scale(.66)"/>
+<use xlink:href="#floe" transform="translate(378 477) scale(.48)"/>
+<use xlink:href="#floe" transform="translate(357 651) scale(.84)"/>
+</svg>

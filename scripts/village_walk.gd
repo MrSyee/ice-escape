@@ -2,6 +2,8 @@ extends Control
 
 signal arrived(location: int)
 
+@export var home_mode := false
+
 const Scenery := preload("res://scripts/village_scenery.gd")
 const COATS := ["ff4859", "92d73f", "32a7ff", "ffd400"]
 const FACES := [
@@ -83,7 +85,8 @@ func _ready() -> void:
 		image.generate_mipmaps()
 		backs.append(ImageTexture.create_from_image(image))
 	soles = Scenery._load("feet.svg")
-	visits.load(save_path)
+	if not home_mode:
+		visits.load(save_path)
 	_switch(0)
 
 
@@ -165,7 +168,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		if stick_id != IDLE:
 			return
-		if event.position.y > size.y - 62:
+		if not home_mode and event.position.y > size.y - 62:
 			_switch(clampi(int(event.position.x / size.x * 3), 0, 2))
 			return
 		if event.position.distance_to(_pad()) > 94:
@@ -266,6 +269,8 @@ func _process(delta: float) -> void:
 	_wander(delta)
 	camera_center = camera_center.lerp(hero, 1.0 - exp(-delta * 8.5))
 	queue_redraw()
+	if home_mode:
+		return
 	for i in 3:
 		if hero.distance_to(DOORS[region][i]) < 31:
 			_release()
@@ -283,16 +288,24 @@ func _pill(center: Vector2, width: float, height: float, color: Color, title: St
 		HORIZONTAL_ALIGNMENT_CENTER, width, font_size, tint)
 
 
-func _draw() -> void:
-	if scenery == null:
-		return
+func world_transform() -> Transform2D:
 	var zoom := maxf(1.15, maxf(size.x, size.y) / Scenery.WORLD.x)
 	var extent := size / zoom
 	var origin := (camera_center - extent * 0.5).clamp(Vector2.ZERO, Scenery.WORLD - extent)
-	draw_set_transform(-origin * zoom, 0, Vector2.ONE * zoom)
+	return Transform2D(0, Vector2.ONE * zoom, 0, -origin * zoom)
+
+
+func _draw() -> void:
+	if scenery == null:
+		return
+	var transform := world_transform()
+	var zoom := transform.x.x
+	var origin := -transform.origin / zoom
+	draw_set_transform_matrix(transform)
 	scenery.draw_ground(self, bob)
-	for point: Vector2 in DOORS[region]:
-		draw_arc(point, 19 + sin(bob * 3) * 2, 0, TAU, 36, PAPER, 3, true)
+	if not home_mode:
+		for point: Vector2 in DOORS[region]:
+			draw_arc(point, 19 + sin(bob * 3) * 2, 0, TAU, 36, PAPER, 3, true)
 	var items := scenery.layers + residents
 	items.append({"y": hero.y})
 	items.sort_custom(func(a, b): return a.y < b.y)
@@ -319,6 +332,9 @@ func _draw() -> void:
 		else:
 			_draw_actor((hero - origin) * zoom, 0, 1.0, stride, moving, facing_back)
 	draw_set_transform(Vector2.ZERO)
+	if home_mode:
+		_draw_hud()
+		return
 	for i in 3:
 		var door: Vector2 = (DOORS[region][i] - origin) * zoom
 		var label: String = PLACES[region][i]
@@ -397,11 +413,15 @@ func _draw_hud() -> void:
 	var pin := corner + hero * scale_map
 	draw_circle(pin, 6, Color.WHITE)
 	draw_circle(pin, 4.5, Color("#f33746"))
-	draw_circle(_pad(), STICK_RADIUS + 10, Color("#16314965"))
-	draw_arc(_pad(), STICK_RADIUS + 10, 0, TAU, 64, Color("#ffffffb8"), 2, true)
-	draw_circle(_pad() + stick * STICK_RADIUS, 29, Color("#fff9e8ed"))
-	draw_circle(_pad() + stick * STICK_RADIUS, 22, Color("#b7d5da"))
+	_draw_pad()
 	for i in 3:
 		var width := size.x / 3
 		_pill(Vector2(width * (i + 0.5), size.y - 35), width - 10, 46,
 			INK if region == i else PAPER, NAMES[i], 19, PAPER if region == i else INK)
+
+
+func _draw_pad() -> void:
+	draw_circle(_pad(), STICK_RADIUS + 10, Color("#16314965"))
+	draw_arc(_pad(), STICK_RADIUS + 10, 0, TAU, 64, Color("#ffffffb8"), 2, true)
+	draw_circle(_pad() + stick * STICK_RADIUS, 29, Color("#fff9e8ed"))
+	draw_circle(_pad() + stick * STICK_RADIUS, 22, Color("#b7d5da"))
