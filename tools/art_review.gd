@@ -39,10 +39,12 @@ class ReviewHome extends "res://scripts/adventure_home.gd":
 			return
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#e4f6ff"))
 		for i in COATS.size():
-			var feet := Vector2(48 + 96*i, 144)
-			_draw_actor(feet, i, 1.3, 0, false, false)
+			var feet := Vector2(48 + 96*i, 90)
+			_draw_actor(feet, i, 1.2, 0, false, false)
 			for j in 4:
-				_draw_actor(feet + Vector2(0,135*(j+1)), i, 1.3, PI*(0.5+j), true, false, false, -1 if j < 2 else 1)
+				_draw_actor(feet + Vector2(0,98*(j+1)), i, 1.2, PI*(0.5+j), true, false, false, -1 if j < 2 else 1)
+			for j in 3:
+				_draw_actor(feet + Vector2(0,98*(j+5)), i, 1.2, PI*(0.5+j), j < 2, true)
 
 
 	func _draw_hud() -> void:
@@ -153,7 +155,7 @@ func run() -> void:
 	map.hide()
 	home.show()
 	home.pose_sheet = true
-	await capture("profiles","정면 · 왼쪽 두 걸음 · 오른쪽 두 걸음")
+	await capture("profiles","정면 · 왼쪽 두 걸음 · 오른쪽 두 걸음 · 뒤에서 본 걷기 두 장과 정지")
 	home.pose_sheet = false
 	for i in home.ITEMS.size():
 		var item: Array = home.ITEMS[i]

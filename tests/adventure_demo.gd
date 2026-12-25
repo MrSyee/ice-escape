@@ -126,9 +126,15 @@ func run() -> void:
 	await start()
 	assert(game.port and game.home.fish() == 190 and game.home.placed[0] == moved)
 	assert(game.home.scores.size() == 10 and game.home.port_scores.size() == 10)
-	assert(game.home.profiles.size() == 5)
-	for profile in game.home.profiles:
-		assert(profile.get_size() == Vector2(512,256))
+	for sheets in [game.home.profiles, game.home.backs]:
+		assert(sheets.size() == 5)
+		for sheet in sheets:
+			assert(sheet.get_size() == Vector2(512,256))
+			var pixels: Image = sheet.get_image()
+			var first := pixels.get_region(Rect2i(0,0,256,256))
+			var second := pixels.get_region(Rect2i(256,0,256,256))
+			assert(first.get_used_rect().has_area() and second.get_used_rect().has_area())
+			assert(first.get_data() != second.get_data())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Adventure: title, locks, 20 wins, fish, placement, reload and replay OK")
 	quit()

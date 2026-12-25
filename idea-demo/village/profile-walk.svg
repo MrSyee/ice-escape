@@ -1,31 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="256" viewBox="0 0 512 256">
  <defs>
-  <ellipse id="face0" cx="184" cy="87" rx="10" ry="14" fill="#110f11" stroke="none"/>
-  <path id="face1" d="M172 91Q179 83 195 85" stroke-width="9" fill="none"/>
-  <g id="face2"><use xlink:href="#eye"/><path d="M166 59L195 72" stroke-width="6"/></g>
-  <g id="face3"><use xlink:href="#eye"/><path d="M173 69L179 77M182 66L185 76" stroke-width="5"/></g>
-  <g id="face4"><use xlink:href="#eye"/><ellipse cx="186" cy="86" rx="4" ry="7" fill="white" stroke="none"/></g>
-  <ellipse id="eye" cx="184" cy="87" rx="10" ry="14" fill="#110f11" stroke="none"/>
-  <g id="body" stroke="#110f11" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-   <path fill="#ff4859" d="M46 167C47 87 76 22 144 22C205 22 224 93 223 159C222 202 193 220 136 220Q67 220 48 192Q25 185 18 165Q35 174 46 167Z"/>
-   <path fill="white" stroke="none" d="M221 131Q227 192 192 207C165 222 126 220 98 215Q134 194 142 136C147 89 156 51 182 50Q213 50 221 131Z"/>
-   <use xlink:href="#face0"/>
-   <ellipse cx="167" cy="111" rx="16" ry="10" fill="#ffd8e4" stroke="none"/>
-   <path d="M214 90Q226 85 242 103Q230 116 216 109Q208 105 214 90Z" fill="#ffc264"/>
-   <path d="M225 102Q233 104 241 103" fill="none"/>
+  <radialGradient id="blush"><stop stop-color="#ffc7db"/><stop offset=".75" stop-color="#ffdbeb"/><stop offset="1" stop-color="#ffdbeb" stop-opacity="0"/></radialGradient>
+  <ellipse id="face0" cx="188" cy="79" rx="8" ry="10" transform="rotate(12 188 79)" fill="#080707" stroke="none"/>
+  <path id="face1" d="M178 79Q187 75 196 80" stroke-width="6" fill="none"/>
+  <g id="face2"><use xlink:href="#face0"/><path d="M171 58L193 67" stroke-width="5"/></g>
+  <g id="face3"><use xlink:href="#face0"/><path d="M181 66L185 72M189 65L190 72" stroke-width="4"/></g>
+  <g id="face4"><use xlink:href="#face0"/><ellipse cx="189" cy="78" rx="3.4" ry="5.7" fill="#fcfbf9" stroke="none"/></g>
+  <g id="body" stroke-linejoin="round" stroke-linecap="round" stroke="#09080a" stroke-width="3.6">
+   <path fill="#ff4859" d="M37 166C40 90 73 22 137 22C184 22 209 51 217 94Q220 110 219 117C230 135 236 161 230 184C224 214 193 220 140 221Q71 224 48 203Q22 199 15 177Q27 181 37 177Z"/>
+   <path fill="#fcfbf9" stroke="none" d="M215 117C215 95 209 63 197 53C178 36 159 46 149 69Q136 100 151 108C132 115 114 138 107 164C94 205 124 214 162 212C207 212 222 199 226 178Q230 146 215 117Z"/>
+   <ellipse cx="167" cy="96" rx="16" ry="12" fill="url(#blush)" stroke="none"/>
+   <use xlink:href="#expression"/>
+   <path d="M210 79C221 73 236 80 241 89Q244 96 228 99C216 102 202 97 205 87Q206 82 210 79Z" fill="#ffc264"/>
+   <path d="M220 89Q228 93 240 90" fill="none" stroke-width="3"/>
   </g>
-  <path id="foot" d="M-15 0Q-21 17 -7 20L32 20Q44 18 38 8Q37 1 16 -2L12 -12H-12Z" fill="#ffc264" stroke="#110f11" stroke-width="3.5"/>
  </defs>
- <g>
-  <use xlink:href="#foot" transform="translate(86 211) rotate(24)"/>
-  <use xlink:href="#foot" transform="translate(170 218) rotate(-13)"/>
+ <g stroke="#09080a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="#ffc264">
+  <path d="M85 198C76 199 55 211 54 221Q53 232 67 229Q72 239 89 230L107 212Z"/>
+  <path d="M67 229Q67 224 71 221" fill="none"/>
+  <path d="M144 210Q145 237 161 238Q184 240 200 229Q211 221 202 216Q206 203 182 205Z"/>
+  <path d="M202 216Q198 217 194 220" fill="none"/>
   <use xlink:href="#body"/>
-  <path d="M120 130C108 130 56 143 51 161C46 178 87 171 117 157" fill="#ff4859" stroke="#110f11" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M107 121C80 123 37 141 30 159C25 176 71 168 96 156" fill="#ff4859"/>
  </g>
- <g transform="translate(256 0)">
-  <use xlink:href="#foot" transform="translate(149 208) rotate(-24)"/>
-  <use xlink:href="#foot" transform="translate(114 222)"/>
-  <use xlink:href="#body" y="-4"/>
-  <path d="M109 124C94 139 101 184 117 190C133 194 137 158 129 139" fill="#ff4859" stroke="#110f11" stroke-width="3.5" stroke-linecap="round"/>
+ <g transform="translate(256)" stroke="#09080a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="#ffc264">
+  <path d="M154 204Q164 232 197 228Q217 224 213 213Q218 203 208 200L172 197Z"/>
+  <path d="M213 213L205 216" fill="none"/>
+  <path d="M83 204Q66 232 87 237Q119 243 138 236Q148 231 141 224Q140 214 120 212Z"/>
+  <path d="M141 224L130 224" fill="none"/>
+  <use xlink:href="#body"/>
+  <path d="M79 134C77 157 109 191 124 184C136 178 128 155 116 133" fill="#ff4859"/>
  </g>
 </svg>

@@ -90,7 +90,7 @@ func _ready() -> void:
 	for i in COATS.size():
 		var color: String = COATS[i]
 		var steps := Image.new()
-		steps.load_svg_from_string(profile.replace("ff4859", color).replace("#face0", "#face%d" % i))
+		steps.load_svg_from_string(profile.replace("ff4859", color).replace("#expression", "#face%d" % i))
 		steps.generate_mipmaps()
 		profiles.append(ImageTexture.create_from_image(steps))
 		var image := Image.new()
@@ -406,15 +406,20 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 		draw_circle(Vector2.ZERO, 23, Color("#3277ad52"), true, -1, true)
 	var step := -1.0 if walking and sin(phase) < 0 else 1.0
 	var lift := 20.0 if seated else (absf(sin(phase))*4 if walking else sin(bob*2+phase)*1.2)
-	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
 	var rect := Rect2(-34, -64, 68, 68)
+	# The profile and rear sheets already contain a raised foot. Keep the other heel grounded.
+	var sway := sin(phase) if walking else 0.0
 	if walking and side != 0:
-		draw_set_transform(feet - Vector2(0, lift), side * step * 0.04, Vector2(side,1) * factor)
+		draw_set_transform(feet, side * sway * 0.04, Vector2(side,1) * factor)
 		var frame := 0 if step > 0 else 256
 		draw_texture_rect_region(profiles[color], rect, Rect2(frame,0,256,256))
+		return
 	elif back:
-		draw_texture_rect(backs[color], rect, false)
-	elif walking:
+		draw_set_transform(feet, -sway * 0.065, Vector2(step,1) * factor)
+		draw_texture_rect_region(backs[color], rect, Rect2(256 if walking else 0,0,256,256))
+		return
+	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
+	if walking:
 		draw_texture_rect(soles, rect, false)
 		# Retain the original face and belly above the new alternating feet.
 		var body := PackedVector2Array([Vector2(0,0), Vector2(256,0), Vector2(256,195),
