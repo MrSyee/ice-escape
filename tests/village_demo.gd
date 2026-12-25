@@ -54,6 +54,7 @@ func run() -> void:
 	for region in 3:
 		walk._switch(region)
 		assert(reachable_doors() == 7)
+		check_village_life()
 		for i in 3:
 			var door: Vector2 = walk.DOORS[region][i]
 			await process_frame
@@ -66,9 +67,27 @@ func run() -> void:
 			assert(walk.visible and walk.walkable(walk.hero))
 			assert(walk.hero.distance_to(door) > 31)
 			assert(walk.visits.has_section_key(walk.NAMES[region], walk.PLACES[region][i]))
+			assert(walk.residents.size() == 7 + i)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(walk.save_path))
 	print("Village: joystick, camera, 9 reachable doors, classic rounds and return OK")
 	quit()
+
+
+func check_village_life() -> void:
+	assert(walk.residents.size() == 6)
+	for i in 3:
+		var behind: Vector2 = walk.DOORS[walk.region][i] - Vector2(0, 90)
+		assert(walk.walkable(behind), str(behind))
+		assert(Geometry2D.is_point_in_polygon(behind, walk.scenery.layers[i].points))
+	for tree in walk.Scenery.GROVES[walk.region]:
+		assert(not walk.walkable(tree))
+		assert(walk.walkable(tree - Vector2(0, 24)))
+	for frame in 160:
+		walk._wander(0.05)
+		for npc in walk.residents:
+			assert(walk.walkable(npc.pos))
+	for npc in walk.residents:
+		assert(npc.phase > 6.0)
 
 
 func play_round() -> void:
