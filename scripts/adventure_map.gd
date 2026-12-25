@@ -111,8 +111,13 @@ func _box(rect: Rect2, tint: Color, radius: int) -> void:
 
 
 func _sprite(sheet: Texture2D, index: int, foot: Vector2, width: float, height: float) -> void:
-	draw_texture_rect_region(sheet, Rect2(foot - Vector2(width / 2, height), Vector2(width, height)),
-		Rect2(Vector2(index % 3, index / 3) * 418, Vector2(418, 418)))
+	var src := Island.winter_rect(index)
+	var size_on_map := Island.fit_size(src.size, Vector2(width, height))
+	_draw_sprite(sheet, index, Rect2(foot - size_on_map * Vector2(0.5,1), size_on_map), src)
+
+
+func _draw_sprite(sheet: Texture2D, _index: int, dest: Rect2, src: Rect2) -> void:
+	draw_texture_rect_region(sheet, dest, src)
 
 
 func _draw() -> void:
@@ -163,14 +168,14 @@ func _draw() -> void:
 	_label(Port.NAME if port else World.NAME, Vector2(240, 44), 230, 32, Color.WHITE)
 	_box(Rect2(375,22,89,46), INK, 23)
 	_label("%d / 10" % scores.size(), Vector2(419,45), 80, 19, Color.WHITE)
-	_box(Rect2(14,674,452,112), Color("#fcfeff"), 26)
+	_box(Rect2(14,674,452,112), Walk.PAPER, 26)
 	var stage: Array = (Port.STAGES if port else World.STAGES)[selected]
 	_label(stage[0], Vector2(168,707), 298, 26)
 	_label(stage[1], Vector2(168,741), 298, 17)
 	var reward := "첫 성공   물고기 +10" if selected >= scores.size() else "최고 기록   " + "★".repeat(scores[selected])
 	_label(reward, Vector2(168,767), 298, 16, Color("#167fa3"))
-	_box(START, Color("#ff675e"), 22)
-	_label("출발" if selected == scores.size() else "다시 도전", START.get_center(), 120, 22, Color.WHITE)
+	_box(START, Walk.GOLD, 22)
+	_label("출발" if selected == scores.size() else "다시 도전", START.get_center(), 120, 22, INK)
 
 
 func _draw_snow(fit: Transform2D) -> void:
@@ -179,12 +184,12 @@ func _draw_snow(fit: Transform2D) -> void:
 	for pos in [Vector2(53,532), Vector2(68,559), Vector2(178,490), Vector2(203,480),
 			Vector2(406,588), Vector2(425,575), Vector2(319,462), Vector2(68,325),
 			Vector2(82,341), Vector2(157,263), Vector2(72,224), Vector2(253,187),
-			Vector2(386,212), Vector2(406,204)]:
+			Vector2(397,221), Vector2(417,210)]:
 		_sprite(art.winter, 3, pos, 42, 54)
 	_sprite(art.winter, 0, Vector2(116, 553), 88, 85)
 	_sprite(art.winter, 1, Vector2(380, 357), 70, 87)
 	draw_set_transform_matrix(fit * Transform2D(clock * 0.65, Vector2(380, 309)))
 	draw_texture_rect(art.rotor, Rect2(-45,-45,90,90), false)
 	draw_set_transform_matrix(fit)
-	_sprite(art.winter, 2, Vector2(330, 174), 64, 94)
+	_sprite(art.winter, 2, Vector2(366, 169), 48, 86)
 	_sprite(art.winter, 7, Vector2(186, 301), 45, 50)

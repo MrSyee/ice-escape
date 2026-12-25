@@ -16,10 +16,12 @@ var map := ReviewMap.new()
 class ReviewMap extends "res://scripts/adventure_map.gd":
 	var warnings := {}
 
-	func _sprite(sheet: Texture2D, index: int, foot: Vector2, width: float, height: float) -> void:
-		super(sheet, index, foot, width, height)
-		if sheet == village.scenery.winter and maxf(width,height) / minf(width,height) > 1.05:
-			warnings["지도 · %s · 418×418 → %d×%d" % [WINTER[index],width,height]] = true
+	func _draw_sprite(sheet: Texture2D, index: int, dest: Rect2, src: Rect2) -> void:
+		super(sheet, index, dest, src)
+		var scale_xy := dest.size / src.size
+		if maxf(scale_xy.x,scale_xy.y) / minf(scale_xy.x,scale_xy.y) > 1.05:
+			warnings["지도 · %s · %s → %s" % [WINTER[index],src.size,dest.size]] = true
+
 
 	func _label(title: String, center: Vector2, width: float, font_size: int, ink := INK) -> void:
 		super(title, center, width, font_size, ink)
@@ -29,6 +31,19 @@ class ReviewMap extends "res://scripts/adventure_map.gd":
 
 class ReviewHome extends "res://scripts/adventure_home.gd":
 	var labels := {}
+	var pose_sheet := false
+
+	func _draw() -> void:
+		if not pose_sheet:
+			super()
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#e4f6ff"))
+		for i in COATS.size():
+			var feet := Vector2(48 + 96*i, 144)
+			_draw_actor(feet, i, 1.3, 0, false, false)
+			for j in 4:
+				_draw_actor(feet + Vector2(0,135*(j+1)), i, 1.3, PI*(0.5+j), true, false, false, -1 if j < 2 else 1)
+
 
 	func _draw_hud() -> void:
 		labels.clear()
@@ -41,14 +56,12 @@ class ReviewHome extends "res://scripts/adventure_home.gd":
 		var extent := Vector2(width, height)
 		var rect := Rect2(center - extent / 2, extent)
 		var text_size := FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var start := center.x - text_size.x / 2
-		var spaces := title.length() - title.lstrip(" ").length()
-		start += FONT.get_string_size(title.left(spaces), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		labels[title.strip_edges()] = {"rect": rect, "size": text_size, "start": start}
+		labels[title] = {"rect": rect, "size": text_size}
 
 
 func _initialize() -> void:
 	run.call_deferred()
+
 
 
 func check_layers() -> void:
@@ -77,7 +90,16 @@ func check_layers() -> void:
 
 func check_hud() -> void:
 	var screen := Rect2(Vector2.ZERO, viewport.size)
-	var previous := {}
+	var previous := {"재화":home.BALANCE}
+	var parts := [home.ICON,home.FISH_NAME,home.COUNT]
+	var title_text := ["", "물고기", str(home.fish())]
+	for i in parts.size():
+		var area: Rect2 = parts[i]
+		var extent: Vector2 = home.FONT.get_string_size(title_text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+		if not screen.encloses(home.BALANCE) or not home.BALANCE.encloses(area) or extent.x > area.size.x or extent.y > area.size.y:
+			issues.append("재화 %d · 아이콘 또는 글자가 영역을 벗어남" % home.fish())
+		if i and area.position.x - parts[i-1].end.x < GAP:
+			issues.append("재화 %d · %s 앞 간격 부족" % [home.fish(),title_text[i]])
 	for title: String in home.labels:
 		var info: Dictionary = home.labels[title]
 		var rect: Rect2 = info.rect
@@ -87,23 +109,6 @@ func check_hud() -> void:
 			if rect.intersects(previous[other]):
 				issues.append("%s · %s / %s 겹침" % [viewport.size,title,other])
 		previous[title] = rect
-		if title.begins_with("물고기 "):
-			# Read the icon's destination from the live HUD source, not its atlas coordinates.
-			var icon := RegEx.new()
-			icon.compile(r"draw_texture_rect_region\(scenery\.props,\s*Rect2\(([^)]+)\)")
-			var hit := icon.search(FileAccess.get_file_as_string("res://scripts/adventure_home.gd"))
-			if not hit:
-				checks.append("재화 아이콘 위치를 직접 확인하고 측정 코드를 갱신해 주세요.")
-				continue
-			var values := hit.get_string(1).split_floats(",")
-			if values.size() != 4:
-				checks.append("재화 아이콘 위치를 측정할 수 없어요.")
-				continue
-			var gap: float = info.start - values[0] - values[2]
-			if gap < GAP:
-				var warning := "%s · 아이콘과 글자 간격 %.1fpx" % [title,gap]
-				if not issues.has(warning):
-					issues.append(warning)
 
 
 func capture(id: String, title: String) -> void:
@@ -140,15 +145,25 @@ func run() -> void:
 	viewport.add_child(map)
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map.set_process(false)
+	home.hide()
+	map.open([],false,false,false)
+	await capture("first","모험 시작")
+	map.open([],false,true,true)
+	await capture("unlocked","노을 포구 첫 방문")
+	map.hide()
+	home.show()
+	home.pose_sheet = true
+	await capture("profiles","정면 · 왼쪽 두 걸음 · 오른쪽 두 걸음")
+	home.pose_sheet = false
 	for i in home.ITEMS.size():
 		var item: Array = home.ITEMS[i]
-		home.scenery._add(home.scenery.props,item[2],Vector2(300+i*100,555),item[3],Vector2.ZERO,"decoration")
+		home.scenery._add(home.scenery.props,item[2],Vector2(335+i*80,612),item[3],Vector2.ZERO,"decoration")
 	check_layers()
-	home.camera_center = home.DOORS[0][2] - Vector2(0,100)
-	await capture("clock","시계판과 지붕")
-	home.camera_center = Vector2(500,540)
+	home.camera_center = Vector2(500,570)
 	await capture("decor","장식 다섯 종")
 	home.scenery.layers = home.scenery.layers.filter(func(item): return item.kind != "decoration")
+	home.camera_center = home.DOORS[0][2] - Vector2(0,100)
+	await capture("clock","시계판과 지붕")
 	var fisher: Dictionary = home.residents[0]
 	fisher.pos = fisher.station
 	fisher.y = fisher.pos.y
@@ -156,11 +171,34 @@ func run() -> void:
 	fisher.timer = 3.75
 	home.camera_center = fisher.station
 	await capture("catch","낚아 올린 순간")
+	home.camera_center = home.scenery.PLAY[0]
+	for player in home.residents.slice(2,4):
+		player.pos = player.station
+		player.y = player.pos.y
+		player.active = true
+		player.timer = 0.5
+	await capture("ball","공놀이와 벤치")
+	home.camera_center = home.DOORS[0][1] - Vector2(0,60)
+	home.bob = 1.1
+	await capture("mill","풍차 날개와 회전축")
+	home.camera_center = fisher.station
 	for value in [0,1,10]:
 		home.scores = [3,3,3,3,3,3,3,3,3,3].slice(0,value)
 		await capture("balance%d" % value,"물고기 %d" % home.fish())
 	home.port_scores = home.scores.duplicate()
 	home.camera_center = home.hero
+	home.shopping = true
+	home.placed[0] = Vector2(300,600)
+	home.scores.clear()
+	home.port_scores.clear()
+	home.scores.append(3)
+	home.message("물고기 15마리가 더 필요해요")
+	await capture("move","옮기기와 잔액 안내")
+	home.placed.clear()
+	home.scores = [3,3,3,3,3,3,3,3,3,3]
+	home.port_scores = home.scores.duplicate()
+	home.countdown = 0
+	home.shopping = false
 	for dims in SIZES:
 		viewport.size = dims
 		var key := "%dx%d" % [dims.x,dims.y]
@@ -208,5 +246,6 @@ header img{height:106px;object-fit:contain}pre{white-space:pre-wrap;background:w
 	file.store_string("<p>시계판의 원형, 낚인 물고기의 실루엣, 재화 아이콘 가장자리, 글자 잘림과 소품 질감을 확인하세요. 그림을 누르면 실제 크기로 열려요.</p><section>"+gallery+"</section></html>")
 	file.close()
 	print(ProjectSettings.globalize_path(OUT+"index.html"))
+	print("배치 경고 %d개 · 도형 검토 후보 %d개" % [issues.size(),checks.size()])
 	print("\n".join(issues))
 	print("\n".join(checks))

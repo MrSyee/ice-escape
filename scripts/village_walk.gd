@@ -25,7 +25,7 @@ const DOORS := [
 	[Vector2(919, 966), Vector2(204, 547), Vector2(1005, 251)],
 	[Vector2(275, 945), Vector2(1034, 614), Vector2(630, 224)]
 ]
-const SPAWNS := [Vector2(338, 1045), Vector2(815, 960), Vector2(375, 984)]
+const SPAWNS := [Vector2(352, 1045), Vector2(815, 960), Vector2(375, 984)]
 # Feet collide in illustration coordinates. The perimeter excludes water and dense forest.
 const EDGES := [
 	[
@@ -47,12 +47,16 @@ const EDGES := [
 	]
 ]
 const INK := Color("#285780")
-const PAPER := Color("#f8fdff")
+const PAPER := Color("#fff4d9")
+const GOLD := Color("#ffca60")
 const STICK_RADIUS := 58.0
 const IDLE := -2
 var last_positions := SPAWNS.duplicate()
 var scenery: Scenery
 var profiles: Array[Texture2D] = []
+var sprat := Scenery._load("sprat.svg")
+var bobber := Scenery._load("bobber.svg")
+var ball := Scenery._load("beach-ball.svg")
 var facing_side := 0
 var backs: Array[Texture2D] = []
 var fronts: Array[Texture2D] = []
@@ -83,9 +87,10 @@ func _ready() -> void:
 		fronts.append(ImageTexture.create_from_image(front))
 	var drawing := FileAccess.get_file_as_string(Scenery.DIR + "step.svg")
 	var profile := FileAccess.get_file_as_string(Scenery.DIR + "profile-walk.svg")
-	for color: String in COATS:
+	for i in COATS.size():
+		var color: String = COATS[i]
 		var steps := Image.new()
-		steps.load_svg_from_string(profile.replace("ff4859", color))
+		steps.load_svg_from_string(profile.replace("ff4859", color).replace("#face0", "#face%d" % i))
 		steps.generate_mipmaps()
 		profiles.append(ImageTexture.create_from_image(steps))
 		var image := Image.new()
@@ -297,6 +302,11 @@ func _pill(center: Vector2, width: float, height: float, color: Color, title: St
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(int(height / 2))
+	if home_mode and color != INK:
+		box.set_corner_radius_all(16)
+		box.border_color = Color("#b5873b") if color == GOLD else Color("#b39771")
+		box.set_border_width_all(1)
+		box.border_width_bottom = 4
 	var area := Rect2(center - Vector2(width, height) / 2, Vector2(width, height))
 	draw_style_box(box, area)
 	draw_string(FONT, Vector2(area.position.x, center.y + font_size * 0.36), title,
@@ -364,17 +374,22 @@ func _draw() -> void:
 
 func _fishing(t: float) -> void:
 	var pull := maxf(0, sin(fmod(t, 4.5) * 2.2 - 6.7)) if fmod(t, 4.5) > 3.0 else 0.0
-	var tip := Vector2(61 - pull*19, -54 - pull*31)
-	var float_pos := Vector2(61 - pull*19, 47 + sin(t*5)*3 - pull*68)
+	var tip := Vector2(55 - pull*4, -54 - pull*31)
+	var float_pos := Vector2(55 - pull*4, 42 + sin(t*5)*3 - pull*69)
 	draw_line(Vector2(13, -12), tip, Color("#58321c"), 4, true)
 	draw_line(Vector2(13, -12), tip, Color("#ffbe54"), 2, true)
 	draw_line(tip, float_pos, INK, 1, true)
-	draw_circle(float_pos, 4, Color("#eb523c"), true, -1, true)
+	draw_texture_rect(bobber, Rect2(float_pos - Vector2(5,7), Vector2(10,14)), false)
 	if pull > 0.08:
-		draw_circle(float_pos + Vector2.DOWN*9, 7, Color("#ffb62d"))
-		draw_colored_polygon(PackedVector2Array([float_pos+Vector2(0,12), float_pos+Vector2(-6,22),
-			float_pos+Vector2(6,22)]), Color("#f47932"))
-		draw_circle(float_pos+Vector2(3,7), 1.5, INK)
+		var hook := float_pos + Vector2(0,12)
+		draw_line(float_pos + Vector2(0,6), hook, INK, 1.2, true)
+		var angle := PI/2 + 0.22*sin(t*18)
+		var center := hook + Vector2.from_angle(angle)*11
+		var axes := Transform2D(angle, center)
+		var quad := PackedVector2Array()
+		for corner in [Vector2(-13,-9), Vector2(13,-9), Vector2(13,9), Vector2(-13,9)]:
+			quad.append(axes * corner)
+		draw_polygon(quad, PackedColorArray([Color.WHITE]), PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), sprat)
 	else:
 		draw_arc(float_pos, 7 + fmod(t*12, 9), 0, TAU, 24, Color("#ffffffab"), 1.4, true)
 
@@ -382,9 +397,7 @@ func _fishing(t: float) -> void:
 func _ball(t: float) -> void:
 	var f := pingpong(t, 1.0)
 	var p := Vector2(17 + 74*f, -22 - 165*f*(1-f))
-	draw_circle(p, 10, INK, true, -1, true)
-	draw_circle(p, 9, Color("#ff694f"), true, -1, true)
-	draw_arc(p+Vector2(-4,0), 6, -1.4, 1.4, 10, PAPER, 3, true)
+	draw_texture_rect(ball, Rect2(p-Vector2(11,11), Vector2(22,22)), false)
 
 
 func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking: bool, back: bool, seated := false, side := 0) -> void:

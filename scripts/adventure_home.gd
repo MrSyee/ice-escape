@@ -12,6 +12,11 @@ const ITEMS := [
 	["벤치", 25, 3, Vector2(93, 60)],
 	["전나무", 30, 0, Vector2(107, 130)],
 ]
+const BALANCE := Rect2(13,17,158,46)
+const ICON := Rect2(24,29,33,22)
+const FISH_NAME := Rect2(65,29,50,22)
+const COUNT := Rect2(122,29,38,22)
+
 var scores: Array = []
 var port_scores: Array = []
 var placed: Dictionary = {}
@@ -108,11 +113,17 @@ func _pad() -> Vector2:
 	return Vector2(90, size.y - 178)
 
 
+func _draw_balance() -> void:
+	_pill(BALANCE.get_center(), BALANCE.size.x, BALANCE.size.y, PAPER, "", 18, INK)
+	draw_texture_rect(sprat, ICON, false)
+	draw_string(FONT, FISH_NAME.position + Vector2(0,18), "물고기", HORIZONTAL_ALIGNMENT_LEFT, FISH_NAME.size.x, 18, INK)
+	draw_string(FONT, COUNT.position + Vector2(0,18), str(fish()), HORIZONTAL_ALIGNMENT_RIGHT, COUNT.size.x, 18, INK)
+
+
 func _draw_hud() -> void:
 	_draw_pad()
 	var middle := size.x / 2
-	_pill(Vector2(82,40), 138, 46, INK, "      물고기  %d" % fish(), 18, PAPER)
-	draw_texture_rect_region(scenery.props, Rect2(23,30,33,20), Rect2(520,870,234,139))
+	_draw_balance()
 	if shopping:
 		_pill(Vector2(size.x-64,40), 96, 46, INK, "닫기", 19, PAPER)
 		var width := size.x / ITEMS.size()
@@ -123,8 +134,9 @@ func _draw_hud() -> void:
 			box.bg_color = Color("#ffe198") if choice == i else PAPER
 			box.set_corner_radius_all(16)
 			draw_style_box(box, Rect2(x-width/2+2,size.y-91,width-4,86))
-			var src := Scenery.cell_rect(Scenery.WINTER_PROPS[item[2]])
-			draw_texture_rect_region(scenery.winter, Rect2(x-21,size.y-89,42,42),src)
+			var src := Scenery.winter_rect(Scenery.WINTER_PROPS[item[2]])
+			var thumb := Scenery.fit_size(src.size, Vector2(42,42))
+			draw_texture_rect_region(scenery.winter, Rect2(Vector2(x,size.y-68)-thumb/2, thumb),src)
 			var price := "옮기기" if placed.has(i) else "%d마리" % item[1]
 			draw_multiline_string(FONT, Vector2(x-width/2,size.y-31), item[0]+"\n"+price, HORIZONTAL_ALIGNMENT_CENTER, width, 15, -1, INK)
 		var tip: String = "장식을 골라 주세요" if choice < 0 else ITEMS[choice][0] + " 놓을 눈밭을 눌러 주세요"
@@ -137,7 +149,6 @@ func _draw_hud() -> void:
 		_pill(Vector2(size.x-100,40), 175, 46, PAPER, progress, 18, INK)
 		_pill(Vector2(size.x*0.135,size.y-48), size.x*0.24, 58, PAPER, "꾸미기", 20, INK)
 		_pill(Vector2(size.x*0.865,size.y-48), size.x*0.24, 58, PAPER, "모드", 20, INK)
-		_pill(Vector2(middle,size.y-45), size.x*0.43, 68, Color("#c8464e"), "", 22, PAPER)
-		_pill(Vector2(middle,size.y-50), size.x*0.43, 68, Color("#ff615e"), "모험  ▸", 27, Color.WHITE)
+		_pill(Vector2(middle,size.y-48), size.x*0.43, 62, GOLD, "모험  ▸", 26, INK)
 	if countdown > bob:
 		_pill(Vector2(middle,100), 340, 40, INK, notice, 17, PAPER)
