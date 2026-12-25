@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>빙판 탈출 · 마을 산책</title>
+  <style>
+    @font-face {
+      font-family: Jua;
+      src: url(../../assets/fonts/Jua-Regular.ttf);
+    }
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      height: 100dvh;
+      background: #263f49;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+      user-select: none;
+      width: min(100vw, 52.381dvh);
+      height: min(190.909vw, 100dvh);
+      box-shadow: 0 6px 55px #12242b55;
+    }
+  </style>
+  <canvas
+    width="1320"
+    height="2520"
+    aria-label="마을 산책. 건물을 누르고 펭귄을 골라 경로를 누르거나 방향키로 움직여요."
+  ></canvas>
+  <script src="boards.js"></script>
+  <script src="rules.js"></script>
+  <script src="village.js"></script>
+</html>
