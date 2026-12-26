@@ -6,6 +6,9 @@ var port := false
 var sunset := preload("res://scripts/village_scenery.gd")._load("sunset.png")
 var progress_path := "user://adventure-demo.cfg"
 var stage := -1
+var part := 0
+var run_stars: Array = []
+var runs := {World.NAME: {}, Port.NAME: {}}
 var unlocked := false
 @onready var home = $Home
 @onready var map = $Map
@@ -21,6 +24,8 @@ func _ready() -> void:
 	super()
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
+		for region in runs:
+			runs[region] = config.get_value(region, "runs", {})
 		home.scores = config.get_value(World.NAME, "stars", [])
 		home.port_scores = config.get_value(Port.NAME, "stars", [])
 		port = home.scores.size() == 10 and config.get_value("home", "port", true)
@@ -45,6 +50,8 @@ func _fit_snow() -> void:
 
 func _save_progress() -> void:
 	var config := ConfigFile.new()
+	for region in runs:
+		config.set_value(region, "runs", runs[region])
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
 	config.set_value("home", "port", port)
@@ -85,9 +92,17 @@ func _scores() -> Array:
 	return home.port_scores if port else home.scores
 
 
+func _runs() -> Dictionary:
+	return runs[Port.NAME if port else World.NAME]
+
+
+func _part_count() -> int:
+	return (Port.STAGES if port else World.STAGES)[stage][2].size()
+
+
 func _show_map() -> void:
 	home.hide()
-	map.open(_scores(), unlocked, port, home.scores.size() == 10)
+	map.open(_scores(), unlocked, port, home.scores.size() == 10, _runs())
 	unlocked = false
 
 
@@ -96,6 +111,8 @@ func _play_stage(index: int) -> void:
 		return
 	_save_classic()
 	stage = index
+	run_stars = _runs().get(index, [])
+	part = run_stars.size()
 	original = true
 	board_number = 0
 	view.show_goal_candidates = false
@@ -108,7 +125,11 @@ func _play_stage(index: int) -> void:
 	%Menu.text = "지도"
 	question.text = (Port.NAME if port else World.NAME) + " 지도로 돌아갈까요?"
 	_show_game()
-	var round_data := Port.puzzle(index) if port else World.puzzle(index)
+	_play_part()
+
+
+func _play_part() -> void:
+	var round_data := Port.puzzle(stage, part) if port else World.puzzle(stage, part)
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -116,7 +137,7 @@ func _play_stage(index: int) -> void:
 func _refresh_round_hud() -> void:
 	super()
 	if stage >= 0:
-		%Round.text = "%d / 10" % (stage + 1)
+		%Round.text = "%d / %d" % [part + 1, _part_count()]
 		%Goal.text = (Port.STAGES if port else World.STAGES)[stage][0]
 
 
@@ -125,14 +146,26 @@ func _show_clear_result() -> void:
 	if stage < 0:
 		return
 	var earned := 3 if moves <= minimum else (2 if moves <= minimum + 5 else 1)
+	if part == run_stars.size():
+		run_stars.append(earned)
+	else:
+		run_stars[part] = maxi(run_stars[part], earned)
+	if part + 1 < _part_count():
+		_runs()[stage] = run_stars
+		_save_progress()
+		%ClearCounts.text += "\n%d / %d판 완료" % [part + 1, _part_count()]
+		next_round.text = "다음 판"
+		return
+	_runs().erase(stage)
+	var rating: int = run_stars.min()
 	if stage == _scores().size():
-		_scores().append(earned)
+		_scores().append(rating)
 		unlocked = true
 		if not port and stage in [0, 4, 9]:
 			home.message("새 친구가 마을에 왔어요!")
 		%ClearCounts.text += "\n물고기 +10   ·   " + ("다음 길이 열렸어요!" if stage < 9 else ("등대가 켜졌어요!" if port else "노을 포구가 열렸어요!"))
 	else:
-		_scores()[stage] = maxi(_scores()[stage], earned)
+		_scores()[stage] = maxi(_scores()[stage], rating)
 		%ClearCounts.text += "\n최고 기록  " + "★".repeat(_scores()[stage])
 	_save_progress()
 	next_round.text = "노을 포구로" if stage == 9 and not port else "지도로"
@@ -142,11 +175,15 @@ func _advance_round() -> void:
 	if stage < 0:
 		super()
 		return
+	_hide_clear_result()
+	if part + 1 < _part_count():
+		part += 1
+		_play_part()
+		return
 	if stage == 9 and not port:
 		port = true
 		unlocked = false
 		_save_progress()
-	_hide_clear_result()
 	_return_to_menu()
 
 

@@ -30,6 +30,7 @@ const START := Rect2(327, 701, 121, 61)
 var island := Island._load("snow-island.svg")
 var selected := 0
 var scores: Array = []
+var runs: Dictionary = {}
 var clock := 0.0
 var reveal := 1.0
 var cursor := 0.0
@@ -38,7 +39,8 @@ var stops := STOPS
 @onready var village = $"../Home"
 
 
-func open(records: Array, unlocked: bool, harbor: bool, both: bool) -> void:
+func open(records: Array, unlocked: bool, harbor: bool, both: bool, progress := {}) -> void:
+	runs = progress
 	port = harbor
 	can_switch = both
 	stops = PORT_STOPS if port else STOPS
@@ -172,10 +174,14 @@ func _draw() -> void:
 	var stage: Array = (Port.STAGES if port else World.STAGES)[selected]
 	_label(stage[0], Vector2(168,707), 298, 26)
 	_label(stage[1], Vector2(168,741), 298, 17)
-	var reward := "첫 성공   물고기 +10" if selected >= scores.size() else "최고 기록   " + "★".repeat(scores[selected])
-	_label(reward, Vector2(168,767), 298, 16, Color("#167fa3"))
+	var done: int = runs.get(selected, []).size()
+	var count: int = stage[2].size()
+	var status := "%d / %d판" % [done + 1, count] if done else "총 %d판" % count
+	var reward := "첫 완료 물고기 +10" if selected >= scores.size() else "최고 기록   " + "★".repeat(scores[selected])
+	_label(status + "   ·   " + reward, Vector2(168,767), 298, 16, Color("#167fa3"))
 	_box(START, Walk.GOLD, 22)
-	_label("출발" if selected == scores.size() else "다시 도전", START.get_center(), 120, 22, INK)
+	var action := "출발" if selected == scores.size() else "다시 도전"
+	_label("이어하기" if done else action, START.get_center(), 120, 22, INK)
 
 
 func _draw_snow(fit: Transform2D) -> void:

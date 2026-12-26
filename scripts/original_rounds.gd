@@ -102,6 +102,9 @@ static func build(index: int) -> Dictionary:
 
 static func build_shape(entry: Dictionary, first := true) -> Dictionary:
 	var board := Board.new(entry.rows)
+	# Each interior edge encodes a cell and a direction in the low two bits.
+	for edge: int in entry.get("walls", []):
+		board.add_wall(edge >> 2, edge & 3)
 	var pairs := {"A": [], "B": []}
 	var positions := PackedInt32Array()
 	var goal := -1

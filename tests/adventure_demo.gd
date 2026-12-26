@@ -40,8 +40,56 @@ func click_cell(cell: int) -> void:
 		root.push_input(event, true)
 
 
+# Include both seal states when checking whether the target can escape on its own.
+func can_escape_alone() -> bool:
+	var board = game.view.board
+	var positions: PackedInt32Array = game.view.positions.duplicate()
+	var target: int = game.view.goal_piece
+	var queue := [positions[target]]
+	var seen := {}
+	for state: int in queue:
+		positions[target] = state & 255
+		if positions[target] == game.view.goal_cell:
+			return true
+		for dir in 4:
+			var move: int = board.tunnel_move(positions, target, dir, bool(state & board.OPEN))
+			var next: int = move & (255 | board.OPEN)
+			if move >= 0 and not seen.has(next):
+				seen[next] = true
+				queue.append(next)
+	return false
+
+
 func solve(index: int) -> void:
 	assert(game.stage == index)
+	var count: int = [2,2,3,3,3,3,4,4,4,5][index]
+	var before: int = game.home.fish()
+	for part in range(game.part, count):
+		assert(game.part == part)
+		assert(game.get_node("%Round").text == "%d / %d" % [part + 1, count])
+		assert(game.minimum in [2, 3])
+		if index >= 8:
+			assert(game.view.board.extent == Vector2i(16,16))
+			assert(game.view.positions.size() == 5 and game.minimum == 3)
+		if index >= 3:
+			assert(not can_escape_alone())
+		if game.port:
+			assert(game.view.board.holes.size() == (2 if index < 6 else 4))
+			for hole in game.view.board.holes:
+				assert(game.view.board.walls[hole] == 0)
+		await solve_part()
+		if part + 1 < count:
+			assert(game.home.fish() == before and not game.unlocked)
+			assert(game._runs()[index].size() == part + 1)
+			assert(game.next_round.text == "다음 판")
+		else:
+			assert(game._scores()[index] == 3 and not game._runs().has(index))
+		game.next_round.pressed.emit()
+	assert(game.map.visible)
+	await create_timer(0.9).timeout
+
+
+func solve_part() -> void:
 	while not game.clear_result.visible:
 		if not game.view.locked:
 			assert(not game.remaining_solution.is_empty())
@@ -54,13 +102,9 @@ func solve(index: int) -> void:
 			for cell in path:
 				assert(game.view.board.fixed_cells.has(cell))
 			click_cell(game.view._first_step(dir, path))
-			assert(game.view.locked, str([game.port, index, action]))
+			assert(game.view.locked, str([game.port, game.stage, game.part, action]))
 		await process_frame
 	assert(game.moves == game.minimum)
-	assert(game._scores()[index] == 3)
-	game.next_round.pressed.emit()
-	assert(game.map.visible)
-	await create_timer(0.9).timeout
 
 
 func check_shortcut(button: String) -> void:
@@ -114,6 +158,20 @@ func run() -> void:
 	game.get_node("%Leave").pressed.emit()
 	assert(game.map.visible and game.home.scores.is_empty())
 	tap(game.map.START.get_center())
+	await solve_part()
+	assert(game.home.fish() == 0 and game.home.scores.is_empty())
+	game.next_round.pressed.emit()
+	while game.view.locked:
+		await process_frame
+	game.get_node("%Menu").pressed.emit()
+	game.get_node("%Leave").pressed.emit()
+	assert(game.map.visible and game.map.selected == 0)
+	game.queue_free()
+	await process_frame
+	await start()
+	tap(Vector2(240,750))
+	tap(game.map.START.get_center())
+	assert(game.part == 1)
 	await solve(0)
 	assert(game.home.fish() == 10 and game.map.selected == 1)
 	tap(game.map.HOME.get_center())
@@ -151,9 +209,6 @@ func run() -> void:
 	tap(game.map.SWITCH.get_center())
 	for i in 10:
 		tap(game.map.START.get_center())
-		assert(game.view.board.holes.size() == (2 if i < 6 else 4))
-		for hole in game.view.board.holes:
-			assert(game.view.board.walls[hole] == 0)
 		await solve(i)
 		assert(game.home.port_scores.size() == i + 1)
 	game.queue_free()
@@ -171,5 +226,5 @@ func run() -> void:
 			assert(first.get_used_rect().has_area() and second.get_used_rect().has_area())
 			assert(first.get_data() != second.get_data())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 20 wins, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 66 puzzles, fish, placement, reload and replay OK")
 	quit()
