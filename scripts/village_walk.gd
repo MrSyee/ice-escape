@@ -116,6 +116,9 @@ func _switch(index: int) -> void:
 	scenery.build(region, DOORS[region], perimeter)
 	activity_time = 0.0
 	residents.clear()
+	facing_back = false
+	if home_mode:
+		return
 	var dock: Vector2 = Scenery.PIER[index]
 	var seat: Vector2 = Scenery.BENCH[index]
 	var lawn: Vector2 = Scenery.PLAY[index]
@@ -129,7 +132,6 @@ func _switch(index: int) -> void:
 	for i in 3:
 		if visits.has_section_key(NAMES[region], PLACES[region][i]):
 			_add_resident(DOORS[region][i], i)
-	facing_back = false
 
 
 func _add_resident(home: Vector2, color: int, action := "", station := Vector2.ZERO) -> void:

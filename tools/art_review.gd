@@ -142,6 +142,7 @@ func run() -> void:
 	home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	home.set_process(false)
 	home.scores = [3,3,3,3,3,3,3,3,3,3]
+	home.friends = 4
 	home.refresh()
 	map.hide()
 	viewport.add_child(map)

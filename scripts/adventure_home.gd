@@ -20,7 +20,7 @@ const COUNT := Rect2(122,29,38,22)
 var scores: Array = []
 var port_scores: Array = []
 var placed: Dictionary = {}
-var new_friends := 0
+var friends := 0
 var shopping := false
 var choice := -1
 var notice := ""
@@ -41,11 +41,26 @@ func refresh() -> void:
 			scenery.layers.erase(layer)
 	for i in placed:
 		scenery._add(scenery.props, ITEMS[i][2], placed[i], ITEMS[i][3], Vector2.ZERO, "decoration")
-	for i in 3:
-		if scores.size() >= [1, 5, 10][i] and new_friends == i:
-			_add_resident(DOORS[0][i] + Vector2(0, 65), 3 if i == 0 else i)
-			new_friends += 1
+	if residents.size() != friends:
+		_populate()
 	show()
+
+
+func _populate() -> void:
+	# The playable red penguin is already drawn separately.
+	residents.clear()
+	var dock: Vector2 = Scenery.PIER[0]
+	var seat: Vector2 = Scenery.BENCH[0]
+	if friends >= 1:
+		_add_resident(dock + Vector2(0, -99), 0, "fish", dock)
+	if friends >= 2:
+		_add_resident(seat + Vector2(44, 18), 1, "rest", seat + Vector2(0, 3))
+	if friends == 3:
+		_add_resident(Scenery.PLAY[0] + Vector2(-54, 64), 2)
+	elif friends == 4:
+		for side in [-1, 1]:
+			var end: Vector2 = Scenery.PLAY[0] + Vector2(side * 54, 0)
+			_add_resident(end + Vector2(0, 64), 2 if side == -1 else 3, "play", end)
 
 
 func message(value: String) -> void:

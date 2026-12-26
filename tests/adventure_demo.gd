@@ -2,8 +2,8 @@ extends SceneTree
 
 const Demo := preload("res://scenes/adventure_demo.tscn")
 const MINIMA := [
-	[1,2,3], [2,3,4], [3,4,5], [3,5,6], [4,6,8],
-	[3,5,8], [4,6,9], [5,7,9], [5,8,10], [6,9,10],
+	[1,2,3], [2,3,4], [2,3,4], [3,4,5], [3,5,6],
+	[4,6,7], [4,6,7], [5,7,8], [5,7,9], [6,9,10],
 ]
 var game
 var path := "user://adventure-test-%d.cfg" % Time.get_ticks_usec()
@@ -74,7 +74,7 @@ func solve(index: int) -> void:
 		assert(game.get_node("%Round").text == "%d / %d" % [part + 1, count])
 		if not game.port:
 			assert(game.view.board == board and board.extent == Vector2i(16,16))
-			assert(board.fixed_cells.is_empty() and game.view.positions.size() == 5)
+			assert(board.fixed_cells.is_empty() and game.view.positions.size() == 1 + (index >> 1))
 			assert(game.minimum == MINIMA[index][part])
 			assert(game.view.goal_cell == game.World.STAGES[index][2][part][0])
 		else:
@@ -156,20 +156,26 @@ func check_shortcut(button: String) -> void:
 func check_occupied_exit() -> void:
 	game.port = false
 	game._show_map()
-	game._play_stage(0)
+	game._play_stage(2)
 	while game.view.locked:
 		await process_frame
-	# Park blue on the second exit before clearing the first with red.
-	for action in [10, 11, 2]:
+	# Park green on the second exit before clearing the first with red.
+	for action in [5, 4, 5, 0, 1, 2, 1]:
 		game._select(action >> 2, false)
 		await game._move(action % 4)
 	assert(game.clear_result.visible)
 	var finish: PackedInt32Array = game.view.positions.duplicate()
-	assert(finish[2] == game.World.STAGES[0][2][1][0])
+	assert(finish[1] == game.World.STAGES[2][2][1][0])
 	game.next_round.pressed.emit()
 	assert(game.view.positions == finish and not finish.has(game.view.goal_cell))
 	assert(game.minimum > 0)
 	await solve_part()
+
+
+func check_friends(count: int) -> void:
+	assert(game.home.visible and game.home.residents.size() == count)
+	for i in count:
+		assert(game.home.residents[i].color == i)
 
 
 func run() -> void:
@@ -177,6 +183,7 @@ func run() -> void:
 	await check_shortcut("%VillageButton")
 	await check_shortcut("%AdventureButton")
 	await start()
+	check_friends(0)
 	tap(Vector2(240,750))
 	assert(game.map.visible)
 	tap(game.map.SWITCH.get_center())
@@ -231,10 +238,23 @@ func run() -> void:
 	assert(game.home.fish() == 0)
 	for i in range(1,10):
 		tap(game.map.START.get_center())
+		if i % 2 == 0:
+			while game.view.locked:
+				await process_frame
+			game._return_to_menu()
+			tap(game.map.HOME.get_center())
+			check_friends(i >> 1)
+			game.queue_free()
+			await process_frame
+			await start()
+			check_friends(i >> 1)
+			tap(Vector2(240,750))
+			tap(game.map.START.get_center())
 		await solve(i)
 		assert(game.home.scores.size() == i + 1)
 	tap(game.map.HOME.get_center())
-	assert(game.home.fish() == 90 and game.home.residents.size() == 9)
+	assert(game.home.fish() == 90)
+	check_friends(4)
 	tap(Vector2(240,750))
 	assert(game.map.port and game.map.selected == 0)
 	tap(game.map.SWITCH.get_center())
@@ -258,7 +278,9 @@ func run() -> void:
 			var second := pixels.get_region(Rect2i(256,0,256,256))
 			assert(first.get_used_rect().has_area() and second.get_used_rect().has_area())
 			assert(first.get_data() != second.get_data())
+	check_friends(4)
 	await check_occupied_exit()
+	assert(game.home.friends == 4)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Adventure: title, locks, 63 puzzles, fish, placement, reload and replay OK")
 	quit()

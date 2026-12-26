@@ -1,6 +1,7 @@
 extends "res://scripts/game.gd"
 
 const World := preload("res://scripts/snow_village.gd")
+const FRIEND_NAMES := ["초록", "파란", "노란", "검정"]
 const Port := preload("res://scripts/sunset_port.gd")
 var port := false
 var sunset := preload("res://scripts/village_scenery.gd")._load("sunset.png")
@@ -25,11 +26,13 @@ func _ready() -> void:
 	super()
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
-		# Keep legacy runs on independent snow boards separate from shared boards.
-		runs[World.NAME] = config.get_value(World.NAME, "classic_runs", {})
+		runs[World.NAME] = config.get_value(World.NAME, "team_runs", {})
 		runs[Port.NAME] = config.get_value(Port.NAME, "runs", {})
-		snow_positions = config.get_value(World.NAME, "positions", {})
+		snow_positions = config.get_value(World.NAME, "team_positions", {})
 		home.scores = config.get_value(World.NAME, "stars", [])
+		var last_stage := maxi(home.scores.size() - 1, 0)
+		var previous_friends: int = World.STAGES[last_stage][5].size() - 1
+		home.friends = config.get_value(World.NAME, "friends", previous_friends)
 		home.port_scores = config.get_value(Port.NAME, "stars", [])
 		port = home.scores.size() == 10 and config.get_value("home", "port", true)
 		home.placed = config.get_value("home", "decorations", {})
@@ -54,9 +57,10 @@ func _fit_snow() -> void:
 func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.load(progress_path)
-	config.set_value(World.NAME, "classic_runs", runs[World.NAME])
+	config.set_value(World.NAME, "team_runs", runs[World.NAME])
 	config.set_value(Port.NAME, "runs", runs[Port.NAME])
-	config.set_value(World.NAME, "positions", snow_positions)
+	config.set_value(World.NAME, "team_positions", snow_positions)
+	config.set_value(World.NAME, "friends", home.friends)
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
 	config.set_value("home", "port", port)
@@ -116,6 +120,10 @@ func _play_stage(index: int) -> void:
 		return
 	_save_classic()
 	stage = index
+	if not port and World.STAGES[stage][5].size() > home.friends + 1:
+		home.friends = World.STAGES[stage][5].size() - 1
+		home.message("%s 펭귄이 마을에 왔어요!" % FRIEND_NAMES[home.friends - 1])
+		_save_progress()
 	run_stars = _runs().get(index, [])
 	part = run_stars.size()
 	original = true
@@ -176,8 +184,6 @@ func _show_clear_result() -> void:
 	if stage == _scores().size():
 		_scores().append(rating)
 		unlocked = true
-		if not port and stage in [0, 4, 9]:
-			home.message("새 친구가 마을에 왔어요!")
 		%ClearCounts.text += "\n물고기 +10   ·   " + ("다음 길이 열렸어요!" if stage < 9 else ("등대가 켜졌어요!" if port else "노을 포구가 열렸어요!"))
 	else:
 		_scores()[stage] = maxi(_scores()[stage], rating)
