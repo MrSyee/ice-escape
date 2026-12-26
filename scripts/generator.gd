@@ -6,6 +6,8 @@ const Solver = preload("res://scripts/solver.gd")
 
 enum Rules { MIXED, BASIC, MIRRORS, HARD }
 enum Gimmick { NONE, MIRROR, TUNNEL, SEAL }
+# Bump when hard board generation changes and regenerate classic-starter.json.
+const HARD_MAP_VERSION := 2
 const CENTERS := [Vector2i(2, 2), Vector2i(4, 4), Vector2i(3, 3), Vector2i(2, 4)]
 # An unspecified size preserves legacy seeded layouts used by the course catalog.
 var center_size := Vector2i(-1, -1)

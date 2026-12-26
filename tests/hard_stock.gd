@@ -49,16 +49,36 @@ func _initialize() -> void:
 		check(store.claim(next.board), "distinct opening on consecutive start")
 		store = Reserve.new(path)
 		check(layouts(store).size() == left, "unconsumed slots survive exit")
-	# Reopen a single-slot save exactly as written by 0.1.31.
+	# Simulate a mixed installation, including a pre-island slot and an
+	# unversioned slot from the first release with movable islands.
 	var legacy_dir := DirAccess.create_temp("ice-stock-v1")
-	var legacy_records: Array = JSON.parse_string(FileAccess.get_file_as_string(Reserve.STARTER))
-	var payload := JSON.stringify(legacy_records[2].merged({"version": 1}))
-	var file := FileAccess.open(legacy_dir.get_current_dir().path_join("reserve-v1"), FileAccess.WRITE)
-	file.store_string(payload.sha256_text() + "\n" + payload)
-	file.close()
 	var migrated := Reserve.new(legacy_dir.get_current_dir())
-	check(migrated.prepare(rng, cancel).board.walls == initial[2].board.walls, "play original saved board first")
+	for slot in 3:
+		var record: Dictionary = migrated.starters[slot].duplicate()
+		record.version = 1
+		record.erase("generator_version")
+		if slot == 0:
+			record.erase("center")
+		elif slot == 1:
+			record.generator_version = 1
+		var payload := JSON.stringify(record)
+		var file := FileAccess.open(migrated._path(slot), FileAccess.WRITE)
+		file.store_string(payload.sha256_text() + "\n" + payload)
+		file.close()
+	var valid := layouts(migrated)
+	check(valid.size() == 1 and valid.has(initial[2].board.walls), "skip stale maps, retain movable islands")
+	check(migrated.claim(initial[0].board), "record played layout")
 	migrated.refill(rng, cancel)
-	check(migrated.available().size() == 3, "top up legacy reserve without duplicates")
+	migrated = Reserve.new(legacy_dir.get_current_dir())
+	var updated := layouts(migrated)
+	check(updated.size() == 3 and updated.has(initial[2].board.walls), "replace only stale slots")
+	check(not migrated.claim(initial[0].board), "preserve played history")
+	for slot in 2:
+		var saved = JSON.parse_string(FileAccess.get_file_as_string(migrated._path(slot)).split("\n")[1])
+		check(saved.get("generator_version") == migrated.starters[0].get("generator_version") and saved.has("generator_version"), "persist generation revision")
+	migrated.starters[0].generator_version = 1
+	var fresh_dir := DirAccess.create_temp("ice-stock-stale")
+	migrated.directory = fresh_dir.get_current_dir()
+	check(migrated.available().size() == 2, "never reintroduce stale starter")
 	print("Hard stock failures: ", failures)
 	quit(1 if failures else 0)

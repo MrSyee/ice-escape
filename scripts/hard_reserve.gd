@@ -83,6 +83,9 @@ func available() -> Array[Dictionary]:
 	for slot in CAPACITY:
 		var item := _read(slot)
 		if item.is_empty():
+			# Refill existing stale slots instead of masking them with a starter.
+			if FileAccess.file_exists(_path(slot)) or not _current(starters[slot]):
+				continue
 			item = RoundData.restore_round(starters[slot])
 			item.board.hard = true
 		var layout := _marker(item.board)
@@ -123,6 +126,12 @@ func _path(slot: int) -> String:
 	return directory.path_join("reserve-v1" if slot == 0 else "reserve-v1-%d" % slot)
 
 
+func _current(record: Dictionary) -> bool:
+	# Movable islands shipped before explicit revisions. Only that release
+	# has a center but no generator_version.
+	return record.has("center") and record.get("generator_version", 2) == Generator.HARD_MAP_VERSION
+
+
 func _read(slot: int) -> Dictionary:
 	var path := _path(slot)
 	if not FileAccess.file_exists(path):
@@ -135,7 +144,7 @@ func _read(slot: int) -> Dictionary:
 	if payload.sha256_text() != checksum:
 		return {}
 	var record = JSON.parse_string(payload)
-	if not record is Dictionary or record.get("version") != 1:
+	if not record is Dictionary or record.get("version") != 1 or not _current(record):
 		return {}
 	var result := RoundData.restore_round(record)
 	result.board.hard = true
@@ -145,7 +154,8 @@ func _read(slot: int) -> Dictionary:
 
 func _write(result: Dictionary, slot: int) -> bool:
 	var board: Generator.Board = result.board
-	var payload := JSON.stringify({"version": 1, "queued_at": Time.get_unix_time_from_system(), "walls": Array(board.walls),
+	var payload := JSON.stringify({"version": 1, "generator_version": Generator.HARD_MAP_VERSION,
+			"queued_at": Time.get_unix_time_from_system(), "walls": Array(board.walls),
 			"center": [board.island.position.x, board.island.position.y, board.island.size.x, board.island.size.y],
 			"targets": board.targets, "mirrors": board.mirrors, "positions": Array(result.positions),
 			"goal": result.puzzle.goal_cell, "solution": Array(result.puzzle.solution)})
