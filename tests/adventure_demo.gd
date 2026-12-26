@@ -63,8 +63,43 @@ func solve(index: int) -> void:
 	await create_timer(0.9).timeout
 
 
+func check_shortcut(button: String) -> void:
+	change_scene_to_file("res://scenes/game.tscn")
+	await scene_changed
+	var main := current_scene
+	while not main.get_node("%Opening").waiting:
+		await process_frame
+	tap(Vector2(240, 400))
+	await create_timer(0.6).timeout
+	var rank := preload("res://scripts/difficulty.gd")
+	rank.load_index()
+	var classic := rank.classic_round(0)
+	main._open_round(classic)
+	main.get_node("%DeveloperMode").pressed.emit()
+	assert(main.get_node(button).is_visible_in_tree())
+	main.get_node(button).pressed.emit()
+	await scene_changed
+	game = current_scene
+	assert(game.home.visible == (button == "%VillageButton"))
+	assert(game.map.visible == (button == "%AdventureButton"))
+	assert(not game.get_node("%MainMenu").visible)
+	game.map.go_home.emit()
+	game.home.modes.emit()
+	game.get_node("%ClassicMode").pressed.emit()
+	assert(game.get_node("%Continue").is_visible_in_tree())
+	assert(game.view.board == classic.board and game.view.positions == classic.positions)
+	game.get_node("%ModeBack").pressed.emit()
+	game.get_node("%DeveloperMode").pressed.emit()
+	game.get_node("%AdventureButton").pressed.emit()
+	assert(game.map.visible and not game.get_node("%MainMenu").visible)
+	game.queue_free()
+	await process_frame
+
+
 func run() -> void:
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	await check_shortcut("%VillageButton")
+	await check_shortcut("%AdventureButton")
 	await start()
 	tap(Vector2(240,750))
 	assert(game.map.visible)

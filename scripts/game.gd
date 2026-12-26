@@ -128,6 +128,8 @@ func _ready() -> void:
 	%TestPlay.pressed.connect(_start_map_test)
 	%CancelMap.pressed.connect(_cancel_map_test)
 	%DeveloperMode.pressed.connect(_show_developer_menu)
+	%VillageButton.pressed.connect(_open_adventure.bind(false))
+	%AdventureButton.pressed.connect(_open_adventure.bind(true))
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
 	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
@@ -258,8 +260,8 @@ func _show_classic_menu(open: bool) -> void:
 	%TestOptions.hide()
 	%MovementDemoButton.hide()
 	%OpeningDemoButton.hide()
-	%RushButton.hide()
-	%TrialButton.hide()
+	%DemoLinks.hide()
+	%RushLinks.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
 	%ModeBack.visible = open
@@ -294,9 +296,21 @@ func _show_developer_menu() -> void:
 	%MapTest.show()
 	%MovementDemoButton.show()
 	%OpeningDemoButton.show()
-	%RushButton.show()
-	%TrialButton.show()
-	%MapTest.grab_focus()
+	%DemoLinks.show()
+	%RushLinks.show()
+	%VillageButton.grab_focus()
+
+
+func _open_adventure(to_map: bool) -> void:
+	# Load on demand because the adventure scene inherits this scene.
+	var demo = load("res://scenes/adventure_demo.tscn").instantiate()
+	demo.get_node("%Opening").in_menu = true
+	if board_number > 0:
+		_save_classic()
+		demo.classic_session = classic_session
+		demo.ready.connect(demo._restore_classic)
+	demo.ready.connect(demo._open_adventure.bind(to_map))
+	get_tree().change_scene_to_node(demo)
 
 
 func _menu_back() -> void:

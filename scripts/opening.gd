@@ -43,6 +43,13 @@ func _ready() -> void:
 
 	var slide_duration := ORIGINAL_SLIDE_TIME if original_motion else SLIDE_TIME
 	var duration := slide_duration + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
+	if in_menu:
+		_slide(duration)
+		settled = true
+		menu_blend = 1.0
+		$MenuTint.modulate.a = 0.12
+		heading.hide()
+		return
 	var gather := create_tween()
 	gather.tween_method(_slide, 0.0, duration, duration)
 	gather.tween_callback(_reveal)

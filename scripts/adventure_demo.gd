@@ -59,6 +59,14 @@ func _open_main_menu() -> void:
 	home.refresh()
 
 
+func _open_adventure(to_map: bool) -> void:
+	%MainMenu.hide()
+	if to_map:
+		_show_map()
+	else:
+		_open_main_menu()
+
+
 func _show_modes() -> void:
 	home.hide()
 	%MainMenu.show()

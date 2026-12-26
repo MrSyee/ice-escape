@@ -458,6 +458,23 @@ custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "개발자 모드"
 
+[node name="DemoLinks" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 10
+
+[node name="VillageButton" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "내 마을"
+
+[node name="AdventureButton" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "모험 지도"
+
 [node name="MapTest" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false
@@ -533,18 +550,21 @@ custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "오프닝 비교 데모"
 
-[node name="RushButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="RushLinks" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
+theme_override_constants/separation = 10
+
+[node name="RushButton" type="Button" parent="MainMenu/Center/Card/Buttons/RushLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "펭귄 러시"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="TrialButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="TrialButton" type="Button" parent="MainMenu/Center/Card/Buttons/RushLinks" groups=["menu_enter"]]
 unique_name_in_owner = true
-visible = false
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "피버 체험"
