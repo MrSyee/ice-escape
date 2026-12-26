@@ -410,7 +410,7 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 	# The profile and rear sheets already contain a raised foot. Keep the other heel grounded.
 	var sway := sin(phase) if walking else 0.0
 	if walking and side != 0:
-		draw_set_transform(feet, side * sway * 0.04, Vector2(side,1) * factor)
+		draw_set_transform(feet, 0, Vector2(side,1) * factor)
 		var frame := 0 if step > 0 else 256
 		draw_texture_rect_region(profiles[color], rect, Rect2(frame,0,256,256))
 		return

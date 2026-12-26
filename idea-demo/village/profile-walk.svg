@@ -1,34 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="256" viewBox="0 0 512 256">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="256" viewBox="0 0 2000 1000">
  <defs>
   <radialGradient id="blush"><stop stop-color="#ffc7db"/><stop offset=".75" stop-color="#ffdbeb"/><stop offset="1" stop-color="#ffdbeb" stop-opacity="0"/></radialGradient>
-  <ellipse id="face0" cx="188" cy="79" rx="8" ry="10" transform="rotate(12 188 79)" fill="#080707" stroke="none"/>
-  <path id="face1" d="M178 79Q187 75 196 80" stroke-width="6" fill="none"/>
-  <g id="face2"><use xlink:href="#face0"/><path d="M171 58L193 67" stroke-width="5"/></g>
-  <g id="face3"><use xlink:href="#face0"/><path d="M181 66L185 72M189 65L190 72" stroke-width="4"/></g>
-  <g id="face4"><use xlink:href="#face0"/><ellipse cx="189" cy="78" rx="3.4" ry="5.7" fill="#fcfbf9" stroke="none"/></g>
-  <g id="body" stroke-linejoin="round" stroke-linecap="round" stroke="#09080a" stroke-width="3.6">
-   <path fill="#ff4859" d="M37 166C40 90 73 22 137 22C184 22 209 51 217 94Q220 110 219 117C230 135 236 161 230 184C224 214 193 220 140 221Q71 224 48 203Q22 199 15 177Q27 181 37 177Z"/>
-   <path fill="#fcfbf9" stroke="none" d="M215 117C215 95 209 63 197 53C178 36 159 46 149 69Q136 100 151 108C132 115 114 138 107 164C94 205 124 214 162 212C207 212 222 199 226 178Q230 146 215 117Z"/>
-   <ellipse cx="167" cy="96" rx="16" ry="12" fill="url(#blush)" stroke="none"/>
+  <ellipse id="face0" cx="226" cy="325" rx="25" ry="38" transform="rotate(13 226 325)" fill="#080707" stroke="none"/>
+  <path id="face1" d="M200 326Q225 314 253 326" stroke-width="18" fill="none"/>
+  <g id="face2"><use xlink:href="#face0"/><path d="M208 285L276 251" stroke-width="17"/></g>
+  <g id="face3"><use xlink:href="#face0"/><path d="M229 294L225 274M245 299L256 278" stroke-width="14"/></g>
+  <g id="face4"><use xlink:href="#face0"/><ellipse cx="222" cy="322" rx="12" ry="21" transform="rotate(13 222 322)" fill="#fcfbf9" stroke="none"/></g>
+  <g id="body">
+   <path d="M202 328C134 303 112 424 147 420L192 417Z"/>
+   <path d="M135 362Q147 381 181 381" fill="none"/>
+   <path fill="#ff4859" d="M176 380C190 204 328 78 496 78C680 78 777 207 834 369C858 440 862 515 865 559Q872 586 908 586C900 712 848 828 728 849C650 870 560 868 479 866C343 871 232 856 185 811C130 756 122 683 125 600C125 499 140 424 176 380Z"/>
+   <path fill="#fcfbf9" stroke="none" d="M184 382C195 281 241 188 321 193C385 198 427 310 401 366Q395 389 363 406C454 454 499 571 496 684C493 793 436 833 324 824C180 810 151 739 151 610C150 512 154 443 184 382Z"/>
+   <ellipse cx="309" cy="382" rx="52" ry="40" fill="url(#blush)" stroke="none"/>
    <use xlink:href="#expression"/>
-   <path d="M210 79C221 73 236 80 241 89Q244 96 228 99C216 102 202 97 205 87Q206 82 210 79Z" fill="#ffc264"/>
-   <path d="M220 89Q228 93 240 90" fill="none" stroke-width="3"/>
   </g>
  </defs>
- <g stroke="#09080a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="#ffc264">
-  <path d="M85 198C76 199 55 211 54 221Q53 232 67 229Q72 239 89 230L107 212Z"/>
-  <path d="M67 229Q67 224 71 221" fill="none"/>
-  <path d="M144 210Q145 237 161 238Q184 240 200 229Q211 221 202 216Q206 203 182 205Z"/>
-  <path d="M202 216Q198 217 194 220" fill="none"/>
-  <use xlink:href="#body"/>
-  <path d="M107 121C80 123 37 141 30 159C25 176 71 168 96 156" fill="#ff4859"/>
- </g>
- <g transform="translate(256)" stroke="#09080a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="#ffc264">
-  <path d="M154 204Q164 232 197 228Q217 224 213 213Q218 203 208 200L172 197Z"/>
-  <path d="M213 213L205 216" fill="none"/>
-  <path d="M83 204Q66 232 87 237Q119 243 138 236Q148 231 141 224Q140 214 120 212Z"/>
-  <path d="M141 224L130 224" fill="none"/>
-  <use xlink:href="#body"/>
-  <path d="M79 134C77 157 109 191 124 184C136 178 128 155 116 133" fill="#ff4859"/>
+ <!-- Each pose faces right in the texture. The actor mirrors it for leftward motion. -->
+ <g stroke="#09080a" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="#ffc264">
+  <g transform="translate(1000 0) scale(-1 1)">
+   <path d="M195 813C117 861 200 912 287 912Q359 915 371 854Z"/>
+   <path d="M580 852C513 936 568 970 662 927Q733 898 745 838Z"/>
+   <use xlink:href="#body"/>
+   <path fill="none" d="M528 464C596 482 702 535 702 578C702 620 603 637 526 595"/>
+  </g>
+  <g transform="translate(2000 -12) scale(-1 1)">
+   <path d="M422 860C344 898 356 956 490 956C591 956 625 937 616 855Z"/>
+   <use xlink:href="#body"/>
+   <path fill="none" d="M528 459C592 494 657 606 643 652C632 690 550 651 520 600"/>
+  </g>
  </g>
 </svg>
