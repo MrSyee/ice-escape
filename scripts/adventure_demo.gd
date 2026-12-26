@@ -9,6 +9,7 @@ var stage := -1
 var part := 0
 var run_stars: Array = []
 var runs := {World.NAME: {}, Port.NAME: {}}
+var snow_positions := {}
 var unlocked := false
 @onready var home = $Home
 @onready var map = $Map
@@ -24,8 +25,10 @@ func _ready() -> void:
 	super()
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
-		for region in runs:
-			runs[region] = config.get_value(region, "runs", {})
+		# Keep legacy runs on independent snow boards separate from shared boards.
+		runs[World.NAME] = config.get_value(World.NAME, "classic_runs", {})
+		runs[Port.NAME] = config.get_value(Port.NAME, "runs", {})
+		snow_positions = config.get_value(World.NAME, "positions", {})
 		home.scores = config.get_value(World.NAME, "stars", [])
 		home.port_scores = config.get_value(Port.NAME, "stars", [])
 		port = home.scores.size() == 10 and config.get_value("home", "port", true)
@@ -50,8 +53,10 @@ func _fit_snow() -> void:
 
 func _save_progress() -> void:
 	var config := ConfigFile.new()
-	for region in runs:
-		config.set_value(region, "runs", runs[region])
+	config.load(progress_path)
+	config.set_value(World.NAME, "classic_runs", runs[World.NAME])
+	config.set_value(Port.NAME, "runs", runs[Port.NAME])
+	config.set_value(World.NAME, "positions", snow_positions)
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
 	config.set_value("home", "port", port)
@@ -125,11 +130,17 @@ func _play_stage(index: int) -> void:
 	%Menu.text = "지도"
 	question.text = (Port.NAME if port else World.NAME) + " 지도로 돌아갈까요?"
 	_show_game()
-	_play_part()
+	_play_part(true)
 
 
-func _play_part() -> void:
-	var round_data := Port.puzzle(stage, part) if port else World.puzzle(stage, part)
+func _play_part(entering := false) -> void:
+	var round_data: Dictionary
+	if port:
+		round_data = Port.puzzle(stage, part)
+	else:
+		var positions: PackedInt32Array = snow_positions.get(stage, PackedInt32Array(World.STAGES[stage][5]))
+		var board = World.make_board(stage) if entering else view.board
+		round_data = World.puzzle(stage, part, board, positions)
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -151,11 +162,15 @@ func _show_clear_result() -> void:
 	else:
 		run_stars[part] = maxi(run_stars[part], earned)
 	if part + 1 < _part_count():
+		if not port:
+			snow_positions[stage] = view.positions.duplicate()
 		_runs()[stage] = run_stars
 		_save_progress()
 		%ClearCounts.text += "\n%d / %d판 완료" % [part + 1, _part_count()]
 		next_round.text = "다음 판"
 		return
+	if not port:
+		snow_positions.erase(stage)
 	_runs().erase(stage)
 	var rating: int = run_stars.min()
 	if stage == _scores().size():

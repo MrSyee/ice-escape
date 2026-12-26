@@ -867,7 +867,7 @@ func _open_round(result: Dictionary) -> void:
 	moves = 0
 	_refresh_round_hud()
 	view.queue_redraw()
-	if changed_board or result.new or original:
+	if changed_board or result.new:
 		view.locked = true
 		restart.disabled = true
 		hint.disabled = true

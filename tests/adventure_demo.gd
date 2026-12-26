@@ -1,6 +1,10 @@
 extends SceneTree
 
 const Demo := preload("res://scenes/adventure_demo.tscn")
+const MINIMA := [
+	[1,2,3], [2,3,4], [3,4,5], [3,5,6], [4,6,8],
+	[3,5,8], [4,6,9], [5,7,9], [5,8,10], [6,9,10],
+]
 var game
 var path := "user://adventure-test-%d.cfg" % Time.get_ticks_usec()
 
@@ -62,18 +66,24 @@ func can_escape_alone() -> bool:
 
 func solve(index: int) -> void:
 	assert(game.stage == index)
-	var count: int = [2,2,3,3,3,3,4,4,4,5][index]
+	var count: int = [2,2,3,3,3,3,4,4,4,5][index] if game.port else 3
+	var board = game.view.board
 	var before: int = game.home.fish()
 	for part in range(game.part, count):
 		assert(game.part == part)
 		assert(game.get_node("%Round").text == "%d / %d" % [part + 1, count])
-		assert(game.minimum in [2, 3])
-		if index >= 8:
-			assert(game.view.board.extent == Vector2i(16,16))
-			assert(game.view.positions.size() == 5 and game.minimum == 3)
-		if index >= 3:
-			assert(not can_escape_alone())
-		if game.port:
+		if not game.port:
+			assert(game.view.board == board and board.extent == Vector2i(16,16))
+			assert(board.fixed_cells.is_empty() and game.view.positions.size() == 5)
+			assert(game.minimum == MINIMA[index][part])
+			assert(game.view.goal_cell == game.World.STAGES[index][2][part][0])
+		else:
+			assert(game.minimum in [2, 3])
+			if index >= 8:
+				assert(game.view.board.extent == Vector2i(16,16))
+				assert(game.view.positions.size() == 5 and game.minimum == 3)
+			if index >= 3:
+				assert(not can_escape_alone())
 			assert(game.view.board.holes.size() == (2 if index < 6 else 4))
 			for hole in game.view.board.holes:
 				assert(game.view.board.walls[hole] == 0)
@@ -84,7 +94,10 @@ func solve(index: int) -> void:
 			assert(game.next_round.text == "다음 판")
 		else:
 			assert(game._scores()[index] == 3 and not game._runs().has(index))
+		var finish: PackedInt32Array = game.view.positions.duplicate()
 		game.next_round.pressed.emit()
+		if not game.port and part + 1 < count:
+			assert(game.view.positions == finish)
 	assert(game.map.visible)
 	await create_timer(0.9).timeout
 
@@ -100,7 +113,7 @@ func solve_part() -> void:
 				click_cell(game.view.positions[piece])
 			var path: PackedInt32Array = game.view.board.trace(game.view.positions, piece, dir)
 			for cell in path:
-				assert(game.view.board.fixed_cells.has(cell))
+				assert(game.view.board.fixed_cells.has(cell) if game.port else game.view.board.walls[cell] != 15)
 			click_cell(game.view._first_step(dir, path))
 			assert(game.view.locked, str([game.port, game.stage, game.part, action]))
 		await process_frame
@@ -140,6 +153,25 @@ func check_shortcut(button: String) -> void:
 	await process_frame
 
 
+func check_occupied_exit() -> void:
+	game.port = false
+	game._show_map()
+	game._play_stage(0)
+	while game.view.locked:
+		await process_frame
+	# Park blue on the second exit before clearing the first with red.
+	for action in [10, 11, 2]:
+		game._select(action >> 2, false)
+		await game._move(action % 4)
+	assert(game.clear_result.visible)
+	var finish: PackedInt32Array = game.view.positions.duplicate()
+	assert(finish[2] == game.World.STAGES[0][2][1][0])
+	game.next_round.pressed.emit()
+	assert(game.view.positions == finish and not finish.has(game.view.goal_cell))
+	assert(game.minimum > 0)
+	await solve_part()
+
+
 func run() -> void:
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	await check_shortcut("%VillageButton")
@@ -159,6 +191,7 @@ func run() -> void:
 	assert(game.map.visible and game.home.scores.is_empty())
 	tap(game.map.START.get_center())
 	await solve_part()
+	var finish: PackedInt32Array = game.view.positions.duplicate()
 	assert(game.home.fish() == 0 and game.home.scores.is_empty())
 	game.next_round.pressed.emit()
 	while game.view.locked:
@@ -171,7 +204,7 @@ func run() -> void:
 	await start()
 	tap(Vector2(240,750))
 	tap(game.map.START.get_center())
-	assert(game.part == 1)
+	assert(game.part == 1 and game.view.positions == finish)
 	await solve(0)
 	assert(game.home.fish() == 10 and game.map.selected == 1)
 	tap(game.map.HOME.get_center())
@@ -225,6 +258,7 @@ func run() -> void:
 			var second := pixels.get_region(Rect2i(256,0,256,256))
 			assert(first.get_used_rect().has_area() and second.get_used_rect().has_area())
 			assert(first.get_data() != second.get_data())
+	await check_occupied_exit()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 66 puzzles, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 63 puzzles, fish, placement, reload and replay OK")
 	quit()
