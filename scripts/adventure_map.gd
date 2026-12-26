@@ -13,12 +13,13 @@ const Port := preload("res://scripts/sunset_port.gd")
 const PORT_STOPS := [
 	Vector2(120, 620), Vector2(263, 587), Vector2(380, 498), Vector2(251, 451),
 	Vector2(114, 398), Vector2(53, 278), Vector2(196, 298), Vector2(285, 247),
-	Vector2(182, 166), Vector2(366, 148)
+	Vector2(182, 187), Vector2(366, 148)
 ]
 const SWITCH := Rect2(142, 70, 196, 39)
 var port := false
 var can_switch := false
-var chart := Island._load("chart.png")
+var chart := Island._load("harbor-chart.svg")
+var boat := Island._load("harbor-boat.svg")
 const STOPS := [
 	Vector2(106, 587), Vector2(221, 551), Vector2(362, 564), Vector2(248, 442),
 	Vector2(366, 383), Vector2(230, 345), Vector2(104, 307), Vector2(117, 222),
@@ -123,17 +124,19 @@ func _draw_sprite(sheet: Texture2D, _index: int, dest: Rect2, src: Rect2) -> voi
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#75d5f6"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#91b6f8") if port else Color("#75d5f6"))
+	if port:
+		draw_rect(Rect2(0, size.y / 2, size.x, size.y / 2), Color("#94cbed"))
 	var fit := _fit()
 	draw_set_transform_matrix(fit)
 	if port:
-		draw_texture_rect(chart, Rect2(0,0,480,800), false)
+		draw_texture_rect(chart, Rect2(-528,0,1536,800), false)
 	else:
 		_draw_snow(fit)
 	for i in range(1, stops.size()):
 		var a: Vector2 = stops[i-1]
 		var b: Vector2 = stops[i]
-		draw_dashed_line(a, b, Color.WHITE if port else Color("#91bcda"), 6, 7, true, true)
+		draw_dashed_line(a, b, Color("#5779ac") if port else Color("#91bcda"), 6, 7, true, true)
 		if i <= scores.size():
 			var end := a.lerp(b, reveal if i == scores.size() else 1.0)
 			draw_line(a, end, Color.WHITE, 15, true)
@@ -154,7 +157,7 @@ func _draw() -> void:
 	if port:
 		bird.y += sin(clock * 3) * 2
 		draw_texture_rect(village.fronts[0], Rect2(bird - Vector2(32,73), Vector2(40,40)), false)
-		draw_texture_rect_region(village.scenery.wharf, Rect2(bird - Vector2(35,60), Vector2(70,53)), Rect2(67,816,545,438))
+		draw_texture_rect(boat, Rect2(bird - Vector2(35,67), Vector2(70,53)), false)
 	else:
 		draw_texture_rect(village.fronts[0], Rect2(bird - Vector2(25, 66 + sin(clock * 5) * 2), Vector2(50,50)), false)
 	for i in (0 if port else 39):

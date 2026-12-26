@@ -25,7 +25,6 @@ const SIDE_TRAILS := [
 ]
 
 var region: int
-var wharf := _load("wharf.png")
 var winter := _load("post-town.svg")
 var inlet := _load("inlet.svg")
 var surfaces := _load("surfaces.png")
@@ -46,15 +45,6 @@ var garden: Array[Dictionary] = []
 
 static func _load(file: String) -> Texture2D:
 	var image := Image.load_from_file(DIR + file)
-	if file == "wharf.png":
-		# Keep soft sprite edges without the translucent matte in the atlas gutters.
-		image.convert(Image.FORMAT_RGBA8)
-		var rgba := image.get_data()
-		var cutoff := 100
-		for i in range(3, rgba.size(), 4):
-			rgba[i] = clampi((rgba[i] - cutoff) * 255 / (250 - cutoff), 0, 255)
-		image.set_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, rgba)
-		image.fix_alpha_edges()
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
