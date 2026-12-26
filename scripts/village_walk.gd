@@ -404,23 +404,22 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 	if not seated:
 		draw_set_transform(feet, 0, Vector2(1, 0.32) * factor)
 		draw_circle(Vector2.ZERO, 23, Color("#3277ad52"), true, -1, true)
-	var step := -1.0 if walking and sin(phase) < 0 else 1.0
-	var lift := 20.0 if seated else (absf(sin(phase))*4 if walking else sin(bob*2+phase)*1.2)
-	var rect := Rect2(-34, -64, 68, 68)
-	# The profile and rear sheets already contain a raised foot. Keep the other heel grounded.
 	var sway := sin(phase) if walking else 0.0
+	var step := -1.0 if sway < 0 else 1.0
+	var rect := Rect2(-34, -64, 68, 68)
 	if walking and side != 0:
 		draw_set_transform(feet, 0, Vector2(side,1) * factor)
 		var frame := 0 if step > 0 else 256
 		draw_texture_rect_region(profiles[color], rect, Rect2(frame,0,256,256))
 		return
-	elif back:
-		draw_set_transform(feet, -sway * 0.065, Vector2(step,1) * factor)
+	var angle := -sway * 0.065
+	draw_set_transform(feet, angle, Vector2(step,1) * factor)
+	if back:
 		draw_texture_rect_region(backs[color], rect, Rect2(256 if walking else 0,0,256,256))
 		return
-	draw_set_transform(feet - Vector2(0, lift), step*0.075 if walking else 0.0, Vector2(step,1)*factor)
 	if walking:
 		draw_texture_rect(soles, rect, false)
+		draw_set_transform(feet, angle, Vector2.ONE * factor)
 		# Retain the original face and belly above the new alternating feet.
 		var body := PackedVector2Array([Vector2(0,0), Vector2(256,0), Vector2(256,195),
 			Vector2(205,205), Vector2(196,216), Vector2(177,223), Vector2(75,223),
@@ -431,6 +430,8 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 			body[i] = rect.position + uv[i] * rect.size
 		draw_polygon(body, PackedColorArray([Color.WHITE]), uv, fronts[color])
 	else:
+		var lift := 20.0 if seated else sin(bob*2+phase)*1.2
+		draw_set_transform(feet - Vector2(0, lift), 0, Vector2.ONE * factor)
 		draw_texture_rect(fronts[color], rect, false)
 
 
