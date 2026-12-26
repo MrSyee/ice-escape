@@ -101,7 +101,6 @@ var locked := false:
 		choices.clear()
 		queue_redraw()
 
-var harbor_ice: Texture2D
 var ice_tint := Color("#dcf3ff", 0.25)
 var ice_frost: ImageTexture
 var drop_progress := 1.0
@@ -219,11 +218,7 @@ func _draw() -> void:
 			draw_rect(face.grow(-0.38), INK)
 			continue
 		var source := Rect2(_grid(cell) * source_side, Vector2.ONE * source_side)
-		if harbor_ice:
-			var side := 618.0 / maxi(extent.x, extent.y)
-			draw_texture_rect_region(harbor_ice, face, Rect2(Vector2(4,631) + _grid(cell)*side, Vector2.ONE*side))
-		else:
-			draw_texture_rect_region(ICE_SURFACE, face, source)
+		draw_texture_rect_region(ICE_SURFACE, face, source)
 		if ice_frost:
 			var frost_region := Rect2(_grid(cell) * frost_cell_size, frost_cell_size)
 			draw_texture_rect_region(ice_frost, face, frost_region)

@@ -1,5 +1,6 @@
 extends "res://scripts/game.gd"
 
+const Rounds := preload("res://scripts/adventure_rounds.gd")
 const World := preload("res://scripts/snow_village.gd")
 const FRIEND_NAMES := ["초록", "파란", "노란", "검정"]
 const Port := preload("res://scripts/sunset_port.gd")
@@ -10,7 +11,7 @@ var stage := -1
 var part := 0
 var run_stars: Array = []
 var runs := {World.NAME: {}, Port.NAME: {}}
-var snow_positions := {}
+var checkpoints := {World.NAME: {}, Port.NAME: {}}
 var unlocked := false
 @onready var home = $Home
 @onready var map = $Map
@@ -26,9 +27,9 @@ func _ready() -> void:
 	super()
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
-		runs[World.NAME] = config.get_value(World.NAME, "team_runs", {})
-		runs[Port.NAME] = config.get_value(Port.NAME, "runs", {})
-		snow_positions = config.get_value(World.NAME, "team_positions", {})
+		for region in runs:
+			runs[region] = config.get_value(region, "team_runs", {})
+			checkpoints[region] = config.get_value(region, "team_positions", {})
 		home.scores = config.get_value(World.NAME, "stars", [])
 		var last_stage := maxi(home.scores.size() - 1, 0)
 		var previous_friends: int = World.STAGES[last_stage][5].size() - 1
@@ -57,9 +58,9 @@ func _fit_snow() -> void:
 func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.load(progress_path)
-	config.set_value(World.NAME, "team_runs", runs[World.NAME])
-	config.set_value(Port.NAME, "runs", runs[Port.NAME])
-	config.set_value(World.NAME, "team_positions", snow_positions)
+	for region in runs:
+		config.set_value(region, "team_runs", runs[region])
+		config.set_value(region, "team_positions", checkpoints[region])
 	config.set_value(World.NAME, "friends", home.friends)
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
@@ -134,7 +135,6 @@ func _play_stage(index: int) -> void:
 	$Snow.visible = not port
 	$Snow.emitting = not port
 	$SkyTint.color = Color.TRANSPARENT if port else Color(World.STAGES[index][3])
-	view.harbor_ice = home.scenery.surfaces if port else null
 	%Menu.text = "지도"
 	question.text = (Port.NAME if port else World.NAME) + " 지도로 돌아갈까요?"
 	_show_game()
@@ -142,13 +142,11 @@ func _play_stage(index: int) -> void:
 
 
 func _play_part(entering := false) -> void:
-	var round_data: Dictionary
-	if port:
-		round_data = Port.puzzle(stage, part)
-	else:
-		var positions: PackedInt32Array = snow_positions.get(stage, PackedInt32Array(World.STAGES[stage][5]))
-		var board = World.make_board(stage) if entering else view.board
-		round_data = World.puzzle(stage, part, board, positions)
+	var data: Array = (Port.STAGES if port else World.STAGES)[stage]
+	var saved: Dictionary = checkpoints[Port.NAME if port else World.NAME]
+	var positions: PackedInt32Array = saved.get(stage, PackedInt32Array(data[5]))
+	var board = Rounds.make_board(data, port) if entering else view.board
+	var round_data := Rounds.puzzle(data, part, board, positions)
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -169,16 +167,15 @@ func _show_clear_result() -> void:
 		run_stars.append(earned)
 	else:
 		run_stars[part] = maxi(run_stars[part], earned)
+	var saved: Dictionary = checkpoints[Port.NAME if port else World.NAME]
 	if part + 1 < _part_count():
-		if not port:
-			snow_positions[stage] = view.positions.duplicate()
+		saved[stage] = view.positions.duplicate()
 		_runs()[stage] = run_stars
 		_save_progress()
 		%ClearCounts.text += "\n%d / %d판 완료" % [part + 1, _part_count()]
 		next_round.text = "다음 판"
 		return
-	if not port:
-		snow_positions.erase(stage)
+	saved.erase(stage)
 	_runs().erase(stage)
 	var rating: int = run_stars.min()
 	if stage == _scores().size():
@@ -217,7 +214,6 @@ func _return_to_menu() -> void:
 	stage = -1
 	%Menu.text = "메뉴"
 	question.text = "메인 메뉴로 돌아갈까요?"
-	view.harbor_ice = null
 	$Sky.texture = lake
 	$Snow.hide()
 	$Snow.emitting = false

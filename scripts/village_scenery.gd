@@ -27,7 +27,6 @@ const SIDE_TRAILS := [
 var region: int
 var winter := _load("post-town.svg")
 var inlet := _load("inlet.svg")
-var surfaces := _load("surfaces.png")
 const WINTER_PROPS := {0: 3, 2: 4, 3: 6, 5: 8, 6: 7, 8: 5}
 var nature := _load("polar-nature.svg")
 var terrain := _load("polar-terrain.svg")

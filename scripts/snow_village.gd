@@ -1,7 +1,5 @@
 extends RefCounted
 
-const Board := preload("res://scripts/board.gd")
-const Solver := preload("res://scripts/solver.gd")
 const NAME := "눈꽃 마을"
 const BACKGROUND := preload("res://assets/backgrounds/play-ice-lake.png")
 # Place, story, [goal cell, penguin] pairs, sky tint, island, starting cells and walls.
@@ -37,44 +35,3 @@ const STAGES := [
 		Rect2i(7, 6, 3, 3), [179, 231, 150, 77, 106],
 		[9, 41, 70, 85, 90, 117, 122, 133, 150, 169, 170, 182, 209, 245, 265, 266, 302, 322, 361, 382, 461, 466, 593, 594, 602, 638, 642, 665, 753, 758, 769, 774, 818, 846, 870, 877, 889, 890, 905, 933, 981, 1005]],
 ]
-
-
-static func make_board(index: int) -> Board:
-	var stage: Array = STAGES[index]
-	var board := Board.new([], stage[4])
-	for edge: int in stage[6]:
-		board.add_wall(edge >> 2, edge & 3)
-	for target in stage[2]:
-		board.targets[target[0]] = target[1]
-	return board
-
-
-static func puzzle(index: int, part: int, board: Board, positions: PackedInt32Array) -> Dictionary:
-	var target: Array = STAGES[index][2][part]
-	var goal: int = target[0]
-	var piece: int = target[1]
-	var solver := Solver.new()
-	var result := {}
-	if not positions.has(goal):
-		result = solver.solve(board, positions, goal, piece, 18000)
-	# A detour can leave the planned exit occupied or too costly to solve.
-	if result.get("status") != "solved":
-		for cell in board.walls.size():
-			if board.walls[cell] not in [3, 6, 9, 12] or positions.has(cell) or board.targets.has(cell):
-				continue
-			result = solver.solve(board, positions, cell, piece, 2400)
-			if result.status == "solved":
-				goal = cell
-				break
-	# Even if every corner search hits its budget, a legal slide gives a solvable exit.
-	if result.get("status") != "solved":
-		for action in positions.size() * 4:
-			var cell := board.stop(positions, action >> 2, action % 4)
-			if cell >= 0:
-				piece = action >> 2
-				goal = cell
-				result = solver.solve(board, positions, goal, piece)
-				break
-	result.goal_cell = goal
-	result.goal_piece = piece
-	return {"board": board, "positions": positions.duplicate(), "puzzle": result, "new": part == 0}

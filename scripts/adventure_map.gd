@@ -13,7 +13,7 @@ const Port := preload("res://scripts/sunset_port.gd")
 const PORT_STOPS := [
 	Vector2(120, 620), Vector2(263, 587), Vector2(380, 498), Vector2(251, 451),
 	Vector2(114, 398), Vector2(53, 278), Vector2(196, 298), Vector2(285, 247),
-	Vector2(182, 187), Vector2(366, 148)
+	Vector2(182, 187), Vector2(375, 148)
 ]
 const SWITCH := Rect2(142, 70, 196, 39)
 var port := false
@@ -114,7 +114,7 @@ func _box(rect: Rect2, tint: Color, radius: int) -> void:
 
 
 func _sprite(sheet: Texture2D, index: int, foot: Vector2, width: float, height: float) -> void:
-	var src := Island.winter_rect(index)
+	var src := Island.winter_rect(index) if sheet == village.scenery.winter else Island.cell_rect(index)
 	var size_on_map := Island.fit_size(src.size, Vector2(width, height))
 	_draw_sprite(sheet, index, Rect2(foot - size_on_map * Vector2(0.5,1), size_on_map), src)
 
@@ -124,13 +124,20 @@ func _draw_sprite(sheet: Texture2D, _index: int, dest: Rect2, src: Rect2) -> voi
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#91b6f8") if port else Color("#75d5f6"))
-	if port:
-		draw_rect(Rect2(0, size.y / 2, size.x, size.y / 2), Color("#94cbed"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#79bff4") if port else Color("#6fbff2"))
+	draw_rect(Rect2(0, size.y / 2, size.x, size.y / 2), Color("#54b5e9") if port else Color("#46afe4"))
 	var fit := _fit()
 	draw_set_transform_matrix(fit)
+	var backdrop := chart if port else island
+	draw_texture_rect(backdrop, Rect2(-528,0,1536,800), false)
+	# Mirror only the outer water on screens wider than the panorama.
+	var extra := (size.x / fit.x.x - 1536) / 2
+	if extra > 0:
+		var strip := minf(extra, 360)
+		draw_texture_rect_region(backdrop, Rect2(-528-extra,0,extra,800), Rect2(0,0,-strip*2,1600))
+		draw_texture_rect_region(backdrop, Rect2(1008,0,extra,800), Rect2(3072-strip*2,0,-strip*2,1600))
 	if port:
-		draw_texture_rect(chart, Rect2(-528,0,1536,800), false)
+		_draw_port()
 	else:
 		_draw_snow(fit)
 	for i in range(1, stops.size()):
@@ -160,8 +167,8 @@ func _draw() -> void:
 		draw_texture_rect(boat, Rect2(bird - Vector2(35,67), Vector2(70,53)), false)
 	else:
 		draw_texture_rect(village.fronts[0], Rect2(bird - Vector2(25, 66 + sin(clock * 5) * 2), Vector2(50,50)), false)
-	for i in (0 if port else 39):
-		var flake := Vector2(fmod(97*i + sin(clock+i)*7 + 8,480), fmod(i*83 + clock*15,800))
+	for i in (0 if port else 125):
+		var flake := Vector2(fmod(97*i + sin(clock+i)*7 + 8,1536)-528, fmod(i*83 + clock*15,800))
 		draw_circle(flake, 1.3 + i%2, Color("#ffffffaa"), true, -1, true)
 	if can_switch:
 		_box(SWITCH, INK, 19)
@@ -187,9 +194,27 @@ func _draw() -> void:
 	_label("이어하기" if done else action, START.get_center(), 120, 22, INK)
 
 
-func _draw_snow(fit: Transform2D) -> void:
-	draw_texture_rect(island, Rect2(0, 0, 480, 800), false)
+func _draw_port() -> void:
 	var art: Island = village.scenery
+	for pos in [Vector2(-198,462), Vector2(-164,449), Vector2(-125,468),
+			Vector2(46,173), Vector2(218,391), Vector2(633,288), Vector2(708,281)]:
+		_sprite(art.winter, 3, pos, 42, 54)
+	for pos in [Vector2(43,625), Vector2(177,405), Vector2(85,179), Vector2(671,291)]:
+		_sprite(art.buildings, 3, pos, 69, 69)
+	for pos in [Vector2(438,496), Vector2(337,260)]:
+		_sprite(art.buildings, 4, pos, 60, 60)
+	_sprite(art.buildings, 5, Vector2(439,168), 79, 79)
+	_sprite(art.buildings, 5, Vector2(-84,473), 90, 90)
+
+
+func _draw_snow(fit: Transform2D) -> void:
+	var art: Island = village.scenery
+	for pos in [Vector2(-209,227), Vector2(-181,204), Vector2(-122,220), Vector2(-93,236),
+			Vector2(-391,606), Vector2(-355,614), Vector2(575,505), Vector2(601,480),
+			Vector2(675,485), Vector2(715,502), Vector2(848,283), Vector2(885,294)]:
+		_sprite(art.winter, 3, pos, 53, 68)
+	_sprite(art.winter, 7, Vector2(-155,247), 44, 48)
+	_sprite(art.winter, 0, Vector2(643,516), 94, 93)
 	for pos in [Vector2(53,532), Vector2(68,559), Vector2(178,490), Vector2(203,480),
 			Vector2(406,588), Vector2(425,575), Vector2(319,462), Vector2(68,325),
 			Vector2(82,341), Vector2(157,263), Vector2(72,224), Vector2(253,187),

@@ -44,49 +44,29 @@ func click_cell(cell: int) -> void:
 		root.push_input(event, true)
 
 
-# Include both seal states when checking whether the target can escape on its own.
-func can_escape_alone() -> bool:
-	var board = game.view.board
-	var positions: PackedInt32Array = game.view.positions.duplicate()
-	var target: int = game.view.goal_piece
-	var queue := [positions[target]]
-	var seen := {}
-	for state: int in queue:
-		positions[target] = state & 255
-		if positions[target] == game.view.goal_cell:
-			return true
-		for dir in 4:
-			var move: int = board.tunnel_move(positions, target, dir, bool(state & board.OPEN))
-			var next: int = move & (255 | board.OPEN)
-			if move >= 0 and not seen.has(next):
-				seen[next] = true
-				queue.append(next)
-	return false
-
-
 func solve(index: int) -> void:
 	assert(game.stage == index)
-	var count: int = [2,2,3,3,3,3,4,4,4,5][index] if game.port else 3
+	var count := 3
+	var data: Array = (game.Port.STAGES if game.port else game.World.STAGES)[index]
 	var board = game.view.board
 	var before: int = game.home.fish()
 	for part in range(game.part, count):
 		assert(game.part == part)
 		assert(game.get_node("%Round").text == "%d / %d" % [part + 1, count])
-		if not game.port:
-			assert(game.view.board == board and board.extent == Vector2i(16,16))
-			assert(board.fixed_cells.is_empty() and game.view.positions.size() == 1 + (index >> 1))
-			assert(game.minimum == MINIMA[index][part])
-			assert(game.view.goal_cell == game.World.STAGES[index][2][part][0])
-		else:
-			assert(game.minimum in [2, 3])
-			if index >= 8:
-				assert(game.view.board.extent == Vector2i(16,16))
-				assert(game.view.positions.size() == 5 and game.minimum == 3)
-			if index >= 3:
-				assert(not can_escape_alone())
-			assert(game.view.board.holes.size() == (2 if index < 6 else 4))
-			for hole in game.view.board.holes:
-				assert(game.view.board.walls[hole] == 0)
+		assert(game.view.board == board and board.extent == Vector2i(16,16))
+		assert(board.fixed_cells.is_empty() and board.seal == -1 and board.mirrors.is_empty())
+		assert(game.view.positions.size() == (5 if game.port else 1 + (index >> 1)))
+		assert(game.minimum == MINIMA[index][part])
+		assert(game.view.goal_cell == data[2][part][0])
+		if game.port:
+			assert(board.holes.size() == (2 if index < 6 else 4))
+			for hole in board.holes:
+				assert(board.walls[hole] == 0)
+			var plain := preload("res://scripts/solver.gd").new()
+			plain.forbid_gimmick = true
+			var result := plain.solve(board, game.view.positions, game.view.goal_cell,
+					game.view.goal_piece, 18000, null, game.minimum)
+			assert(result.status == "no_solution_within_limit")
 		await solve_part()
 		if part + 1 < count:
 			assert(game.home.fish() == before and not game.unlocked)
@@ -95,8 +75,17 @@ func solve(index: int) -> void:
 		else:
 			assert(game._scores()[index] == 3 and not game._runs().has(index))
 		var finish: PackedInt32Array = game.view.positions.duplicate()
-		game.next_round.pressed.emit()
-		if not game.port and part + 1 < count:
+		if game.port and index == 0 and part == 0:
+			game.queue_free()
+			await process_frame
+			await start()
+			tap(Vector2(240,750))
+			tap(game.map.START.get_center())
+			assert(game.port and game.part == 1)
+			board = game.view.board
+		else:
+			game.next_round.pressed.emit()
+		if part + 1 < count:
 			assert(game.view.positions == finish)
 	assert(game.map.visible)
 	await create_timer(0.9).timeout
@@ -113,7 +102,7 @@ func solve_part() -> void:
 				click_cell(game.view.positions[piece])
 			var path: PackedInt32Array = game.view.board.trace(game.view.positions, piece, dir)
 			for cell in path:
-				assert(game.view.board.fixed_cells.has(cell) if game.port else game.view.board.walls[cell] != 15)
+				assert(game.view.board.walls[cell] != 15)
 			click_cell(game.view._first_step(dir, path))
 			assert(game.view.locked, str([game.port, game.stage, game.part, action]))
 		await process_frame
@@ -282,5 +271,5 @@ func run() -> void:
 	await check_occupied_exit()
 	assert(game.home.friends == 4)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 63 puzzles, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 60 puzzles, fish, placement, reload and replay OK")
 	quit()

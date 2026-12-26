@@ -1,11 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="1600" viewBox="0 0 480 800">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3072" height="1600" viewBox="-528 0 1536 800">
 <defs>
- <linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#6fbff2"/><stop offset=".52" stop-color="#74dbf6"/><stop offset="1" stop-color="#46afe4"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#6fbff2"/><stop offset=".52" stop-color="#74dbf6"/><stop offset="1" stop-color="#46afe4"/></linearGradient>
  <linearGradient id="ice" x2=".15" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#ddf5ff"/></linearGradient>
  <path id="land" d="M48 596Q3 576 32 524Q-2 470 49 432Q78 406 159 418L214 401Q176 352 102 369Q39 384 49 332Q4 289 44 253Q19 208 60 189Q88 137 169 171Q173 127 228 124Q263 86 326 117Q416 99 421 160Q471 183 439 218Q457 276 385 275L289 255Q242 279 308 304Q415 270 441 331Q481 363 442 403Q450 459 369 459L288 459Q261 488 319 505Q428 473 445 543Q479 597 416 612Q381 662 299 631Q219 602 177 639Q77 674 48 596Z"/>
  <g id="floe"><path d="M0 5L16 -4L56 0L68 11L58 25L12 23Z" fill="#80cef1"/><path d="M0 5L16 -7L56 -4L68 6L51 16L13 14Z" fill="#f5ffff"/></g>
+ <g id="bank">
+  <path fill="#9feaff" d="M-85 4Q-94-30-48-29Q-21-50 11-36Q52-41 58-22Q99-22 89 11Q84 38 43 34Q5 49-31 34Q-81 39-85 4Z"/>
+  <path fill="#69b6e5" d="M-85 0Q-94-33-48-33Q-21-54 11-40Q52-45 58-26Q99-26 89 7Q84 34 43 30Q5 45-31 30Q-81 35-85 0Z"/>
+  <path fill="url(#ice)" stroke="white" stroke-width="5" d="M-84-7Q-87-30-48-33Q-21-54 11-40Q52-45 58-26Q99-26 87-2Q80 22 43 18Q5 33-31 18Q-81 23-84-7Z"/>
+ </g>
 </defs>
-<rect width="480" height="800" fill="url(#sea)"/>
+<rect x="-528" width="1536" height="800" fill="url(#sea)"/>
+<path fill="none" stroke="#d5fbff" stroke-width="3" stroke-linecap="round" d="M-485 580h43m10 0h10M-362 347h70M-280 123h35m8 0h10M-137 324h49M-118 332h14M-216 583h31M-120 697h73M-165 521h22m9 0h9M-60 142h23M503 188h27M562 359h70m8 0h18M621 627h46M655 635h22M769 181h86M854 661h20m11 0h40M853 451h87"/>
+<use xlink:href="#bank" transform="translate(-151 238) scale(1.1)"/>
+<use xlink:href="#bank" transform="translate(645 511) scale(1.27)"/>
+<use xlink:href="#bank" transform="translate(-374 619) scale(.84)"/>
+<use xlink:href="#bank" transform="translate(862 296) scale(.8)"/>
+<use xlink:href="#floe" transform="translate(-88 489) scale(.78)"/>
+<use xlink:href="#floe" transform="translate(-261 389) scale(1.3)"/>
+<use xlink:href="#floe" transform="translate(-203 426) scale(.51)"/>
+<use xlink:href="#floe" transform="translate(-417 180) scale(.9)"/>
+<use xlink:href="#floe" transform="translate(580 203) scale(.9)"/>
+<use xlink:href="#floe" transform="translate(530 683) scale(.68)"/>
+<use xlink:href="#floe" transform="translate(761 601) scale(1.1)"/>
 <g stroke-linecap="round" fill="none">
  <use xlink:href="#land" y="14" stroke="#b5f4ff" stroke-width="12"/>
  <use xlink:href="#land" y="10" stroke="#6bb5e6" stroke-width="11"/>
