@@ -66,7 +66,8 @@ var played_minima := PackedInt32Array()
 var goal_preview := {}
 var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
-var dev_build := OS.has_feature("editor") or OS.has_feature("dev")
+var dev_build := OS.has_feature("dev") or (
+	OS.has_feature("editor") and not OS.get_cmdline_user_args().has("--release-preview"))
 var progress_path := "user://adventure-demo.cfg"
 var overlay: Control
 var options_opener: Control

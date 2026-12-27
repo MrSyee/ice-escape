@@ -100,12 +100,20 @@
 
 ## 실행과 검증
 
-macOS에서 프로젝트 폴더를 열고 다음 명령을 실행하세요.
+macOS에서 프로젝트 폴더를 열고 원하는 명령을 실행하세요.
+
+```sh
+make dev      # F5와 같은 개발용 메뉴
+make release  # 출시용 메뉴로 플레이
+```
+
+두 명령 모두 현재 작업 폴더의 코드를 실행해요. `make release`는 ‘빙판 탈출 Preview’에 진행 기록과 설정을 따로 저장해요. 모바일 빌드나 태그 생성, 배포는 실행하지 않아요.
+
+테스트를 실행할 때는 Godot 경로를 먼저 설정해요.
 
 ```sh
 GODOT=/Applications/Godot.app/Contents/MacOS/Godot
-"$GODOT" --headless --path . --editor --import --quit
-"$GODOT" --path .
+"$GODOT" --headless --path . --import
 ```
 
 규칙·탐색·라운드 테스트는 창 없이 실행돼요. 이동 테스트에서는 펭귄의 정지 규칙과 함께 가속·감속, 도착 위치를 검사해요. iPad 화면 검사는 창을 열어 가로와 세로 화면으로 전환하며, 터치 입력을 확인한 뒤 캡처를 `tmp/`에 저장해요.
