@@ -62,10 +62,15 @@ const DROP_SECONDS := 0.58
 const CONTACT := 0.52
 const DIAGONAL_DELAY := 0.40
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
+const ARRIVAL := preload("res://assets/vfx/ice-arrival.png")
+const PERFECT_ARRIVAL := preload("res://assets/vfx/ice-arrival-gold.png")
+const ARRIVAL_ATLAS := "res://assets/vfx/ice-arrival.json"
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
 const DEFAULT_ICE_SPRAY_SCALE := 1.7
 
+static var arrival_frames: Array[Rect2] = []
+static var arrival_pivot := Vector2.ZERO
 static var spray_frames: Array[Rect2] = []
 static var spray_pivot := Vector2.ZERO
 
@@ -146,14 +151,20 @@ var bouncing_piece := -1
 var bounce_scale := 1.0
 
 
+static func _load_frames(path: String, frames: Array[Rect2]) -> Vector2:
+	var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for entry: Dictionary in atlas.frames:
+		var region: Dictionary = entry.frame
+		frames.append(Rect2(region.x, region.y, region.w, region.h))
+	var pivot: Array = atlas.meta.pixelfx.pivot
+	return Vector2(pivot[0], pivot[1])
+
+
 func _ready() -> void:
+	if arrival_frames.is_empty():
+		arrival_pivot = _load_frames(ARRIVAL_ATLAS, arrival_frames)
 	if spray_frames.is_empty():
-		var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ICE_SPRAY_ATLAS))
-		var pivot: Array = atlas.meta.pixelfx.pivot
-		spray_pivot = Vector2(pivot[0], pivot[1])
-		for entry: Dictionary in atlas.frames:
-			var region: Dictionary = entry.frame
-			spray_frames.append(Rect2(region.x, region.y, region.w, region.h))
+		spray_pivot = _load_frames(ICE_SPRAY_ATLAS, spray_frames)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(queue_redraw)
 
@@ -306,6 +317,8 @@ func _draw() -> void:
 		elif goal_icon != CHICK or clear_progress < 0:
 			_draw_goal(exit_center, s, exit_piece)
 		_draw_beacon(exit_center, s)
+		if clear_progress >= 0.0 and clear_progress < 1.0 and rainbow_edges.is_empty():
+			_draw_arrival(exit_center, s)
 	if not rainbow_edges.is_empty():
 		for cell: int in board.targets:
 			if cell != goal_cell:
@@ -357,8 +370,8 @@ func _draw() -> void:
 			var center := p + offset * piece_size
 			var chick_size := Vector2.ONE * piece_size * 0.56
 			draw_texture_rect(CHICK, Rect2(center - chick_size * 0.5, chick_size), false)
-	if clear_progress >= 0.0 and goal_cell >= 0:
-		_draw_burst(_cell_center(goal_cell, s), s)
+	if clear_progress >= 0.0 and goal_cell >= 0 and not rainbow_edges.is_empty():
+		_draw_rainbow_burst(_cell_center(goal_cell, s), s)
 	if dust_time >= 0.0 and dust_time < LANDING_DUST_SECONDS:
 		var frame := mini(int(dust_time * 12.0), 6)
 		var source := Rect2(Vector2(frame % 2, frame / 2) * Vector2(384, 96), Vector2(384, 96))
@@ -664,21 +677,23 @@ func _draw_beacon(p: Vector2, s: float) -> void:
 		_mark(fleck, r, 0, Color(PAPER, strength))
 
 
-func _draw_burst(p: Vector2, s: float) -> void:
+func _draw_arrival(center: Vector2, side: float) -> void:
+	# Undo the jump tween's quadratic easing so the sheet plays at a steady rate.
+	var time := 1.0 - sqrt(1.0 - clear_progress)
+	var frame := arrival_frames[roundi(time * (arrival_frames.size() - 1))]
+	var scale_factor := side * (4.8 if perfect else 4.1) / frame.size.x
+	var dest := Rect2(center - arrival_pivot * scale_factor, frame.size * scale_factor)
+	draw_texture_rect_region(PERFECT_ARRIVAL if perfect else ARRIVAL, dest, frame)
+
+
+func _draw_rainbow_burst(p: Vector2, s: float) -> void:
 	var t := clear_progress
-	var color := Color(Color("#ffb514") if perfect else PAPER, 1.0 - t)
-	if perfect:
-		for i in 8:
-			var ray := Vector2.RIGHT.rotated(TAU * (i + 0.5) / 8)
-			var point := p + ray * s * (0.62 + 2.3 * t)
-			var radius := s * (0.22 - 0.15 * t)
-			_mark(point, radius, 4, color)
-			_mark(point, radius * 0.63, 4, Color(PAPER, 1.0 - t))
+	var color := Color(PAPER, 1.0 - t)
 	draw_arc(p, s * (0.45 + 1.65*t), 0, TAU, 48, color, maxf(1.0, s * (1.0-t)*0.15), true)
 	for i in 12:
 		var unit := Vector2.RIGHT.rotated(TAU*i/12.0)
 		var dot := p + unit * s * (0.6 + t*(1.5 + 0.2*(i%3)))
-		var tint := color if rainbow_edges.is_empty() else Color.from_hsv(i / 12.0, 0.8, 1.0, 1.0 - t)
+		var tint := Color.from_hsv(i / 12.0, 0.8, 1.0, 1.0 - t)
 		_mark(dot, s*(0.19 - t*0.14), 0, tint)
 
 
