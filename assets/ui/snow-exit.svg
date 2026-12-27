@@ -4,7 +4,6 @@
  <path fill="#153557" d="M19 83V45A29 28 0 0 1 77 45V83Z"/>
  <path fill="#fffdf7" d="M9 43A39 37 0 0 1 87 43Q81 38 77 45C74 13 24 12 19 45Q15 37 9 43Z"/>
  <path fill="#41749c" d="M8 60H19V65H8ZM77 60H88V65H77Z"/>
- <path fill="#ffcf48" stroke="#fff8c3" stroke-width="3" stroke-linejoin="round" d="M48 26L69 48H56V65H40V48H27Z"/>
  <path fill="#ffefac" d="M33 71H63L74 84H22Z"/>
  <path fill="#fff" stroke="#20486c" stroke-width="4" stroke-linejoin="round" d="M7 81H89L93 89H3Z"/>
 </svg>

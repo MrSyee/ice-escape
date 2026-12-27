@@ -62,19 +62,10 @@ const DROP_SECONDS := 0.58
 const CONTACT := 0.52
 const DIAGONAL_DELAY := 0.40
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
-const BEACON := preload("res://assets/vfx/ice-beacon.png")
-const BEACON_ATLAS := "res://assets/vfx/ice-beacon.json"
-const ARRIVAL := preload("res://assets/vfx/ice-arrival.png")
-const PERFECT_ARRIVAL := preload("res://assets/vfx/ice-arrival-gold.png")
-const ARRIVAL_ATLAS := "res://assets/vfx/ice-arrival.json"
 const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
 const DEFAULT_ICE_SPRAY_SCALE := 1.7
 
-static var beacon_frames: Array[Rect2] = []
-static var beacon_pivot := Vector2.ZERO
-static var arrival_frames: Array[Rect2] = []
-static var arrival_pivot := Vector2.ZERO
 static var spray_frames: Array[Rect2] = []
 static var spray_pivot := Vector2.ZERO
 
@@ -165,10 +156,6 @@ static func _load_frames(path: String, frames: Array[Rect2]) -> Vector2:
 
 
 func _ready() -> void:
-	if beacon_frames.is_empty():
-		beacon_pivot = _load_frames(BEACON_ATLAS, beacon_frames)
-	if arrival_frames.is_empty():
-		arrival_pivot = _load_frames(ARRIVAL_ATLAS, arrival_frames)
 	if spray_frames.is_empty():
 		spray_pivot = _load_frames(ICE_SPRAY_ATLAS, spray_frames)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -320,6 +307,7 @@ func _draw() -> void:
 		var exit_center := _cell_center(exit_cell, s)
 		if goal_icon == EXIT_GATE:
 			draw_texture_rect(EXIT_GATE, Rect2(exit_center - Vector2.ONE * s * 0.5, Vector2.ONE * s), false)
+			_draw_exit_arrow(exit_center, s, exit_piece)
 		elif goal_icon != CHICK or clear_progress < 0:
 			_draw_goal(exit_center, s, exit_piece)
 		_draw_beacon(exit_center, s)
@@ -656,24 +644,69 @@ func _set_beacon_progress(value: float) -> void:
 	queue_redraw()
 
 
-func _draw_beacon(p: Vector2, s: float) -> void:
-	if beacon_progress >= 1.0:
+func _draw_exit_arrow(center: Vector2, side: float, piece: int) -> void:
+	# Keep the arrow aligned with the tunnel's 96 × 96 viewBox.
+	var arrow := PackedVector2Array([
+		Vector2(48, 25), Vector2(70, 48), Vector2(57, 48), Vector2(57, 65),
+		Vector2(39, 65), Vector2(39, 48), Vector2(26, 48),
+	])
+	for i in arrow.size():
+		arrow[i] = center + (arrow[i] - Vector2(48, 48)) * side / 96.0
+	draw_colored_polygon(arrow, PENGUIN_COATS[piece] if piece >= 0 else PAPER)
+	arrow.append(arrow[0])
+	draw_polyline(arrow, PAPER, side * 0.045, true)
+
+
+func _sparkle(p: Vector2, radius: float, tint: Color, alpha: float) -> void:
+	if radius < 0.6:
 		return
-	var frame := beacon_frames[roundi(beacon_progress * (beacon_frames.size() - 1))]
+	var points := PackedVector2Array()
+	for i in 4:
+		var axis := Vector2.UP.rotated(i * PI / 2.0)
+		points.append(p + axis * radius)
+		points.append(p + (axis - axis.orthogonal()) * radius * 0.29)
+	draw_colored_polygon(points, Color(tint, alpha))
+	points.append(points[0])
+	draw_polyline(points, Color(tint.darkened(0.27), alpha), maxf(1.0, radius * 0.16), true)
+	draw_circle(p, radius * 0.28, Color(PAPER, alpha), true, -1.0, true)
+
+
+func _draw_beacon(p: Vector2, s: float) -> void:
+	var t := beacon_progress
+	if t >= 1.0:
+		return
+	var alpha := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.76, 1.0, t))
 	var tint: Color = Color("#9567cb") if goal_piece < 0 else COLORS[goal_piece]
-	var factor := s * 2.28 / frame.size.x
-	var dest := Rect2(p - beacon_pivot * factor, frame.size * factor)
-	draw_texture_rect_region(BEACON, dest.grow(s * 0.10), frame, PAPER)
-	draw_texture_rect_region(BEACON, dest, frame, tint)
+	var pulse := 0.5 - 0.5 * cos(TAU * 2.0 * t)
+	var r := s * (0.54 + 0.09 * pulse)
+	draw_circle(p, r, Color(PAPER, alpha), false, s * 0.15, true)
+	draw_circle(p, r, Color(tint, alpha), false, s * 0.085, true)
+	for i in 2:
+		var glint := p + Vector2(0.8, -0.6) * r * (1 if i == 0 else -1)
+		var size := lerpf(0.10, 0.22, pulse if i == 0 else 1.0 - pulse)
+		_sparkle(glint, s * size * alpha, tint.lightened(0.35), alpha)
 
 
 func _draw_arrival(center: Vector2, side: float) -> void:
-	# Undo the jump tween's quadratic easing so the sheet plays at a steady rate.
-	var time := 1.0 - sqrt(1.0 - clear_progress)
-	var frame := arrival_frames[roundi(time * (arrival_frames.size() - 1))]
-	var scale_factor := side * (4.8 if perfect else 4.1) / frame.size.x
-	var dest := Rect2(center - arrival_pivot * scale_factor, frame.size * scale_factor)
-	draw_texture_rect_region(PERFECT_ARRIVAL if perfect else ARRIVAL, dest, frame)
+	# Convert the penguin's eased jump back to elapsed time.
+	var t := 1.0 - sqrt(1.0 - clear_progress)
+	var tint := Color("#ffc52b") if perfect else Color("#38caff")
+	var wave := minf(1.0, t / 0.58)
+	if wave < 1.0:
+		var radius := side * (0.42 + 0.82 * (1.0 - pow(1.0 - wave, 2)))
+		draw_circle(center, radius, Color(tint, 1.0 - wave), false, side * 0.16, true)
+		draw_circle(center, radius, Color(PAPER, 1.0 - wave), false, side * 0.065, true)
+	var count := 12 if perfect else 8
+	for i in count:
+		var big := i % 2 == 0
+		var u := clampf((t - (0.0 if big else 0.1)) / 0.9, 0.0, 1.0)
+		var reach := 1.0 - pow(1.0 - u, 3)
+		var ray := Vector2.UP.rotated(TAU * i / count + 0.24 * reach)
+		var distance := (1.7 if perfect else 1.4) if big else 1.08
+		var p := center + ray * side * lerpf(0.36, distance, reach)
+		p.y += side * u * (u - 0.85)
+		var size := side * (0.28 if big else 0.15) * sin(PI * pow(u, 0.7))
+		_sparkle(p, size, tint if big else tint.lightened(0.55), 1.0 - smoothstep(0.6, 1.0, u))
 
 
 func _draw_rainbow_burst(p: Vector2, s: float) -> void:
