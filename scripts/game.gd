@@ -968,7 +968,7 @@ func _move(direction: int) -> void:
 		if not original and round_number < 5:
 			# Only consume the result when the player chooses to advance.
 			_prepare(false, true)
-		await view.celebrate()
+		await view.celebrate(0.54, moves == minimum)
 		_show_clear_result()
 	else:
 		view.locked = false
@@ -984,6 +984,12 @@ func _show_clear_result() -> void:
 	elif moves <= minimum + 5:
 		stars = 2
 	%ClearCounts.text = "내 이동 %d회   최소 %d회" % [moves, minimum]
+	var title: Label = clear_panel.get_node("Inset/Content/Title")
+	title.text = "최단 클리어!" if stars == 3 else "탈출 성공!"
+	if stars == 3:
+		title.add_theme_color_override("font_color", Color("#a95605"))
+	else:
+		title.remove_theme_color_override("font_color")
 	clear_result.self_modulate.a = 0.0
 	clear_panel.modulate.a = 0.0
 	next_round.text = "메뉴로" if original and round_number == OriginalRounds.course_length(course_index, course_span) else "다음 ▸"

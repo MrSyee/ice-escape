@@ -35,6 +35,8 @@ static func puzzle(stage: Array, part: int, board: Board, positions: PackedInt32
 	# Even if every corner search hits its budget, a legal slide gives a solvable exit.
 	if result.get("status") != "solved":
 		for action in positions.size() * 4:
+			if target.size() > 2 and action >> 2 != piece:
+				continue
 			var cell := board.stop(positions, action >> 2, action % 4)
 			if cell >= 0:
 				piece = action >> 2

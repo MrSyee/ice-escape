@@ -88,16 +88,24 @@ var board: RefCounted:
 		queue_redraw()
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
+var goal_icon: Texture2D
+var perfect := false
+var idle_time := 0.0
+var glance := 0.0
 var goal_cell := -1
 var goal_piece := -1
 var selected := -1:
 	set(value):
 		selected = value
+		idle_time = 0.0
+		glance = 0.0
 		choices.clear()
 		queue_redraw()
 var locked := false:
 	set(value):
 		locked = value
+		idle_time = 0.0
+		glance = 0.0
 		choices.clear()
 		queue_redraw()
 
@@ -464,6 +472,20 @@ func _mark(p: Vector2, r: float, piece: int, color: Color) -> void:
 			draw_line(p - Vector2.DOWN*r, p + Vector2.DOWN*r, color, r*0.62, true)
 
 
+func _process(delta: float) -> void:
+	if locked or not beacon_tween or not is_visible_in_tree():
+		return
+	idle_time += delta
+	if idle_time < 6.0:
+		return
+	var t := minf((idle_time - 6.0) / 1.4, 1.0)
+	glance = sin(t * TAU) * 0.19
+	if t >= 1.0:
+		glance = 0.0
+		idle_time = 0.0
+	queue_redraw()
+
+
 func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel: Vector2) -> void:
 	var coat: Color = COLORS[piece]
 	draw_set_transform(board_origin + p + Vector2(0.055, 0.38) * s, 0.0, Vector2(1.0, 0.32))
@@ -499,6 +521,15 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 			draw_texture_rect(sprite, Rect2(origin + offset, extent), false, Color(1, 1, 1, alpha))
 	if show_ice_spray and travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
 		_draw_ice_spray(board_origin, p, s, travel)
+	if clear_progress >= 0 and rainbow_edges.is_empty() and positions[piece] == goal_cell:
+		sprite = SELECTED_PENGUINS[piece]
+		origin.y -= s * 0.42 * sin(PI * clear_progress)
+	elif glance != 0.0 and piece == (selected if selected >= 0 else maxi(goal_piece, 0)):
+		var pivot := p + Vector2.DOWN * s * 0.38
+		draw_set_transform(board_origin + pivot, glance)
+		draw_texture_rect(sprite, Rect2(origin - pivot, extent), false)
+		draw_set_transform(board_origin)
+		return
 	draw_texture_rect(sprite, Rect2(origin, extent), false)
 
 
@@ -543,7 +574,9 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 	draw_rect(lip.grow(-s * 0.10), YELLOW_EXIT_FACE if piece == 3 else tint.darkened(0.34))
 	draw_line(lip.position, lip.position + Vector2.RIGHT * lip.size.x, tint.lightened(0.66), s * 0.055)
 	draw_rect(Rect2(p - Vector2.ONE * s * 0.37, Vector2.ONE * s * 0.74), PAPER, false, s * 0.055)
-	if not rainbow_edges.is_empty():
+	if goal_icon:
+		draw_texture_rect(goal_icon, lip.grow(-s * 0.074), false)
+	elif not rainbow_edges.is_empty():
 		for band in 7:
 			draw_arc(p, s * 0.28, TAU * band / 7.0, TAU * (band + 1) / 7.0,
 					8, Color.from_hsv(band / 7.0, 0.8, 1.0), s * 0.13, true)
@@ -608,7 +641,14 @@ func _draw_beacon(p: Vector2, s: float) -> void:
 
 func _draw_burst(p: Vector2, s: float) -> void:
 	var t := clear_progress
-	var color := Color(PAPER, 1.0 - t)
+	var color := Color(Color("#ffb514") if perfect else PAPER, 1.0 - t)
+	if perfect:
+		for i in 8:
+			var ray := Vector2.RIGHT.rotated(TAU * (i + 0.5) / 8)
+			var point := p + ray * s * (0.62 + 2.3 * t)
+			var radius := s * (0.22 - 0.15 * t)
+			_mark(point, radius, 4, color)
+			_mark(point, radius * 0.63, 4, Color(PAPER, 1.0 - t))
 	draw_arc(p, s * (0.45 + 1.65*t), 0, TAU, 48, color, maxf(1.0, s * (1.0-t)*0.15), true)
 	for i in 12:
 		var unit := Vector2.RIGHT.rotated(TAU*i/12.0)
@@ -742,7 +782,8 @@ func animate_move(piece: int, route: PackedInt32Array) -> void:
 	queue_redraw()
 
 
-func celebrate(duration := 0.54) -> void:
+func celebrate(duration := 0.54, shortest := false) -> void:
+	perfect = shortest
 	stop_goal_beacon()
 	clear_progress = 0.0
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

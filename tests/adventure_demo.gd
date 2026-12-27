@@ -5,6 +5,10 @@ const MINIMA := [
 	[1,2,3], [2,3,4], [2,3,4], [3,4,5], [3,5,6],
 	[4,6,7], [4,6,7], [5,7,8], [5,7,9], [6,9,10],
 ]
+const SNOW_MINIMA := [
+	[1,2,3], [2,3,4], [2,3,3,4,3], [3,4,5], [3,5,6],
+	[3,4,4,5,5], [4,5,6], [4,5,5,5,6,6], [5,5,6,7,6], [5,6,6,7,8,7],
+]
 var game
 var path := "user://adventure-test-%d.cfg" % Time.get_ticks_usec()
 
@@ -46,17 +50,24 @@ func click_cell(cell: int) -> void:
 
 func solve(index: int) -> void:
 	assert(game.stage == index)
-	var count := 3
+	var minima: Array = (MINIMA if game.port else SNOW_MINIMA)[index]
+	var count := minima.size()
 	var data: Array = (game.Port.STAGES if game.port else game.World.STAGES)[index]
 	var board = game.view.board
+	assert(data[2].size() == count)
 	var before: int = game.home.fish()
 	for part in range(game.part, count):
 		assert(game.part == part)
 		assert(game.get_node("%Round").text == "%d / %d" % [part + 1, count])
 		assert(game.view.board == board and board.extent == Vector2i(16,16))
 		assert(board.fixed_cells.is_empty() and board.seal == -1 and board.mirrors.is_empty())
-		assert(game.view.positions.size() == (5 if game.port else 1 + (index >> 1)))
-		assert(game.minimum == MINIMA[index][part])
+		var exited: bool = not game.port and count > 3 and part == count - 1
+		assert(game.view.positions.size() == data[5].size() - int(exited))
+		assert(game.view.goal_piece == data[2][part][1])
+		if not game.port:
+			assert(game.mission == data[2][part][2])
+			assert((game.view.goal_icon == null) == (game.mission == game.World.EXIT))
+		assert(game.minimum == minima[part])
 		assert(game.view.goal_cell == data[2][part][0])
 		if game.port:
 			assert(board.holes.size() == (2 if index < 6 else 4))
@@ -75,17 +86,19 @@ func solve(index: int) -> void:
 		else:
 			assert(game._scores()[index] == 3 and not game._runs().has(index))
 		var finish: PackedInt32Array = game.view.positions.duplicate()
-		if game.port and index == 0 and part == 0:
+		if (game.port and index == 0 and part == 0) or (not game.port and index == 2 and part == 3):
 			game.queue_free()
 			await process_frame
 			await start()
 			tap(Vector2(240,750))
 			tap(game.map.START.get_center())
-			assert(game.port and game.part == 1)
+			assert(game.port == (index == 0) and game.part == part + 1)
 			board = game.view.board
 		else:
 			game.next_round.pressed.emit()
 		if part + 1 < count:
+			if not game.port and data[2][part][2] == game.World.EXIT:
+				finish.resize(finish.size() - 1)
 			assert(game.view.positions == finish)
 	assert(game.map.visible)
 	await create_timer(0.9).timeout
@@ -107,6 +120,7 @@ func solve_part() -> void:
 			assert(game.view.locked, str([game.port, game.stage, game.part, action]))
 		await process_frame
 	assert(game.moves == game.minimum)
+	assert(game.clear_panel.get_node("Inset/Content/Title").text == "최단 클리어!")
 
 
 func check_shortcut(button: String) -> void:
@@ -153,6 +167,7 @@ func check_occupied_exit() -> void:
 		game._select(action >> 2, false)
 		await game._move(action % 4)
 	assert(game.clear_result.visible)
+	assert(game.clear_panel.get_node("Inset/Content/Title").text == "임무 성공!")
 	var finish: PackedInt32Array = game.view.positions.duplicate()
 	assert(finish[1] == game.World.STAGES[2][2][1][0])
 	game.next_round.pressed.emit()
@@ -271,5 +286,5 @@ func run() -> void:
 	await check_occupied_exit()
 	assert(game.home.friends == 4)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 60 puzzles, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 72 puzzles, fish, placement, reload and replay OK")
 	quit()

@@ -7,6 +7,7 @@ const Port := preload("res://scripts/sunset_port.gd")
 var port := false
 var sunset := preload("res://scripts/village_scenery.gd")._load("sunset.png")
 var progress_path := "user://adventure-demo.cfg"
+var mission := ""
 var stage := -1
 var part := 0
 var run_stars: Array = []
@@ -28,14 +29,16 @@ func _ready() -> void:
 	var config := ConfigFile.new()
 	if config.load(progress_path) == OK:
 		for region in runs:
-			runs[region] = config.get_value(region, "team_runs", {})
-			checkpoints[region] = config.get_value(region, "team_positions", {})
+			var key := "team" if region == Port.NAME else "story"
+			runs[region] = config.get_value(region, key + "_runs", {})
+			checkpoints[region] = config.get_value(region, key + "_positions", {})
 		home.scores = config.get_value(World.NAME, "stars", [])
 		var last_stage := maxi(home.scores.size() - 1, 0)
 		var previous_friends: int = World.STAGES[last_stage][5].size() - 1
 		home.friends = config.get_value(World.NAME, "friends", previous_friends)
 		home.port_scores = config.get_value(Port.NAME, "stars", [])
 		port = home.scores.size() == 10 and config.get_value("home", "port", true)
+		home.prepaid = config.get_value("home", "prepaid", 0)
 		home.placed = config.get_value("home", "decorations", {})
 	home.changed.connect(_save_progress)
 	home.adventure.connect(_show_map)
@@ -59,8 +62,9 @@ func _save_progress() -> void:
 	var config := ConfigFile.new()
 	config.load(progress_path)
 	for region in runs:
-		config.set_value(region, "team_runs", runs[region])
-		config.set_value(region, "team_positions", checkpoints[region])
+		var key := "team" if region == Port.NAME else "story"
+		config.set_value(region, key + "_runs", runs[region])
+		config.set_value(region, key + "_positions", checkpoints[region])
 	config.set_value(World.NAME, "friends", home.friends)
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
@@ -147,6 +151,9 @@ func _play_part(entering := false) -> void:
 	var positions: PackedInt32Array = saved.get(stage, PackedInt32Array(data[5]))
 	var board = Rounds.make_board(data, port) if entering else view.board
 	var round_data := Rounds.puzzle(data, part, board, positions)
+	if not port:
+		mission = data[2][part][2]
+		view.goal_icon = World.ICONS.get(mission)
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -155,7 +162,9 @@ func _refresh_round_hud() -> void:
 	super()
 	if stage >= 0:
 		%Round.text = "%d / %d" % [part + 1, _part_count()]
-		%Goal.text = (Port.STAGES if port else World.STAGES)[stage][0]
+		%Goal.text = Port.STAGES[stage][0] if port else World.STAGES[stage][0] + " · " + mission
+		if not port:
+			%GoalMark.text = ""
 
 
 func _show_clear_result() -> void:
@@ -169,10 +178,24 @@ func _show_clear_result() -> void:
 		run_stars[part] = maxi(run_stars[part], earned)
 	var saved: Dictionary = checkpoints[Port.NAME if port else World.NAME]
 	if part + 1 < _part_count():
-		saved[stage] = view.positions.duplicate()
+		var remaining: PackedInt32Array = view.positions.duplicate()
+		if mission == World.EXIT:
+			assert(view.goal_piece == remaining.size() - 1)
+			remaining.resize(remaining.size() - 1)
+		saved[stage] = remaining
 		_runs()[stage] = run_stars
 		_save_progress()
-		%ClearCounts.text += "\n%d / %d판 완료" % [part + 1, _part_count()]
+		var done := "%d / %d판 완료" % [part + 1, _part_count()]
+		if not port:
+			if earned < 3:
+				clear_panel.get_node("Inset/Content/Title").text = "임무 성공!"
+			var report := "탈출 성공"
+			if mission == World.FOOD:
+				report = "식량 확보"
+			elif mission == World.BABY:
+				report = "아기 구조 성공"
+			done = report + "  ·  " + done
+		%ClearCounts.text += "\n" + done
 		next_round.text = "다음 판"
 		return
 	saved.erase(stage)
@@ -212,6 +235,8 @@ func _return_to_menu() -> void:
 	_close_overlay()
 	%Layout.hide()
 	stage = -1
+	mission = ""
+	view.goal_icon = null
 	%Menu.text = "메뉴"
 	question.text = "메인 메뉴로 돌아갈까요?"
 	$Sky.texture = lake

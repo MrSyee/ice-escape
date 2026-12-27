@@ -19,6 +19,7 @@ const COUNT := Rect2(122,29,38,22)
 
 var scores: Array = []
 var port_scores: Array = []
+var prepaid := 0
 var placed: Dictionary = {}
 var friends := 0
 var shopping := false
@@ -28,7 +29,7 @@ var countdown := 0.0
 
 
 func fish() -> int:
-	var balance := (scores.size() + port_scores.size()) * 10
+	var balance := prepaid + (scores.size() + port_scores.size()) * 10
 	for i in placed:
 		balance -= ITEMS[i][1]
 	return balance
