@@ -13,6 +13,8 @@ const ICE_RIDGE := preload("res://assets/backgrounds/ice-ridge.svg")
 const ICE_MIRROR := preload("res://assets/backgrounds/ice-mirror.svg")
 # Dominant coat colors in the front-facing penguin sprites.
 const PENGUIN_COATS := [Color("#ff4859"), Color("#92d73f"), Color("#32a7ff"), Color("#ffd400"), Color("#1b1a1a")]
+const CHICK := preload("res://assets/ui/penguin-chick.svg")
+const EXIT_GATE := preload("res://assets/ui/snow-exit.svg")
 const GOAL_SUITS := preload("res://assets/backgrounds/goal-suits.svg")
 const INK := Color("#244756")
 const PAPER := Color("#f4ffff")
@@ -88,7 +90,11 @@ var board: RefCounted:
 		queue_redraw()
 var positions := PackedInt32Array()
 var rainbow_edges: Dictionary[int, int] = {}
-var goal_icon: Texture2D
+var carriers: Array[int] = []
+var goal_icon: Texture2D:
+	set(value):
+		goal_icon = value
+		clear_progress = -1.0
 var perfect := false
 var idle_time := 0.0
 var glance := 0.0
@@ -295,7 +301,10 @@ func _draw() -> void:
 	var exit_piece := 1 if preview else goal_piece
 	if exit_cell >= 0:
 		var exit_center := _cell_center(exit_cell, s)
-		_draw_goal(exit_center, s, exit_piece)
+		if goal_icon == EXIT_GATE:
+			draw_texture_rect(EXIT_GATE, Rect2(exit_center - Vector2.ONE * s * 0.5, Vector2.ONE * s), false)
+		elif goal_icon != CHICK or clear_progress < 0:
+			_draw_goal(exit_center, s, exit_piece)
 		_draw_beacon(exit_center, s)
 	if not rainbow_edges.is_empty():
 		for cell: int in board.targets:
@@ -330,9 +339,24 @@ func _draw() -> void:
 		if exit_piece < 0 or piece == exit_piece:
 			_draw_beacon(p, s)
 		var piece_size := s
-		if not rainbow_edges.is_empty() and clear_progress >= 0 and pieces[piece] == goal_cell:
+		var finishing := clear_progress >= 0 and pieces[piece] == goal_cell
+		if finishing and not rainbow_edges.is_empty():
 			piece_size *= lerpf(1.0, 0.06, clear_progress)
+		if finishing and goal_icon == EXIT_GATE:
+			piece_size *= 1.0 - smoothstep(0.42, 1.0, clear_progress)
+		if piece_size < 0.1:
+			continue
 		_draw_piece(rect.position, p, piece_size, piece, travel)
+		var pickup := finishing and goal_icon == CHICK
+		if pickup or carriers.has(piece):
+			var offset := Vector2(0.30, -0.40) if travel.is_zero_approx() else Vector2(-travel.x * 0.14, -0.28)
+			if finishing:
+				if pickup:
+					offset *= smoothstep(0.0, 0.55, clear_progress)
+				offset.y -= 0.42 * sin(PI * clear_progress)
+			var center := p + offset * piece_size
+			var chick_size := Vector2.ONE * piece_size * 0.56
+			draw_texture_rect(CHICK, Rect2(center - chick_size * 0.5, chick_size), false)
 	if clear_progress >= 0.0 and goal_cell >= 0:
 		_draw_burst(_cell_center(goal_cell, s), s)
 	if dust_time >= 0.0 and dust_time < LANDING_DUST_SECONDS:
@@ -594,6 +618,7 @@ func _draw_goal(p: Vector2, s: float, piece: int) -> void:
 
 # The same clock and tint pair the active exit with its eligible penguin(s).
 func start_goal_beacon() -> void:
+	clear_progress = -1.0
 	stop_goal_beacon()
 	beacon_tween = create_tween().set_loops()
 	beacon_tween.tween_method(_set_beacon_progress, 0.0, 1.0, 1.3)
@@ -789,7 +814,9 @@ func celebrate(duration := 0.54, shortest := false) -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_method(_set_clear_progress, 0.0, 1.0, duration)
 	await tween.finished
-	clear_progress = -1.0
+	# Keep the chick on its carrier and the gate empty behind the result panel.
+	if goal_icon != CHICK and goal_icon != EXIT_GATE:
+		clear_progress = -1.0
 	queue_redraw()
 
 

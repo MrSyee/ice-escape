@@ -17,11 +17,18 @@ const ICON := Rect2(24,29,33,22)
 const FISH_NAME := Rect2(65,29,50,22)
 const COUNT := Rect2(122,29,38,22)
 
+const CHICK_SPOTS := [
+	Vector2(390, 920), Vector2(450, 800), Vector2(270, 1040), Vector2(510, 920),
+	Vector2(390, 680), Vector2(570, 740), Vector2(690, 860), Vector2(210, 620),
+	Vector2(630, 560), Vector2(750, 980),
+]
+
 var scores: Array = []
 var port_scores: Array = []
 var prepaid := 0
 var placed: Dictionary = {}
 var friends := 0
+var chicks := 0
 var shopping := false
 var choice := -1
 var notice := ""
@@ -42,7 +49,7 @@ func refresh() -> void:
 			scenery.layers.erase(layer)
 	for i in placed:
 		scenery._add(scenery.props, ITEMS[i][2], placed[i], ITEMS[i][3], Vector2.ZERO, "decoration")
-	if residents.size() != friends:
+	if residents.size() != friends + chicks:
 		_populate()
 	show()
 
@@ -62,6 +69,9 @@ func _populate() -> void:
 		for side in [-1, 1]:
 			var end: Vector2 = Scenery.PLAY[0] + Vector2(side * 54, 0)
 			_add_resident(end + Vector2(0, 64), 2 if side == -1 else 3, "play", end)
+	for i in chicks:
+		_add_resident(CHICK_SPOTS[i], 0)
+		residents.back().chick = true
 
 
 func message(value: String) -> void:

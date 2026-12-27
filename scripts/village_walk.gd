@@ -342,6 +342,11 @@ func _draw() -> void:
 			scenery.draw_object(self, item, bob, origin, zoom)
 		elif item.has("pos"):
 			var feet: Vector2 = (item.pos - origin) * zoom
+			if item.get("chick", false):
+				var sway := sin(float(item.phase)) if item.walking else 0.0
+				draw_set_transform(feet - Vector2(0, absf(sway) * 3), sway * 0.13, Vector2.ONE * zoom)
+				draw_texture_rect(preload("res://assets/ui/penguin-chick.svg"), Rect2(-15,-29,30,30), false)
+				continue
 			var seated: bool = item.active and item.action == "rest"
 			if item.active and item.action == "play":
 				var receive: float = cos(item.timer * PI) * (1 if item.color == 2 else -1)

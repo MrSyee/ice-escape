@@ -77,6 +77,10 @@ func _save_progress() -> void:
 func _open_main_menu() -> void:
 	%MainMenu.hide()
 	map.hide()
+	home.chicks = 0
+	for i in World.STAGES.size():
+		var done: int = World.STAGES[i][2].size() if i < home.scores.size() else runs[World.NAME].get(i, []).size()
+		home.chicks += World.rescues(i, done).arrived
 	home.refresh()
 
 
@@ -153,7 +157,8 @@ func _play_part(entering := false) -> void:
 	var round_data := Rounds.puzzle(data, part, board, positions)
 	if not port:
 		mission = data[2][part][2]
-		view.goal_icon = World.ICONS.get(mission)
+		view.goal_icon = World.ICONS[mission]
+		view.carriers = World.rescues(stage, part).carriers
 	view.selected = round_data.puzzle.goal_piece
 	_open_round(round_data)
 
@@ -237,6 +242,7 @@ func _return_to_menu() -> void:
 	stage = -1
 	mission = ""
 	view.goal_icon = null
+	view.carriers.clear()
 	%Menu.text = "메뉴"
 	question.text = "메인 메뉴로 돌아갈까요?"
 	$Sky.texture = lake

@@ -6,8 +6,8 @@ const MINIMA := [
 	[4,6,7], [4,6,7], [5,7,8], [5,7,9], [6,9,10],
 ]
 const SNOW_MINIMA := [
-	[1,2,3], [2,3,4], [2,3,3,4,3], [3,4,5], [3,5,6],
-	[3,4,4,5,5], [4,5,6], [4,5,5,5,6,6], [5,5,6,7,6], [5,6,6,7,8,7],
+	[1,2,3], [2,3,4], [2,2,4,6,3], [5,4,5], [4,5,6],
+	[6,4,5,5,5], [4,5,6], [4,5,5,5,6,6], [5,5,6,7,6], [5,6,6,7,8,7],
 ]
 var game
 var path := "user://adventure-test-%d.cfg" % Time.get_ticks_usec()
@@ -66,7 +66,17 @@ func solve(index: int) -> void:
 		assert(game.view.goal_piece == data[2][part][1])
 		if not game.port:
 			assert(game.mission == data[2][part][2])
-			assert((game.view.goal_icon == null) == (game.mission == game.World.EXIT))
+			assert(game.view.goal_icon == game.World.ICONS[game.mission])
+			var riders := []
+			for j in part:
+				var target: Array = data[2][j]
+				if target[2] == game.World.BABY and target[1] < game.view.positions.size():
+					riders.append(target[1])
+			assert(game.view.carriers == riders)
+			if index == 2 and part == 3:
+				assert(riders == [1])
+			if game.view.positions.size() > 1:
+				check_team(board, game.view.positions, game.view.goal_cell, game.view.goal_piece)
 		assert(game.minimum == minima[part])
 		assert(game.view.goal_cell == data[2][part][0])
 		if game.port:
@@ -86,13 +96,16 @@ func solve(index: int) -> void:
 		else:
 			assert(game._scores()[index] == 3 and not game._runs().has(index))
 		var finish: PackedInt32Array = game.view.positions.duplicate()
-		if (game.port and index == 0 and part == 0) or (not game.port and index == 2 and part == 3):
+		var reload_snow: bool = not game.port and index == 2 and part in [2, 3]
+		if reload_snow or (game.port and index == 0 and part == 0):
 			game.queue_free()
 			await process_frame
 			await start()
 			tap(Vector2(240,750))
 			tap(game.map.START.get_center())
 			assert(game.port == (index == 0) and game.part == part + 1)
+			if index == 2:
+				assert(game.home.chicks == part - 1)
 			board = game.view.board
 		else:
 			game.next_round.pressed.emit()
@@ -156,28 +169,42 @@ func check_shortcut(button: String) -> void:
 	await process_frame
 
 
+func check_team(board, positions: PackedInt32Array, goal: int, piece: int) -> void:
+	assert(board.walls[goal] == 0)
+	assert(not preload("res://scripts/difficulty.gd").can_solve_alone(board, positions, goal, piece))
+
+
 func check_occupied_exit() -> void:
+	var data: Array = game.World.STAGES[2]
+	var board = game.Rounds.make_board(data, false)
+	var goal: int = data[2][0][0]
+	for occupied in [goal, goal + 1]:
+		var start := PackedInt32Array([data[5][0], occupied])
+		var result = game.Rounds.puzzle(data, 0, board, start).puzzle
+		assert(result.goal_cell != goal and result.goal_piece == 0)
+		check_team(board, start, result.goal_cell, 0)
+		for action in result.solution:
+			start[action >> 2] = board.stop(start, action >> 2, action & 3)
+		assert(start[0] == result.goal_cell)
+
+
+func check_detour() -> void:
 	game.port = false
 	game._show_map()
 	game._play_stage(2)
 	while game.view.locked:
 		await process_frame
-	# Park green on the second exit before clearing the first with red.
-	for action in [5, 4, 5, 0, 1, 2, 1]:
+	for action in [0, 6, 2]:
 		game._select(action >> 2, false)
 		await game._move(action % 4)
 	assert(game.clear_result.visible)
 	assert(game.clear_panel.get_node("Inset/Content/Title").text == "임무 성공!")
-	var finish: PackedInt32Array = game.view.positions.duplicate()
-	assert(finish[1] == game.World.STAGES[2][2][1][0])
 	game.next_round.pressed.emit()
-	assert(game.view.positions == finish and not finish.has(game.view.goal_cell))
-	assert(game.minimum > 0)
 	await solve_part()
 
 
 func check_friends(count: int) -> void:
-	assert(game.home.visible and game.home.residents.size() == count)
+	assert(game.home.visible and game.home.residents.size() == count + game.home.chicks)
 	for i in count:
 		assert(game.home.residents[i].color == i)
 
@@ -283,7 +310,17 @@ func run() -> void:
 			assert(first.get_used_rect().has_area() and second.get_used_rect().has_area())
 			assert(first.get_data() != second.get_data())
 	check_friends(4)
-	await check_occupied_exit()
+	assert(game.home.chicks == 10)
+	for npc in game.home.residents.slice(4):
+		assert(npc.chick and game.home.walkable(npc.pos))
+		var start: Vector2 = npc.pos
+		for i in 100:
+			game.home._wander(0.05)
+			if npc.pos != start:
+				break
+		assert(npc.pos != start)
+	check_occupied_exit()
+	await check_detour()
 	assert(game.home.friends == 4)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Adventure: title, locks, 72 puzzles, fish, placement, reload and replay OK")

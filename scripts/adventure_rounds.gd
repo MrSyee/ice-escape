@@ -15,14 +15,57 @@ static func make_board(stage: Array, port: bool) -> Board:
 	return board
 
 
+# An empty stop with no wall or neighbour needs a teammate to move into place.
+static func open_stop(board: Board, positions: PackedInt32Array, cell: int) -> bool:
+	if board.walls[cell] != 0 or positions.has(cell):
+		return false
+	for step in Board.STEPS:
+		if positions.has(cell + step):
+			return false
+	return true
+
+
+# After a detour, find the nearest cooperative stop by breadth-first search.
+static func _team_goal(board: Board, start: PackedInt32Array, piece: int) -> Dictionary:
+	var queue := [start]
+	var paths := [PackedInt32Array()]
+	var seen := {start: true}
+	var cursor := 0
+	while cursor < queue.size():
+		var positions: PackedInt32Array = queue[cursor]
+		for action in positions.size() * 4:
+			var actor := action >> 2
+			var cell := board.stop(positions, actor, action & 3)
+			if cell < 0:
+				continue
+			var next := positions.duplicate()
+			next[actor] = cell
+			if seen.has(next):
+				continue
+			var path: PackedInt32Array = paths[cursor].duplicate()
+			path.append(action)
+			if actor == piece and open_stop(board, start, cell):
+				return {"status": "solved", "solution": path, "minimum": path.size(), "goal_cell": cell}
+			seen[next] = true
+			queue.append(next)
+			paths.append(path)
+		cursor += 1
+	return {}
+
+
 static func puzzle(stage: Array, part: int, board: Board, positions: PackedInt32Array) -> Dictionary:
 	var target: Array = stage[2][part]
 	var goal: int = target[0]
 	var piece: int = target[1]
 	var solver := Solver.new()
 	var result := {}
-	if not positions.has(goal):
+	var team := target.size() > 2 and positions.size() > 1
+	if not positions.has(goal) and (not team or open_stop(board, positions, goal)):
 		result = solver.solve(board, positions, goal, piece, 18000)
+	if team and result.get("status") != "solved":
+		result = _team_goal(board, positions, piece)
+		assert(not result.is_empty())
+		goal = result.goal_cell
 	# A detour can leave the planned exit occupied or too costly to solve.
 	if result.get("status") != "solved":
 		for cell in board.walls.size():
