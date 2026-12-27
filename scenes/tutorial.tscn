@@ -1,0 +1,135 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial.gd" id="lesson"]
+[ext_resource type="Script" path="res://scripts/board_view.gd" id="ice"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="sky"]
+[ext_resource type="Texture2D" path="res://assets/ui/tutorial-hand.svg" id="hand"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/opening-red.png" id="red"]
+[ext_resource type="Texture2D" path="res://assets/ui/undo.png" id="undo"]
+[ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
+
+[sub_resource type="StyleBoxFlat" id="card"]
+content_margin_left = 20
+content_margin_right = 20
+content_margin_top = 18
+content_margin_bottom = 18
+bg_color = Color(1, 0.978, 0.917, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_left = 24
+corner_radius_bottom_right = 24
+shadow_size = 10
+shadow_offset = Vector2(0, 5)
+shadow_color = Color(0.04, 0.16, 0.25, 0.23)
+
+[node name="Tutorial" type="TextureRect"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("sky")
+expand_mode = 1
+stretch_mode = 6
+script = ExtResource("lesson")
+
+[node name="Ice" type="Control" parent="."]
+script = ExtResource("ice")
+
+[node name="Spotlight" type="Control" parent="Ice"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+visible = false
+
+[node name="Speech" type="PanelContainer" parent="."]
+theme_override_styles/panel = SubResource("card")
+
+[node name="Row" type="HBoxContainer" parent="Speech"]
+theme_override_constants/separation = 12
+
+[node name="Red" type="TextureRect" parent="Speech/Row"]
+custom_minimum_size = Vector2(46, 50)
+texture = ExtResource("red")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Message" type="Label" parent="Speech/Row"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 21
+
+[node name="Actions" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 12
+
+[node name="Undo" type="Button" parent="Actions" groups=["menu_back"]]
+size_flags_horizontal = 3
+icon = ExtResource("undo")
+text = "되돌리기"
+
+[node name="Hint" type="Button" parent="Actions"]
+size_flags_horizontal = 3
+icon = ExtResource("hint")
+text = "힌트"
+
+[node name="Dim" type="ColorRect" parent="."]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03, 0.16, 0.26, 0.56)
+
+[node name="Card" type="PanelContainer" parent="Dim"]
+theme_override_styles/panel = SubResource("card")
+
+[node name="Column" type="VBoxContainer" parent="Dim/Card"]
+theme_override_constants/separation = 8
+
+[node name="Step" type="Label" parent="Dim/Card/Column"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.1, 0.45, 0.51, 1)
+theme_override_font_sizes/font_size = 16
+
+[node name="Heading" type="Label" parent="Dim/Card/Column"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 30
+
+[node name="Example" type="Control" parent="Dim/Card/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 128)
+
+[node name="Sample" type="Control" parent="Dim/Card/Column/Example"]
+unique_name_in_owner = true
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -152.0
+offset_top = -152.0
+offset_right = 152.0
+offset_bottom = 152.0
+script = ExtResource("ice")
+
+[node name="Caption" type="Label" parent="Dim/Card/Column"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 17
+
+[node name="Explanation" type="Label" parent="Dim/Card/Column"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 20
+
+[node name="Confirm" type="Button" parent="Dim/Card/Column" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+
+[node name="Hand" type="TextureRect" parent="."]
+texture = ExtResource("hand")
+mouse_filter = 2
+expand_mode = 1
+visible = false
+offset_right = 46.0
+offset_bottom = 52.0
+
+[node name="Skip" type="Button" parent="." groups=["menu_back"]]
+text = "건너뛰기"

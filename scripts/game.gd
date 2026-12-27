@@ -72,6 +72,7 @@ var progress_path := "user://adventure-demo.cfg"
 var overlay: Control
 var options_opener: Control
 var map_modes: Control
+var tutorial: Control
 var movement_demo: Control
 var original := false
 var course_index := 0
@@ -180,6 +181,7 @@ func _setup_dev_modes() -> void:
 	%DeveloperMode.pressed.connect(_show_developer_menu)
 	%ResetAdventure.pressed.connect(_show_reset_prompt)
 	%ConfirmReset.pressed.connect(_load_adventure.bind(true, true))
+	%TutorialButton.pressed.connect(_open_tutorial)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
 	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
@@ -211,6 +213,8 @@ func _layout_game() -> void:
 		if display_safe.has_area():
 			safe = safe.intersection(get_viewport().get_stretch_transform().affine_inverse() * display_safe)
 	var area := safe.grow(-16)
+	if is_instance_valid(tutorial):
+		tutorial.fit_area(area)
 	if is_instance_valid(movement_demo):
 		movement_demo.fit_area(area)
 	var header: Control = %Header
@@ -271,7 +275,7 @@ func _show_classic_menu(open: bool) -> void:
 	%DeveloperMode.visible = dev_build and not open
 	%MapTest.hide()
 	%TestOptions.hide()
-	%MovementDemoButton.hide()
+	%Lessons.hide()
 	%OpeningDemoButton.hide()
 	%DemoLinks.hide()
 	%ResetPrompt.hide()
@@ -330,7 +334,7 @@ func _show_developer_menu() -> void:
 	%Continue.hide()
 	%Start.hide()
 	%MapTest.show()
-	%MovementDemoButton.show()
+	%Lessons.show()
 	%OpeningDemoButton.show()
 	%DemoLinks.show()
 	%RushLinks.show()
@@ -454,6 +458,27 @@ func _open_opening_demo() -> void:
 		demo.queue_free()
 		%MainMenu.show()
 		%OpeningDemoButton.grab_focus())
+
+
+func _open_tutorial() -> void:
+	if not dev_build or is_instance_valid(tutorial):
+		return
+	%MainMenu.hide()
+	tutorial = load("res://scenes/tutorial.tscn").instantiate()
+	add_child(tutorial)
+	_connect_button_sounds(tutorial)
+	tutorial.closed.connect(_close_tutorial)
+	tutorial.slide.connect(_play_slide_sound)
+	tutorial.success.connect(_play_sound.bind(CLEAR))
+	_layout_game()
+
+
+func _close_tutorial() -> void:
+	tutorial.hide()
+	tutorial.queue_free()
+	tutorial = null
+	%MainMenu.show()
+	%TutorialButton.grab_focus()
 
 
 func _open_movement_demo() -> void:
@@ -682,6 +707,8 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if %MapLoading.visible:
 			_cancel_map_test()
+		elif is_instance_valid(tutorial):
+			_close_tutorial()
 		elif is_instance_valid(movement_demo):
 			_close_movement_demo()
 		elif overlay != null:

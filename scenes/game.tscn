@@ -585,9 +585,22 @@ text = "테스트 시작"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
-[node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="Lessons" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
+theme_override_constants/separation = 10
+
+[node name="TutorialButton" type="Button" parent="MainMenu/Center/Card/Buttons/Lessons" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "튜토리얼 체험"
+
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
+[node name="MovementDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons/Lessons" groups=["menu_enter"]]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "이동 데모"
