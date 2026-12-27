@@ -6,8 +6,8 @@ const MINIMA := [
 	[4,6,7], [4,6,7], [5,7,8], [5,7,9], [6,9,10],
 ]
 const SNOW_MINIMA := [
-	[1,2,3], [2,3,4], [2,2,4,6,3], [5,4,5], [4,5,6],
-	[6,4,5,5,5], [4,5,6], [4,5,5,5,6,6], [5,5,6,7,6], [5,6,6,7,8,7],
+	[1,2,3], [2,3,4], [6,5,5,5,3], [6,7,6], [4,8,5],
+	[7,4,7,4,8], [5,4,7], [7,7,4,6,7,7], [5,5,7,6,7], [4,6,6,5,9,8],
 ]
 var game
 var path := "user://adventure-test-%d.cfg" % Time.get_ticks_usec()
@@ -77,6 +77,7 @@ func solve(index: int) -> void:
 				assert(riders == [1])
 			if game.view.positions.size() > 1:
 				check_team(board, game.view.positions, game.view.goal_cell, game.view.goal_piece)
+		check_corner(board, game.view.goal_cell)
 		assert(game.minimum == minima[part])
 		assert(game.view.goal_cell == data[2][part][0])
 		if game.port:
@@ -170,8 +171,13 @@ func check_shortcut(button: String) -> void:
 	await process_frame
 
 
+func check_corner(board, goal: int) -> void:
+	assert(goal % 16 not in [0, 15] and goal >= 16 and goal < 240)
+	assert(not board.island.grow(1).has_point(Vector2i(goal % 16, goal >> 4)))
+	assert(board.walls[goal] in [3, 6, 9, 12])
+
+
 func check_team(board, positions: PackedInt32Array, goal: int, piece: int) -> void:
-	assert(board.walls[goal] == 0)
 	assert(not preload("res://scripts/difficulty.gd").can_solve_alone(board, positions, goal, piece))
 
 
@@ -179,14 +185,17 @@ func check_occupied_exit() -> void:
 	var data: Array = game.World.STAGES[2]
 	var board = game.Rounds.make_board(data, false)
 	var goal: int = data[2][0][0]
-	for occupied in [goal, goal + 1]:
-		var start := PackedInt32Array([data[5][0], occupied])
-		var result = game.Rounds.puzzle(data, 0, board, start).puzzle
-		assert(result.goal_cell != goal and result.goal_piece == 0)
-		check_team(board, start, result.goal_cell, 0)
+	for part in [0, 2]:
+		var start := PackedInt32Array([data[5][0], goal] if part == 0 else [1, 17])
+		var round_data = game.Rounds.puzzle(data, part, board, start)
+		var result = round_data.puzzle
+		assert(round_data.positions == start)
+		assert(result.goal_piece == data[2][part][1] and not start.has(result.goal_cell))
+		check_corner(board, result.goal_cell)
+		check_team(board, start, result.goal_cell, result.goal_piece)
 		for action in result.solution:
 			start[action >> 2] = board.stop(start, action >> 2, action & 3)
-		assert(start[0] == result.goal_cell)
+		assert(start[result.goal_piece] == result.goal_cell)
 
 
 func check_detour() -> void:
@@ -195,7 +204,7 @@ func check_detour() -> void:
 	game._play_stage(2)
 	while game.view.locked:
 		await process_frame
-	for action in [0, 6, 2]:
+	for action in [0, 2, 0, 1, 7, 4, 3, 2]:
 		game._select(action >> 2, false)
 		await game._move(action % 4)
 	assert(game.clear_result.visible)

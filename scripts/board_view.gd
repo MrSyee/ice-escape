@@ -62,6 +62,8 @@ const DROP_SECONDS := 0.58
 const CONTACT := 0.52
 const DIAGONAL_DELAY := 0.40
 const ICE_SPRAY := preload("res://assets/vfx/ice-slide.png")
+const BEACON := preload("res://assets/vfx/ice-beacon.png")
+const BEACON_ATLAS := "res://assets/vfx/ice-beacon.json"
 const ARRIVAL := preload("res://assets/vfx/ice-arrival.png")
 const PERFECT_ARRIVAL := preload("res://assets/vfx/ice-arrival-gold.png")
 const ARRIVAL_ATLAS := "res://assets/vfx/ice-arrival.json"
@@ -69,6 +71,8 @@ const ICE_SPRAY_ATLAS := "res://assets/vfx/ice-slide.json"
 const DEFAULT_MOTION_TUNING := Vector4(0.30, 0.32, 0.65, 0.70)
 const DEFAULT_ICE_SPRAY_SCALE := 1.7
 
+static var beacon_frames: Array[Rect2] = []
+static var beacon_pivot := Vector2.ZERO
 static var arrival_frames: Array[Rect2] = []
 static var arrival_pivot := Vector2.ZERO
 static var spray_frames: Array[Rect2] = []
@@ -161,6 +165,8 @@ static func _load_frames(path: String, frames: Array[Rect2]) -> Vector2:
 
 
 func _ready() -> void:
+	if beacon_frames.is_empty():
+		beacon_pivot = _load_frames(BEACON_ATLAS, beacon_frames)
 	if arrival_frames.is_empty():
 		arrival_pivot = _load_frames(ARRIVAL_ATLAS, arrival_frames)
 	if spray_frames.is_empty():
@@ -653,28 +659,12 @@ func _set_beacon_progress(value: float) -> void:
 func _draw_beacon(p: Vector2, s: float) -> void:
 	if beacon_progress >= 1.0:
 		return
-	var t := beacon_progress
-	var strength := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.62, 1.0, t))
+	var frame := beacon_frames[roundi(beacon_progress * (beacon_frames.size() - 1))]
 	var tint: Color = Color("#9567cb") if goal_piece < 0 else COLORS[goal_piece]
-	var light := tint.lightened(0.60)
-	var lift := (0.50 + 0.85 * t) * s
-	var foot := p + Vector2.DOWN * 0.26 * s
-	var crown := foot + Vector2.UP * lift
-	draw_polygon(PackedVector2Array([
-		foot + Vector2.LEFT * 0.42 * s, foot + Vector2.RIGHT * 0.42 * s,
-		crown + Vector2.RIGHT * 0.24 * s, crown + Vector2.LEFT * 0.24 * s,
-	]), PackedColorArray([
-		Color(tint, 0.65 * strength), Color(tint, 0.65 * strength),
-		Color(light, 0.0), Color(light, 0.0),
-	]))
-	var radius := (0.43 + 0.18 * t) * s
-	draw_arc(p, radius, 0, TAU, 32, Color(tint, strength * 0.84), s * 0.065, true)
-	draw_arc(p, radius - s * 0.038, 0, TAU, 32, Color(PAPER, strength * 0.95), s * 0.028, true)
-	for i in 3:
-		var fleck := crown + Vector2((i - 1) * 0.23, abs(i - 1) * 0.14) * s
-		var r := s * (0.09 if i == 1 else 0.067)
-		_mark(fleck, r * 1.45, 0, Color(tint, 0.88 * strength))
-		_mark(fleck, r, 0, Color(PAPER, strength))
+	var factor := s * 2.28 / frame.size.x
+	var dest := Rect2(p - beacon_pivot * factor, frame.size * factor)
+	draw_texture_rect_region(BEACON, dest.grow(s * 0.10), frame, PAPER)
+	draw_texture_rect_region(BEACON, dest, frame, tint)
 
 
 func _draw_arrival(center: Vector2, side: float) -> void:
