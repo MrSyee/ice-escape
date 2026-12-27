@@ -13,6 +13,8 @@ var run_stars: Array = []
 var runs := {World.NAME: {}, Port.NAME: {}}
 var checkpoints := {World.NAME: {}, Port.NAME: {}}
 var unlocked := false
+var first_adventure := false
+var visited := false
 @onready var home = $Home
 @onready var map = $Map
 @onready var lake: Texture2D = $Sky.texture
@@ -35,6 +37,7 @@ func reset_progress() -> Error:
 		prepaid += $Home.ITEMS[item][1]
 	config.set_value("home", "prepaid", prepaid)
 	config.set_value("home", "port", false)
+	config.set_value("home", "visited", false)
 	var temp := progress_path + ".reset"
 	error = config.save(temp)
 	if error != OK:
@@ -59,6 +62,7 @@ func _ready() -> void:
 		home.friends = config.get_value(World.NAME, "friends", previous_friends)
 		home.port_scores = config.get_value(Port.NAME, "stars", [])
 		port = home.scores.size() == 10 and config.get_value("home", "port", true)
+		visited = config.get_value("home", "visited", false)
 		home.prepaid = config.get_value("home", "prepaid", 0)
 		home.placed = config.get_value("home", "decorations", {})
 	home.changed.connect(_save_progress)
@@ -67,11 +71,6 @@ func _ready() -> void:
 	map.enter_stage.connect(_play_stage)
 	map.change_region.connect(_switch_region)
 	map.go_home.connect(_open_main_menu)
-	var back := Button.new()
-	back.text = "내 마을로"
-	back.pressed.connect(_open_main_menu)
-	%ClassicMode.get_parent().add_child(back)
-	%ClassicMode.visibility_changed.connect(func(): back.visible = %ClassicMode.visible)
 
 
 func _fit_snow() -> void:
@@ -90,6 +89,7 @@ func _save_progress() -> void:
 	config.set_value(World.NAME, "stars", home.scores)
 	config.set_value(Port.NAME, "stars", home.port_scores)
 	config.set_value("home", "port", port)
+	config.set_value("home", "visited", visited)
 	config.set_value("home", "decorations", home.placed)
 	if config.save(progress_path) != OK:
 		push_error("모험 기록을 저장할 수 없어요.")
@@ -103,11 +103,17 @@ func _open_main_menu() -> void:
 		var done: int = World.STAGES[i][2].size() if i < home.scores.size() else runs[World.NAME].get(i, []).size()
 		home.chicks += World.rescues(i, done).arrived
 	home.refresh()
+	if not visited and not home.scores.is_empty():
+		visited = true
+		_save_progress()
 
 
-func _open_adventure(to_map: bool) -> void:
+func _open_adventure(to_map: bool, first := false) -> void:
 	%MainMenu.hide()
-	if to_map:
+	if first and home.scores.is_empty():
+		first_adventure = true
+		_play_stage(0)
+	elif to_map:
 		_show_map()
 	else:
 		_open_main_menu()
@@ -166,6 +172,9 @@ func _play_stage(index: int) -> void:
 	$SkyTint.color = Color.TRANSPARENT if port else Color(World.STAGES[index][3])
 	%Menu.text = "지도"
 	question.text = (Port.NAME if port else World.NAME) + " 지도로 돌아갈까요?"
+	if first_adventure:
+		%Menu.text = "메뉴"
+		question.text = "메인 메뉴로 돌아갈까요?"
 	_show_game()
 	_play_part(true)
 
@@ -236,6 +245,8 @@ func _show_clear_result() -> void:
 		%ClearCounts.text += "\n최고 기록  " + "★".repeat(_scores()[stage])
 	_save_progress()
 	next_round.text = "노을 포구로" if stage == 9 and not port else "지도로"
+	if first_adventure:
+		next_round.text = "내 마을로"
 
 
 func _advance_round() -> void:
@@ -271,4 +282,11 @@ func _return_to_menu() -> void:
 	$Snow.emitting = false
 	$SkyTint.color = light
 	_restore_classic()
-	_show_map()
+	if first_adventure:
+		first_adventure = false
+		if home.scores.is_empty():
+			_show_modes()
+		else:
+			_open_main_menu()
+	else:
+		_show_map()

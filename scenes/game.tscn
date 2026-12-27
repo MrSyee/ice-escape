@@ -378,22 +378,35 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text = "빙판 탈출"
 
+[node name="AdventureMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "모험 모드"
+theme_override_styles/normal = SubResource("Gold")
+theme_override_styles/hover = SubResource("Gold")
+
 [node name="ClassicMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "클래식 모드"
-theme_override_styles/normal = SubResource("Gold")
-theme_override_styles/hover = SubResource("Gold")
 
-[node name="OriginalMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="DevModes" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 10
+
+[node name="OriginalMode" type="Button" parent="MainMenu/Center/Card/Buttons/DevModes" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "오리지널 모드"
 
-[node name="FeverMode" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="FeverMode" type="Button" parent="MainMenu/Center/Card/Buttons/DevModes" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "피버 모드"
 
 [node name="Course" type="OptionButton" parent="MainMenu/Center/Card/Buttons"]
@@ -463,17 +476,17 @@ unique_name_in_owner = true
 visible = false
 theme_override_constants/separation = 10
 
-[node name="VillageButton" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
-size_flags_horizontal = 3
-text = "내 마을"
-
 [node name="AdventureButton" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "모험 지도"
+
+[node name="VillageButton" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "내 마을"
 
 [node name="ResetAdventure" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
 unique_name_in_owner = true

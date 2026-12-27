@@ -315,8 +315,65 @@ func check_reset() -> void:
 	await process_frame
 
 
+func check_release_menu() -> void:
+	var save := "user://release-test-%d.cfg" % Time.get_ticks_usec()
+	for attempt in 3:
+		var main = load("res://scenes/game.tscn").instantiate()
+		main.dev_build = false
+		main.progress_path = save
+		root.add_child(main)
+		current_scene = main
+		main.get_node("%Opening").in_menu = true
+		main._open_main_menu()
+		for button in ["%OriginalMode", "%FeverMode", "%DeveloperMode", "%ConfirmReset"]:
+			assert(not main.get_node(button).is_visible_in_tree())
+			main.get_node(button).pressed.emit()
+			assert(main.get_node("%AdventureMode").is_visible_in_tree() and current_scene == main)
+		main.get_node("%ClassicMode").pressed.emit()
+		main.get_node("%ModeBack").pressed.emit()
+		main.get_node("%AdventureMode").pressed.emit()
+		if attempt == 2:
+			assert(main.get_node("%AdventureButton").is_visible_in_tree())
+			assert(main.get_node("%VillageButton").is_visible_in_tree())
+			assert(not main.get_node("%ResetAdventure").is_visible_in_tree())
+			main.get_node("%AdventureButton").pressed.emit()
+			await scene_changed
+			assert(current_scene.map.visible)
+			current_scene.map.go_home.emit()
+			current_scene.home.modes.emit()
+			current_scene.get_node("%AdventureMode").pressed.emit()
+			current_scene.get_node("%VillageButton").pressed.emit()
+			assert(current_scene.home.visible)
+			assert(current_scene.reset_progress() == OK)
+			break
+		await scene_changed
+		game = current_scene
+		assert(game.stage == 0 and game.part == attempt and not game.visited)
+		await solve_part()
+		if attempt == 0:
+			game._return_to_menu()
+			assert(game.get_node("%AdventureMode").is_visible_in_tree())
+			assert(not game.map.visible and not game.visited)
+		else:
+			while game.part + 1 < game._part_count():
+				game.next_round.pressed.emit()
+				await solve_part()
+			assert(game.next_round.text == "내 마을로" and not game.visited)
+			game.next_round.pressed.emit()
+			assert(game.home.visible and game.visited)
+		game.queue_free()
+		await process_frame
+	var config := ConfigFile.new()
+	assert(config.load(save) == OK and not config.get_value("home", "visited"))
+	current_scene.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
+	print("Release menu and first adventure passed")
+
+
 func run() -> void:
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	await check_release_menu()
 	await check_shortcut("%VillageButton")
 	await check_shortcut("%AdventureButton")
 	await start()

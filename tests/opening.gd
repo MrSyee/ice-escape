@@ -34,7 +34,7 @@ func run() -> void:
 		return
 	await enter_menu(game)
 	if not menu.is_visible_in_tree() or game.get_node("%ModeBack").visible \
-			or root.gui_get_focus_owner() != game.get_node("%ClassicMode"):
+			or root.gui_get_focus_owner() != game.get_node("%AdventureMode"):
 		push_error("Opening input should land on the main menu")
 		quit(1)
 		return

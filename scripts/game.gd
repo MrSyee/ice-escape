@@ -66,6 +66,7 @@ var played_minima := PackedInt32Array()
 var goal_preview := {}
 var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
+var dev_build := OS.has_feature("editor") or OS.has_feature("dev")
 var progress_path := "user://adventure-demo.cfg"
 var overlay: Control
 var options_opener: Control
@@ -95,48 +96,13 @@ func _ready() -> void:
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
-	%OriginalMode.pressed.connect(_show_original_menu)
-	OriginalRounds.Rank.load_index()
-	for tier in OriginalRounds.Rank.pools.size():
-		var course := OriginalRounds.FIRST_TIER_COURSE + tier
-		%Course.add_item("%s · %d판" % [OriginalRounds.Rank.NAMES[tier + 1],
-				OriginalRounds.course_length(course, 0)], course)
-	%Course.add_item("추천 코스 · 8판", 0)
-	%Course.add_item("기본 코스 · 입문부터 12판", 1)
-	for shape in OriginalRounds.Atlas.SHAPES.size():
-		%Course.add_item(OriginalRounds.Atlas.SHAPES[shape].name + " · 모양별 코스", shape + 2)
-	var wall_course := OriginalRounds.Atlas.SHAPES.size() + 2
-	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판", wall_course)
-	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판", wall_course + 1)
-	for span: int in OriginalRounds.SPANS:
-		%CourseSize.add_item("긴 변 %d칸" % span, span)
-	%Course.item_selected.connect(_select_course)
-	%PlayCourse.pressed.connect(_start_original)
-	%BrowseMaps.pressed.connect(_open_map_modes.bind(false))
-	%ChainPuzzle.pressed.connect(_open_map_modes.bind(true, true))
-	%ChainRush.pressed.connect(_open_rush.bind(PenguinRush, %ChainRush))
-	%FeverStart.pressed.connect(_open_map_modes.bind(true))
-	%FeverMode.pressed.connect(_show_fever_menu)
-	for level in 3:
-		%TestLevel.add_item("%d단계" % (level + 1))
-	for name in ["기본 빙판", "90° 반사판", "숨구멍 한 쌍", "숨구멍 두 쌍 + 물개"]:
-		%TestGimmick.add_item(name)
-	%TestCenter.add_item("무작위")
-	for size_option: Vector2i in Generator.CENTERS:
-		%TestCenter.add_item("%d × %d" % [size_option.x, size_option.y])
-	%TestGimmick.item_selected.connect(_test_help)
-	%MapTest.pressed.connect(_show_map_test)
-	%TestPlay.pressed.connect(_start_map_test)
-	%CancelMap.pressed.connect(_cancel_map_test)
-	%DeveloperMode.pressed.connect(_show_developer_menu)
-	%ResetAdventure.pressed.connect(_show_reset_prompt)
-	%ConfirmReset.pressed.connect(_load_adventure.bind(true, true))
+	%AdventureMode.pressed.connect(_start_adventure)
+	%DevModes.visible = dev_build
+	%DeveloperMode.visible = dev_build
+	if dev_build:
+		_setup_dev_modes()
 	%VillageButton.pressed.connect(_open_adventure.bind(false))
 	%AdventureButton.pressed.connect(_open_adventure.bind(true))
-	%MovementDemoButton.pressed.connect(_open_movement_demo)
-	%OpeningDemoButton.pressed.connect(_open_opening_demo)
-	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
-	%TrialButton.pressed.connect(_open_rush.bind(FeverTrial, %TrialButton))
 	%Continue.pressed.connect(_continue_game)
 	%Start.pressed.connect(_start_game)
 	%ModeBack.pressed.connect(_menu_back)
@@ -176,6 +142,49 @@ func _ready() -> void:
 	_prepare_hard_reserve()
 
 
+func _setup_dev_modes() -> void:
+	%OriginalMode.pressed.connect(_show_original_menu)
+	OriginalRounds.Rank.load_index()
+	for tier in OriginalRounds.Rank.pools.size():
+		var course := OriginalRounds.FIRST_TIER_COURSE + tier
+		%Course.add_item("%s · %d판" % [OriginalRounds.Rank.NAMES[tier + 1],
+				OriginalRounds.course_length(course, 0)], course)
+	%Course.add_item("추천 코스 · 8판", 0)
+	%Course.add_item("기본 코스 · 입문부터 12판", 1)
+	for shape in OriginalRounds.Atlas.SHAPES.size():
+		%Course.add_item(OriginalRounds.Atlas.SHAPES[shape].name + " · 모양별 코스", shape + 2)
+	var wall_course := OriginalRounds.Atlas.SHAPES.size() + 2
+	%Course.add_item("내부 벽 비교 · 벽 있음 · 10판", wall_course)
+	%Course.add_item("내부 벽 비교 · 벽 없음 · 10판", wall_course + 1)
+	for span: int in OriginalRounds.SPANS:
+		%CourseSize.add_item("긴 변 %d칸" % span, span)
+	%Course.item_selected.connect(_select_course)
+	%PlayCourse.pressed.connect(_start_original)
+	%BrowseMaps.pressed.connect(_open_map_modes.bind(false))
+	%ChainPuzzle.pressed.connect(_open_map_modes.bind(true, true))
+	%ChainRush.pressed.connect(_open_rush.bind(PenguinRush, %ChainRush))
+	%FeverStart.pressed.connect(_open_map_modes.bind(true))
+	%FeverMode.pressed.connect(_show_fever_menu)
+	for level in 3:
+		%TestLevel.add_item("%d단계" % (level + 1))
+	for name in ["기본 빙판", "90° 반사판", "숨구멍 한 쌍", "숨구멍 두 쌍 + 물개"]:
+		%TestGimmick.add_item(name)
+	%TestCenter.add_item("무작위")
+	for size_option: Vector2i in Generator.CENTERS:
+		%TestCenter.add_item("%d × %d" % [size_option.x, size_option.y])
+	%TestGimmick.item_selected.connect(_test_help)
+	%MapTest.pressed.connect(_show_map_test)
+	%TestPlay.pressed.connect(_start_map_test)
+	%CancelMap.pressed.connect(_cancel_map_test)
+	%DeveloperMode.pressed.connect(_show_developer_menu)
+	%ResetAdventure.pressed.connect(_show_reset_prompt)
+	%ConfirmReset.pressed.connect(_load_adventure.bind(true, true))
+	%MovementDemoButton.pressed.connect(_open_movement_demo)
+	%OpeningDemoButton.pressed.connect(_open_opening_demo)
+	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
+	%TrialButton.pressed.connect(_open_rush.bind(FeverTrial, %TrialButton))
+
+
 func _sync_menu_music() -> void:
 	if %MainMenu.is_visible_in_tree():
 		$Music.play()
@@ -188,7 +197,7 @@ func _open_main_menu() -> void:
 	menu.modulate.a = 0.0
 	menu.show()
 	create_tween().tween_property(menu, "modulate:a", 1.0, 0.22)
-	%ClassicMode.grab_focus()
+	%AdventureMode.grab_focus()
 
 
 func _layout_game() -> void:
@@ -253,12 +262,12 @@ func _show_classic_menu(open: bool) -> void:
 	%Course.hide()
 	%CourseSize.hide()
 	%PlayCourse.hide()
-	%OriginalMode.visible = not open
-	%FeverMode.visible = not open
+	%AdventureMode.visible = not open
+	%DevModes.visible = dev_build and not open
 	%ClassicRules.visible = open
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
-	%DeveloperMode.visible = not open
+	%DeveloperMode.visible = dev_build and not open
 	%MapTest.hide()
 	%TestOptions.hide()
 	%MovementDemoButton.hide()
@@ -271,7 +280,7 @@ func _show_classic_menu(open: bool) -> void:
 	%ModeBack.visible = open
 	%Continue.disabled = board_number == 0
 	if not open:
-		%ClassicMode.grab_focus()
+		%AdventureMode.grab_focus()
 	elif %Continue.disabled:
 		%ClassicRules/Mixed.button_group.get_pressed_button().grab_focus()
 	else:
@@ -291,7 +300,29 @@ func _show_fever_menu() -> void:
 	%ChainPuzzle.grab_focus()
 
 
+func _start_adventure() -> void:
+	var config := ConfigFile.new()
+	if config.load(progress_path) != OK or not config.get_value("home", "visited", false):
+		_open_adventure(false, true)
+		return
+	_show_adventure_menu()
+
+
+func _show_adventure_menu() -> void:
+	_show_classic_menu(true)
+	%Title.text = "모험 모드"
+	%ClassicRules.hide()
+	%Continue.hide()
+	%Start.hide()
+	%ResetAdventure.hide()
+	%DemoLinks.show()
+	%AdventureButton.grab_focus()
+
+
 func _show_developer_menu() -> void:
+	if not dev_build:
+		return
+	%ResetAdventure.show()
 	_show_classic_menu(true)
 	%Title.text = "개발자 모드"
 	%ClassicRules.hide()
@@ -318,14 +349,15 @@ func _show_reset_prompt() -> void:
 	%ModeBack.grab_focus()
 
 
-func _open_adventure(to_map: bool) -> void:
-	_load_adventure(to_map, false)
+func _open_adventure(to_map: bool, first := false) -> void:
+	_load_adventure(to_map, false, first)
 
 
-func _load_adventure(to_map: bool, reset: bool) -> void:
+func _load_adventure(to_map: bool, reset: bool, first := false) -> void:
 	# Load on demand because the adventure scene inherits this scene.
 	var demo = load("res://scenes/adventure_demo.tscn").instantiate()
 	demo.progress_path = progress_path
+	demo.dev_build = dev_build
 	if reset and demo.reset_progress() != OK:
 		demo.free()
 		%ResetInfo.hide()
@@ -338,7 +370,7 @@ func _load_adventure(to_map: bool, reset: bool) -> void:
 		_save_classic()
 		demo.classic_session = classic_session
 		demo.ready.connect(demo._restore_classic)
-	demo.ready.connect(demo._open_adventure.bind(to_map))
+	demo.ready.connect(demo._open_adventure.bind(to_map, first))
 	get_tree().change_scene_to_node(demo)
 
 

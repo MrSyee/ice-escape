@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 config/name="빙판 탈출"
-config/version="0.1.139"
+config/name.dev="빙판 탈출 DEV"
+config/icon="res://assets/characters/penguin-red.png"
+config/version="0.2.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/game.tscn"
 
@@ -18,6 +20,7 @@ window/stretch/aspect="expand"
 window/handheld/orientation=6
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.05, 0.11, 0.16, 1)
