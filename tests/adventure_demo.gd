@@ -140,6 +140,7 @@ func check_shortcut(button: String) -> void:
 	change_scene_to_file("res://scenes/game.tscn")
 	await scene_changed
 	var main := current_scene
+	main.progress_path = path
 	while not main.get_node("%Opening").waiting:
 		await process_frame
 	tap(Vector2(240, 400))
@@ -207,6 +208,51 @@ func check_friends(count: int) -> void:
 	assert(game.home.visible and game.home.residents.size() == count + game.home.chicks)
 	for i in count:
 		assert(game.home.residents[i].color == i)
+
+
+func check_reset() -> void:
+	var original := FileAccess.get_file_as_bytes(path)
+	change_scene_to_file("res://scenes/game.tscn")
+	await scene_changed
+	var main := current_scene
+	main.progress_path = path
+	while not main.get_node("%Opening").waiting:
+		await process_frame
+	tap(Vector2(240, 400))
+	await create_timer(0.6).timeout
+	var classic := preload("res://scripts/difficulty.gd").classic_round(0)
+	main._open_round(classic)
+	await create_timer(1.0).timeout
+	main.get_node("%Layout").hide()
+	assert(not main.get_node("%ResetAdventure").is_visible_in_tree())
+	main.get_node("%DeveloperMode").pressed.emit()
+	main.get_node("%ResetAdventure").pressed.emit()
+	assert(main.get_node("%ConfirmReset").is_visible_in_tree())
+	assert(main.get_node("%ModeBack").has_focus())
+	main.get_node("%ModeBack").pressed.emit()
+	assert(main.get_node("%ResetAdventure").is_visible_in_tree())
+	assert(FileAccess.get_file_as_bytes(path) == original)
+	for i in 2:
+		main.get_node("%ResetAdventure").pressed.emit()
+		main.get_node("%ConfirmReset").pressed.emit()
+		await scene_changed
+		main = current_scene
+		assert(main.progress_path == path)
+		assert(main.view.board == classic.board and main.view.positions == classic.positions)
+		assert(main.map.visible and main.map.selected == 0 and not main.map.can_switch)
+		assert(main.home.scores.is_empty() and main.home.port_scores.is_empty())
+		assert(main.home.placed.has(0) and main.home.fish() == 0)
+		assert(main.runs.values() == [{}, {}] and main.checkpoints.values() == [{}, {}])
+		main.map.go_home.emit()
+		assert(main.home.friends == 0 and main.home.chicks == 0 and main.home.residents.is_empty())
+		if i == 0:
+			main.home.modes.emit()
+			main.get_node("%DeveloperMode").pressed.emit()
+	main.home.adventure.emit()
+	main._play_stage(0)
+	assert(main.part == 0 and main.view.positions.size() == 1)
+	main.queue_free()
+	await process_frame
 
 
 func run() -> void:
@@ -322,6 +368,9 @@ func run() -> void:
 	check_occupied_exit()
 	await check_detour()
 	assert(game.home.friends == 4)
+	game.queue_free()
+	await process_frame
+	await check_reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	print("Adventure: title, locks, 72 puzzles, fish, placement, reload and replay OK")
+	print("Adventure: title, locks, 72 puzzles, fish, placement, reload, replay and reset OK")
 	quit()

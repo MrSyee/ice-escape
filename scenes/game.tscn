@@ -475,6 +475,42 @@ custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "모험 지도"
 
+[node name="ResetAdventure" type="Button" parent="MainMenu/Center/Card/Buttons/DemoLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.66, 0.21, 0.14, 1)
+text = "모험 초기화"
+
+[node name="ResetPrompt" type="VBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 14
+
+[node name="ResetInfo" type="Label" parent="MainMenu/Center/Card/Buttons/ResetPrompt"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+text = "눈꽃 마을과 노을 포구의 별점과
+이어하기 기록을 모두 지울까요?
+
+동료와 아기 펭귄, 물고기는 사라져요.
+마을 장식은 그대로 남아요."
+
+[node name="ResetError" type="Label" parent="MainMenu/Center/Card/Buttons/ResetPrompt"]
+unique_name_in_owner = true
+visible = false
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+text = "모험 기록을 초기화하지 못했어요.
+저장 파일을 확인해 주세요."
+
+[node name="ConfirmReset" type="Button" parent="MainMenu/Center/Card/Buttons/ResetPrompt" groups=["menu_enter"]]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+theme_override_colors/font_color = Color(0.66, 0.21, 0.14, 1)
+text = "기록 지우고 처음부터"
+
 [node name="MapTest" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false

@@ -6,7 +6,6 @@ const FRIEND_NAMES := ["초록", "파란", "노란", "검정"]
 const Port := preload("res://scripts/sunset_port.gd")
 var port := false
 var sunset := preload("res://scripts/village_scenery.gd")._load("sunset.png")
-var progress_path := "user://adventure-demo.cfg"
 var mission := ""
 var stage := -1
 var part := 0
@@ -19,6 +18,28 @@ var unlocked := false
 @onready var lake: Texture2D = $Sky.texture
 @onready var light: Color = $SkyTint.color
 @onready var question: Label = %ReturnDialog/Center/Card/Inset/Content/Title
+
+
+# Called before this scene enters the tree, so _ready reads the reset state.
+func reset_progress() -> Error:
+	var config := ConfigFile.new()
+	var error := config.load(progress_path)
+	if error != OK:
+		return OK if error == ERR_FILE_NOT_FOUND else error
+	for region in runs:
+		if config.has_section(region):
+			config.erase_section(region)
+	# Keep purchased decorations without charging them against future rewards.
+	var prepaid := 0
+	for item in config.get_value("home", "decorations", {}):
+		prepaid += $Home.ITEMS[item][1]
+	config.set_value("home", "prepaid", prepaid)
+	config.set_value("home", "port", false)
+	var temp := progress_path + ".reset"
+	error = config.save(temp)
+	if error != OK:
+		return error
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(progress_path))
 
 
 func _ready() -> void:

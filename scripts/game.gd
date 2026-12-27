@@ -66,6 +66,7 @@ var played_minima := PackedInt32Array()
 var goal_preview := {}
 var start_positions := PackedInt32Array()
 var settings := ConfigFile.new()
+var progress_path := "user://adventure-demo.cfg"
 var overlay: Control
 var options_opener: Control
 var map_modes: Control
@@ -128,6 +129,8 @@ func _ready() -> void:
 	%TestPlay.pressed.connect(_start_map_test)
 	%CancelMap.pressed.connect(_cancel_map_test)
 	%DeveloperMode.pressed.connect(_show_developer_menu)
+	%ResetAdventure.pressed.connect(_show_reset_prompt)
+	%ConfirmReset.pressed.connect(_load_adventure.bind(true, true))
 	%VillageButton.pressed.connect(_open_adventure.bind(false))
 	%AdventureButton.pressed.connect(_open_adventure.bind(true))
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
@@ -261,6 +264,7 @@ func _show_classic_menu(open: bool) -> void:
 	%MovementDemoButton.hide()
 	%OpeningDemoButton.hide()
 	%DemoLinks.hide()
+	%ResetPrompt.hide()
 	%RushLinks.hide()
 	%Continue.visible = open and board_number > 0
 	%Start.visible = open
@@ -301,9 +305,34 @@ func _show_developer_menu() -> void:
 	%VillageButton.grab_focus()
 
 
+func _show_reset_prompt() -> void:
+	_show_classic_menu(true)
+	%ClassicRules.hide()
+	%Continue.hide()
+	%Start.hide()
+	%Title.text = "모험 초기화"
+	%ResetInfo.show()
+	%ResetError.hide()
+	%ConfirmReset.show()
+	%ResetPrompt.show()
+	%ModeBack.grab_focus()
+
+
 func _open_adventure(to_map: bool) -> void:
+	_load_adventure(to_map, false)
+
+
+func _load_adventure(to_map: bool, reset: bool) -> void:
 	# Load on demand because the adventure scene inherits this scene.
 	var demo = load("res://scenes/adventure_demo.tscn").instantiate()
+	demo.progress_path = progress_path
+	if reset and demo.reset_progress() != OK:
+		demo.free()
+		%ResetInfo.hide()
+		%ResetError.show()
+		%ConfirmReset.hide()
+		%ModeBack.grab_focus()
+		return
 	demo.get_node("%Opening").in_menu = true
 	if board_number > 0:
 		_save_classic()
@@ -314,7 +343,7 @@ func _open_adventure(to_map: bool) -> void:
 
 
 func _menu_back() -> void:
-	if %TestOptions.visible:
+	if %TestOptions.visible or %ResetPrompt.visible:
 		_show_developer_menu()
 	else:
 		_show_classic_menu(false)
