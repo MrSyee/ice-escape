@@ -39,6 +39,18 @@ func start() -> void:
 func check_diagonal_facing() -> void:
 	var walk = game.home
 	var origin: Vector2 = walk.hero
+	var touch := InputEventScreenTouch.new()
+	touch.position = walk._pad()
+	touch.pressed = true
+	root.push_input(touch, true)
+	var drag := InputEventScreenDrag.new()
+	drag.position = touch.position + Vector2(44, -44)
+	root.push_input(drag, true)
+	walk._process(0.016)
+	touch.pressed = false
+	root.push_input(touch, true)
+	assert(walk.hero.x > origin.x and walk.hero.y < origin.y)
+	assert(walk.stick.is_zero_approx() and walk.camera_center.x > origin.x)
 	for x in [-1, 1]:
 		for y in [-1, 1]:
 			# Cross 45 degrees repeatedly, approaching from each pose.
@@ -231,6 +243,27 @@ func check_detour() -> void:
 	await solve_part()
 
 
+func check_home_activities() -> void:
+	var home = game.home
+	var pier: Vector2 = home.Scenery.PIER
+	assert(home.walkable(pier) and not home.walkable(pier + Vector2(50, 20)))
+	for tree in home.Scenery.GROVES:
+		assert(not home.walkable(tree))
+	var activities := {}
+	var returned := {}
+	for frame in 340:
+		home._wander(0.05)
+		for npc in home.residents.slice(0, 4):
+			assert(home.walkable(npc.pos))
+			if npc.active:
+				assert(npc.pos == npc.station and not npc.walking)
+				activities[npc.action] = true
+			elif npc.pos == npc.home and activities.has(npc.action):
+				returned[npc.action] = true
+		assert(home.residents[2].active == home.residents[3].active)
+	assert(returned.has_all(["fish", "rest", "play"]))
+
+
 func check_friends(count: int) -> void:
 	assert(game.home.visible and game.home.residents.size() == count + game.home.chicks)
 	for i in count:
@@ -360,6 +393,7 @@ func run() -> void:
 	tap(game.map.HOME.get_center())
 	assert(game.home.fish() == 90)
 	check_friends(4)
+	check_home_activities()
 	tap(Vector2(240,750))
 	assert(game.map.port and game.map.selected == 0)
 	tap(game.map.SWITCH.get_center())

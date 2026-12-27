@@ -6,11 +6,11 @@ signal changed
 
 # Name, price, atlas cell, display size.
 const ITEMS := [
-	["눈사람", 10, 6, Vector2(59, 66)],
-	["별등", 15, 8, Vector2(54, 68)],
-	["단풍나무", 20, 2, Vector2(98, 110)],
-	["벤치", 25, 3, Vector2(93, 60)],
-	["전나무", 30, 0, Vector2(107, 130)],
+	["눈사람", 10, 7, Vector2(59, 66)],
+	["별등", 15, 5, Vector2(54, 68)],
+	["단풍나무", 20, 4, Vector2(98, 110)],
+	["벤치", 25, 6, Vector2(93, 60)],
+	["전나무", 30, 3, Vector2(107, 130)],
 ]
 const BALANCE := Rect2(13,17,158,46)
 const ICON := Rect2(24,29,33,22)
@@ -48,7 +48,7 @@ func refresh() -> void:
 		if layer.kind == "decoration":
 			scenery.layers.erase(layer)
 	for i in placed:
-		scenery._add(scenery.props, ITEMS[i][2], placed[i], ITEMS[i][3], Vector2.ZERO, "decoration")
+		scenery._add(ITEMS[i][2], placed[i], ITEMS[i][3], Vector2.ZERO, "decoration")
 	if residents.size() != friends + chicks:
 		_populate()
 	show()
@@ -57,17 +57,17 @@ func refresh() -> void:
 func _populate() -> void:
 	# The playable red penguin is already drawn separately.
 	residents.clear()
-	var dock: Vector2 = Scenery.PIER[0]
-	var seat: Vector2 = Scenery.BENCH[0]
+	var dock: Vector2 = Scenery.PIER
+	var seat: Vector2 = Scenery.BENCH
 	if friends >= 1:
 		_add_resident(dock + Vector2(0, -99), 0, "fish", dock)
 	if friends >= 2:
 		_add_resident(seat + Vector2(44, 18), 1, "rest", seat + Vector2(0, 3))
 	if friends == 3:
-		_add_resident(Scenery.PLAY[0] + Vector2(-54, 64), 2)
+		_add_resident(Scenery.PLAY + Vector2(-54, 64), 2)
 	elif friends == 4:
 		for side in [-1, 1]:
-			var end: Vector2 = Scenery.PLAY[0] + Vector2(side * 54, 0)
+			var end: Vector2 = Scenery.PLAY + Vector2(side * 54, 0)
 			_add_resident(end + Vector2(0, 64), 2 if side == -1 else 3, "play", end)
 	for i in chicks:
 		_add_resident(CHICK_SPOTS[i], 0)
@@ -135,10 +135,6 @@ func _gui_input(event: InputEvent) -> void:
 	super(event)
 
 
-func _pad() -> Vector2:
-	return Vector2(90, size.y - 178)
-
-
 func _draw_balance() -> void:
 	_pill(BALANCE.get_center(), BALANCE.size.x, BALANCE.size.y, PAPER, "", 18, INK)
 	draw_texture_rect(sprat, ICON, false)
@@ -160,7 +156,7 @@ func _draw_hud() -> void:
 			box.bg_color = Color("#ffe198") if choice == i else PAPER
 			box.set_corner_radius_all(16)
 			draw_style_box(box, Rect2(x-width/2+2,size.y-91,width-4,86))
-			var src := Scenery.winter_rect(Scenery.WINTER_PROPS[item[2]])
+			var src := Scenery.winter_rect(item[2])
 			var thumb := Scenery.fit_size(src.size, Vector2(42,42))
 			draw_texture_rect_region(scenery.winter, Rect2(Vector2(x,size.y-68)-thumb/2, thumb),src)
 			var price := "옮기기" if placed.has(i) else "%d마리" % item[1]

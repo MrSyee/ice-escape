@@ -137,7 +137,6 @@ func run() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	home.name = "Home"
-	home.home_mode = true
 	viewport.add_child(home)
 	home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	home.set_process(false)
@@ -160,12 +159,12 @@ func run() -> void:
 	home.pose_sheet = false
 	for i in home.ITEMS.size():
 		var item: Array = home.ITEMS[i]
-		home.scenery._add(home.scenery.props,item[2],Vector2(335+i*80,612),item[3],Vector2.ZERO,"decoration")
+		home.scenery._add(item[2],Vector2(335+i*80,612),item[3],Vector2.ZERO,"decoration")
 	check_layers()
 	home.camera_center = Vector2(500,570)
 	await capture("decor","장식 다섯 종")
 	home.scenery.layers = home.scenery.layers.filter(func(item): return item.kind != "decoration")
-	home.camera_center = home.DOORS[0][2] - Vector2(0,100)
+	home.camera_center = home.DOORS[2] - Vector2(0,100)
 	await capture("clock","시계판과 지붕")
 	var fisher: Dictionary = home.residents[0]
 	fisher.pos = fisher.station
@@ -174,14 +173,14 @@ func run() -> void:
 	fisher.timer = 3.75
 	home.camera_center = fisher.station
 	await capture("catch","낚아 올린 순간")
-	home.camera_center = home.scenery.PLAY[0]
+	home.camera_center = home.scenery.PLAY
 	for player in home.residents.slice(2,4):
 		player.pos = player.station
 		player.y = player.pos.y
 		player.active = true
 		player.timer = 0.5
 	await capture("ball","공놀이와 벤치")
-	home.camera_center = home.DOORS[0][1] - Vector2(0,60)
+	home.camera_center = home.DOORS[1] - Vector2(0,60)
 	home.bob = 1.1
 	await capture("mill","풍차 날개와 회전축")
 	home.camera_center = fisher.station

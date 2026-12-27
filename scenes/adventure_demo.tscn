@@ -13,7 +13,6 @@ visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("walk")
-home_mode = true
 
 [node name="Map" type="Control" parent="."]
 visible = false

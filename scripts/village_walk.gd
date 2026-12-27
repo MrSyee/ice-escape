@@ -1,9 +1,5 @@
 extends Control
 
-signal arrived(location: int)
-
-@export var home_mode := false
-
 const Scenery := preload("res://scripts/village_scenery.gd")
 const COATS := ["ff4859", "92d73f", "32a7ff", "ffd400", "1b1a1a"]
 const FACES := [
@@ -14,44 +10,19 @@ const FACES := [
 	preload("res://assets/characters/penguin-black.png")
 ]
 const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
-const NAMES := ["눈꽃 마을", "노을 포구", "달빛 고개"]
-const PLACES := [
-	["빨간 우체국", "풍차 언덕", "숲속 시계탑"],
-	["돛단배 창고", "새벽 어시장", "노을 등대"],
-	["산길 찻집", "구름 종각", "별빛 천문대"]
-]
-const DOORS := [
-	[Vector2(243, 1000), Vector2(1037, 622), Vector2(253, 307)],
-	[Vector2(919, 966), Vector2(204, 547), Vector2(1005, 251)],
-	[Vector2(275, 945), Vector2(1034, 614), Vector2(630, 224)]
-]
-const SPAWNS := [Vector2(352, 1045), Vector2(815, 960), Vector2(375, 984)]
+const DOORS := [Vector2(243, 1000), Vector2(1037, 622), Vector2(253, 307)]
 # Feet collide in illustration coordinates. The perimeter excludes water and dense forest.
 const EDGES := [
-	[
-		88,260, 204,153, 379,181, 561,72, 900,87, 1070,221, 1158,264,
-		1147,426, 1190,580, 1098,795, 991,924, 873,1015, 855,1120, 550,1170,
-		107,1069, 108,841, 163,752, 129,634, 161,558, 104,498, 223,358,
-		94,318
-	],
-	[
-		89,246, 257,131, 502,156, 719,60, 1007,67, 1192,198, 1157,333,
-		1084,469, 1098,589, 1172,693, 1082,836, 1094,953, 936,1012, 923,1092,
-		883,1092, 885,1014, 790,1000, 671,1112, 496,1110, 202,967, 260,849,
-		139,732, 195,617, 83,548, 164,413, 125,305
-	],
-	[
-		77,626, 146,512, 130,433, 279,324, 298,194, 439,148, 545,132, 640,112,
-		743,148, 969,131, 1116,294, 1077,448, 1150,563, 1090,721, 1104,823,
-		917,1010, 841,1064, 603,1170, 325,1057, 85,916, 157,769, 63,678
-	]
+	88,260, 204,153, 379,181, 561,72, 900,87, 1070,221, 1158,264,
+	1147,426, 1190,580, 1098,795, 991,924, 873,1015, 855,1120, 550,1170,
+	107,1069, 108,841, 163,752, 129,634, 161,558, 104,498, 223,358,
+	94,318
 ]
 const INK := Color("#285780")
 const PAPER := Color("#fff4d9")
 const GOLD := Color("#ffca60")
 const STICK_RADIUS := 58.0
 const IDLE := -2
-var last_positions := SPAWNS.duplicate()
 var scenery: Scenery
 var profiles: Array[Texture2D] = []
 var sprat := Scenery._load("sprat.svg")
@@ -63,8 +34,7 @@ var fronts: Array[Texture2D] = []
 var soles: Texture2D
 var activity_time := 0.0
 var residents: Array[Dictionary] = []
-var region := 0
-var hero: Vector2 = SPAWNS[0]
+var hero := Vector2(352, 1045)
 var camera_center := hero
 var perimeter: PackedVector2Array
 var stick_id := IDLE
@@ -73,9 +43,6 @@ var facing_back := false
 var stride := 0.0
 var bob := 0.0
 var moving := false
-var waiting_for_release := false
-var visits := ConfigFile.new()
-var save_path := "user://village-demo.cfg"
 
 
 func _ready() -> void:
@@ -98,40 +65,9 @@ func _ready() -> void:
 		image.generate_mipmaps()
 		backs.append(ImageTexture.create_from_image(image))
 	soles = Scenery._load("feet.svg")
-	if not home_mode:
-		visits.load(save_path)
-	_switch(0)
-
-
-func _switch(index: int) -> void:
-	_release()
-	last_positions[region] = hero
-	region = index
-	hero = last_positions[index]
-	camera_center = hero
-	perimeter.clear()
-	var edge: Array = EDGES[index]
-	for i in range(0, edge.size(), 2):
-		perimeter.append(Vector2(edge[i], edge[i + 1]))
-	scenery.build(region, DOORS[region], perimeter)
-	activity_time = 0.0
-	residents.clear()
-	facing_back = false
-	if home_mode:
-		return
-	var dock: Vector2 = Scenery.PIER[index]
-	var seat: Vector2 = Scenery.BENCH[index]
-	var lawn: Vector2 = Scenery.PLAY[index]
-	_add_resident(dock + Vector2(0, -99), 1, "fish", dock)
-	_add_resident(seat + Vector2(73, 18), 0, "rest", seat + Vector2(0, 3))
-	for side in [-1, 1]:
-		var end := lawn + Vector2(side * 54, 0)
-		_add_resident(end + Vector2(0, 64), 2 if side == -1 else 0, "play", end)
-	for i in [1, 2]:
-		_add_resident(DOORS[region][i] + Vector2(0, 62), i)
-	for i in 3:
-		if visits.has_section_key(NAMES[region], PLACES[region][i]):
-			_add_resident(DOORS[region][i], i)
+	for i in range(0, EDGES.size(), 2):
+		perimeter.append(Vector2(EDGES[i], EDGES[i + 1]))
+	scenery.build(DOORS, perimeter)
 
 
 func _add_resident(home: Vector2, color: int, action := "", station := Vector2.ZERO) -> void:
@@ -139,22 +75,6 @@ func _add_resident(home: Vector2, color: int, action := "", station := Vector2.Z
 	residents.append({"home": home, "pos": home, "goal": home, "wait": phase * 0.16,
 		"phase": phase, "color": color, "back": false, "side": 0, "y": home.y, "action": action,
 		"station": station, "active": false, "walking": false, "timer": 0.0})
-
-
-func complete(index: int) -> void:
-	if visits.has_section_key(NAMES[region], PLACES[region][index]):
-		return
-	_add_resident(DOORS[region][index], index)
-	visits.set_value(NAMES[region], PLACES[region][index], true)
-	visits.save(save_path)
-
-
-func resume(index: int) -> void:
-	hero = DOORS[region][index] + Vector2(0, 44)
-	camera_center = hero
-	facing_back = false
-	waiting_for_release = true
-	show()
 
 
 func _release() -> void:
@@ -168,7 +88,7 @@ func _notification(what: int) -> void:
 
 
 func _pad() -> Vector2:
-	return Vector2(103, size.y - 160)
+	return Vector2(90, size.y - 178)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -182,9 +102,6 @@ func _gui_input(event: InputEvent) -> void:
 				_release()
 			return
 		if stick_id != IDLE:
-			return
-		if not home_mode and event.position.y > size.y - 62:
-			_switch(clampi(int(event.position.x / size.x * 3), 0, 2))
 			return
 		if event.position.distance_to(_pad()) > 94:
 			return
@@ -275,9 +192,6 @@ func _process(delta: float) -> void:
 	elif axis.is_zero_approx():
 		axis = Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)),
 			int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W))).limit_length()
-	if waiting_for_release:
-		waiting_for_release = not axis.is_zero_approx()
-		axis = Vector2.ZERO
 	var step := axis * minf(delta, 0.05) * 215.0
 	var before := hero
 	if walkable(hero + Vector2(step.x, 0)):
@@ -295,20 +209,13 @@ func _process(delta: float) -> void:
 	_wander(delta)
 	camera_center = camera_center.lerp(hero, 1.0 - exp(-delta * 8.5))
 	queue_redraw()
-	if home_mode:
-		return
-	for i in 3:
-		if hero.distance_to(DOORS[region][i]) < 31:
-			_release()
-			arrived.emit(i)
-			return
 
 
 func _pill(center: Vector2, width: float, height: float, color: Color, title: String, font_size: int, tint: Color) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(int(height / 2))
-	if home_mode and color != INK:
+	if color != INK:
 		box.set_corner_radius_all(16)
 		box.border_color = Color("#b5873b") if color == GOLD else Color("#b39771")
 		box.set_border_width_all(1)
@@ -334,9 +241,6 @@ func _draw() -> void:
 	var origin := -transform.origin / zoom
 	draw_set_transform_matrix(transform)
 	scenery.draw_ground(self, bob)
-	if not home_mode:
-		for point: Vector2 in DOORS[region]:
-			draw_arc(point, 19 + sin(bob * 3) * 2, 0, TAU, 36, PAPER, 3, true)
 	var items := scenery.layers + residents
 	items.append({"y": hero.y})
 	items.sort_custom(func(a, b): return a.y < b.y)
@@ -368,18 +272,6 @@ func _draw() -> void:
 		else:
 			_draw_actor((hero - origin) * zoom, 0, 1.0, stride, moving, facing_back, false, facing_side)
 	draw_set_transform(Vector2.ZERO)
-	if home_mode:
-		_draw_hud()
-		return
-	for i in 3:
-		var door: Vector2 = (DOORS[region][i] - origin) * zoom
-		var label: String = PLACES[region][i]
-		if visits.has_section_key(NAMES[region], label):
-			label = "✓ " + label
-		var height: float = Scenery.HOUSE_HEIGHTS[region][i] + 28
-		if i == 1 and region == 0:
-			height += 18
-		_pill(door - Vector2(0, minf(height, DOORS[region][i].y - 25) * zoom), 126, 34, INK, label, 18, PAPER)
 	_draw_hud()
 
 
@@ -447,26 +339,7 @@ func _draw_actor(feet: Vector2, color: int, factor: float, phase: float, walking
 
 
 func _draw_hud() -> void:
-	var count := visits.get_section_keys(NAMES[region]).size() if visits.has_section(NAMES[region]) else 0
-	_pill(Vector2(92, 40), 156, 43, INK, "%s   %d / 3" % [NAMES[region], count], 19, PAPER)
-	var corner := Vector2(size.x - 121, 17)
-	draw_rect(Rect2(corner - Vector2(3, 3), Vector2(110, 110)), INK)
-	var scale_map := 104.0 / Scenery.WORLD.x
-	draw_set_transform(corner, 0, Vector2.ONE * scale_map)
-	scenery.draw_ground(self, bob, true)
-	draw_set_transform(Vector2.ZERO)
-	for i in 3:
-		var dest: Vector2 = corner + DOORS[region][i] * scale_map
-		draw_circle(dest, 6, INK)
-		draw_circle(dest, 4, Color("#7bdabc") if visits.has_section_key(NAMES[region], PLACES[region][i]) else Color("#ffcc45"))
-	var pin := corner + hero * scale_map
-	draw_circle(pin, 6, Color.WHITE)
-	draw_circle(pin, 4.5, Color("#f33746"))
 	_draw_pad()
-	for i in 3:
-		var width := size.x / 3
-		_pill(Vector2(width * (i + 0.5), size.y - 35), width - 10, 46,
-			INK if region == i else PAPER, NAMES[i], 19, PAPER if region == i else INK)
 
 
 func _draw_pad() -> void:
