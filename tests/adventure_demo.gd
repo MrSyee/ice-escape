@@ -36,6 +36,24 @@ func start() -> void:
 	assert(game.home.visible)
 
 
+func check_diagonal_facing() -> void:
+	var walk = game.home
+	var origin: Vector2 = walk.hero
+	for x in [-1, 1]:
+		for y in [-1, 1]:
+			# Cross 45 degrees repeatedly, approaching from each pose.
+			for side in [0, x, 0]:
+				for width in [0.7 if side == 0 else 1.4, 0.96, 1.04, 0.96]:
+					walk.stick = Vector2(x * width, y).normalized()
+					walk._process(0.008)
+					assert(walk.moving and walk.facing_side == side)
+					if side == 0:
+						assert(walk.facing_back == (y < 0))
+			walk.hero = origin
+			walk.camera_center = origin
+	walk.stick = Vector2.ZERO
+
+
 func click_cell(cell: int) -> void:
 	var rect: Rect2 = game.view._board_rect()
 	var tile: float = rect.size.x / game.view.board.extent.x
@@ -270,6 +288,7 @@ func run() -> void:
 	await check_shortcut("%AdventureButton")
 	await start()
 	check_friends(0)
+	check_diagonal_facing()
 	tap(Vector2(240,750))
 	assert(game.map.visible)
 	tap(game.map.SWITCH.get_center())

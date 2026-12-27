@@ -210,8 +210,10 @@ func _clear_walk(start: Vector2, end: Vector2) -> bool:
 	return true
 
 
-static func _side(direction: Vector2) -> int:
-	return int(signf(direction.x)) if absf(direction.x) > absf(direction.y) else 0
+static func _side(direction: Vector2, previous: int) -> int:
+	# Keep the current pose within about six degrees of a diagonal.
+	var threshold := 1.25 if previous == 0 else 0.8
+	return int(signf(direction.x)) if absf(direction.x) > absf(direction.y) * threshold else 0
 
 
 func _wander(delta: float) -> void:
@@ -237,7 +239,7 @@ func _wander(delta: float) -> void:
 			npc.goal = npc.pos
 			continue
 		npc.walking = next != npc.goal
-		npc.side = _side(next - npc.pos)
+		npc.side = _side(npc.goal - npc.pos, npc.side)
 		npc.back = next.y < npc.pos.y
 		npc.phase += npc.pos.distance_to(next) * 0.21
 		npc.pos = next
@@ -256,7 +258,7 @@ func _activity(npc: Dictionary, delta: float) -> void:
 	var next: Vector2 = npc.pos.move_toward(npc.goal, delta * 62)
 	npc.walking = next != npc.pos
 	npc.phase += npc.pos.distance_to(next) * 0.22
-	npc.side = _side(next - npc.pos)
+	npc.side = _side(npc.goal - npc.pos, npc.side)
 	npc.back = next.y < npc.pos.y
 	npc.pos = next
 	npc.y = next.y
@@ -285,8 +287,10 @@ func _process(delta: float) -> void:
 	moving = hero != before
 	if moving:
 		stride += hero.distance_to(before) * 0.08
-		facing_side = _side(hero - before)
-		facing_back = axis.y < -0.2
+		facing_side = _side(axis, facing_side)
+		facing_back = axis.y < 0.0 if facing_side == 0 else axis.y < -0.2
+	elif axis.is_zero_approx():
+		facing_side = 0
 	bob += delta
 	_wander(delta)
 	camera_center = camera_center.lerp(hero, 1.0 - exp(-delta * 8.5))
