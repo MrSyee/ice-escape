@@ -4,6 +4,7 @@ config_version=5
 config/name="빙판 탈출"
 config/name.dev="빙판 탈출 DEV"
 config/icon="res://assets/characters/penguin-red.png"
+config/icon.dev="res://assets/ui/app-icon-dev.png"
 config/version="0.2.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/game.tscn"

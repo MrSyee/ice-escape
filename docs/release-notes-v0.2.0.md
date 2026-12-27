@@ -1,6 +1,6 @@
 # v0.2.0
 
-> macOS · Windows x64 | 모바일 빌드 번호 141
+> macOS · Windows x64 | 모바일 빌드 번호 142
 
 ## Release Notes
 
@@ -19,7 +19,7 @@
 - 개발용과 출시용 앱은 진행 기록과 설정을 따로 저장하며, 두 앱 사이에 기록이 자동으로 옮겨지지 않음
 - **macOS**용 ZIP은 Apple Silicon과 Intel Mac 공용. 압축을 풀고 앱을 실행할 때 Apple 개발자 인증서와 공증이 없어 보안 경고가 나타날 수 있음
 - **Windows x64**용 ZIP은 압축을 푼 뒤 `IceEscape.exe`로 실행. Windows 실기기 실행은 미확인
-- **iPhone·iPad**용 앱은 서명 전 단계로, 실기기에 설치하려면 Apple 개발자 서명 필요
+- **iPhone·iPad**용 앱은 실기기 설치 시 Apple 개발자 서명 필요
 - 이전 테스트 앱이 출시용과 같은 앱 ID(`com.iceescape.puzzledemo`)를 쓰는 경우 설치 전에 진행 기록 백업 권장
 - 이번 배포에는 iOS 및 Android 설치 파일 미포함
 
@@ -38,7 +38,7 @@
 
 - 출시용 메인 메뉴를 모험 모드, 클래식 모드, 옵션으로 구성하고 오리지널·피버·개발자 모드는 개발용에서만 제공
 - 임무를 맡은 펭귄과 목표 칸에 같은 색 고리를 표시하고 탈출 화살표에도 해당 펭귄의 색 적용
-- Android와 iOS의 개발용·출시용 앱 이름과 앱 ID 분리
+- Android와 iOS의 개발용·출시용 앱 이름과 앱 ID 분리, 개발용 아이콘에 `DEV` 표시 추가
 
 ### Fixed
 
