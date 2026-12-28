@@ -91,7 +91,18 @@ var test_gimmick := 0
 var test_center := Vector2i.ZERO
 var seal_history: Array[bool] = []
 var piece_bar: HBoxContainer
-var swipe_hint: Label
+var swipe_demo: Tween
+var demo_button: Button
+var swipe_time := 0.0
+var arrow_button: Button:
+	set(button):
+		if arrow_button == button:
+			return
+		if arrow_button != null:
+			arrow_button.add_theme_constant_override("icon_max_width", 54)
+		arrow_button = button
+		if arrow_button != null:
+			arrow_button.add_theme_constant_override("icon_max_width", 44)
 var swipe_start := Vector2.INF
 var use_lake_backdrop := true
 
@@ -254,14 +265,6 @@ func _open_main_menu() -> void:
 
 
 func _create_piece_bar() -> void:
-	swipe_hint = Label.new()
-	swipe_hint.text = "아래 펭귄 버튼을 원하는 방향으로 밀어 보세요"
-	swipe_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	swipe_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	swipe_hint.add_theme_color_override("font_color", Color("#164562"))
-	swipe_hint.add_theme_color_override("font_outline_color", Color("#f5fcff"))
-	swipe_hint.add_theme_constant_override("outline_size", 4)
-	%Layout.add_child(swipe_hint)
 	piece_bar = HBoxContainer.new()
 	view.piece_bar = piece_bar
 	piece_bar.add_theme_constant_override("separation", 8)
@@ -279,17 +282,90 @@ func _create_piece_bar() -> void:
 		button.add_theme_stylebox_override("hover_pressed", hint.get_theme_stylebox("normal"))
 		button.pressed.connect(_select.bind(piece))
 		button.gui_input.connect(_piece_swipe.bind(piece))
+		button.draw.connect(_draw_swipe_cue.bind(button))
 		piece_bar.add_child(button)
+	piece_bar.visibility_changed.connect(_bar_visibility_changed)
 	view.selection_updated.connect(_sync_piece_bar)
 	_sync_piece_bar()
+
+
+func _bar_visibility_changed() -> void:
+	if piece_bar.is_visible_in_tree():
+		_show_swipe_demo.call_deferred()
+	else:
+		_stop_swipe_demo()
+		arrow_button = null
+		swipe_start = Vector2.INF
+
+
+func _show_swipe_demo() -> void:
+	if not piece_bar.is_visible_in_tree() or view.locked or overlay != null or view.board == null:
+		return
+	if settings.get_value("play", "swipe_demo_seen", false):
+		return
+	var buttons := piece_bar.get_children().filter(func(b): return b.visible)
+	if buttons.is_empty():
+		return
+	settings.set_value("play", "swipe_demo_seen", true)
+	settings.save(settings_path)
+	demo_button = buttons[buttons.size() >> 1]
+	swipe_demo = create_tween()
+	for i in 2:
+		swipe_demo.tween_method(_animate_swipe, 0.0, 1.65, 1.65)
+	swipe_demo.tween_callback(_stop_swipe_demo)
+
+
+func _animate_swipe(time: float) -> void:
+	var button := demo_button
+	swipe_time = time
+	var down := time >= 0.35 and time < 1.18
+	button.set_pressed_no_signal(down or view.selected == button.get_index())
+	arrow_button = button if down else null
+	button.queue_redraw()
+
+
+func _stop_swipe_demo() -> void:
+	if swipe_demo == null:
+		return
+	swipe_demo.kill()
+	swipe_demo = null
+	swipe_time = 0.0
+	arrow_button = null
+	demo_button.set_pressed_no_signal(view.selected == demo_button.get_index())
+	demo_button.queue_redraw()
+	demo_button = null
+
+
+func _draw_swipe_cue(button: Button) -> void:
+	var center := button.size * 0.5 - Vector2(0, 2)
+	if button == arrow_button:
+		_draw_swipe_arrows(button, center)
+	if button != demo_button:
+		return
+	var lift := smoothstep(0.44, 1.15, swipe_time)
+	var alpha := smoothstep(0.08, 0.32, swipe_time) * (1.0 - smoothstep(1.25, 1.57, swipe_time))
+	var rect := Rect2(center + Vector2(-3, 8 - minf(60, button.size.y * 0.8) * lift), Vector2(35, 40))
+	button.draw_texture_rect(preload("res://assets/ui/tutorial-hand.svg"), rect, false, Color(1, 1, 1, alpha))
+
+
+func _draw_swipe_arrows(button: Button, center: Vector2) -> void:
+	for dir: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var depth := center.x if dir.x else center.y
+		var tip := center + dir * (depth - 5.0)
+		var wing := dir.orthogonal() * 4.3
+		var base := tip - dir * 3.4
+		button.draw_polyline(PackedVector2Array([base + wing, tip, base - wing]), Color("#1b5260"), 2.5, true)
 
 
 func _piece_swipe(event: InputEvent, piece: int) -> void:
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if event.pressed:
-		swipe_start = event.position if not view.locked and overlay == null else Vector2.INF
+		if not view.locked and overlay == null:
+			swipe_start = event.position
+			arrow_button = piece_bar.get_child(piece)
 		return
+	arrow_button = null
 	var delta: Vector2 = event.position - swipe_start
 	swipe_start = Vector2.INF
 	if event.canceled or not delta.is_finite() or view.selected != piece:
@@ -297,9 +373,9 @@ func _piece_swipe(event: InputEvent, piece: int) -> void:
 	if maxf(absf(delta.x), absf(delta.y)) < PIECE_SWIPE_DISTANCE:
 		return
 	if absf(delta.x) > absf(delta.y):
-		_move(1 if delta.x > 0 else 3, true)
+		_move(1 if delta.x > 0 else 3)
 	else:
-		_move(2 if delta.y > 0 else 0, true)
+		_move(2 if delta.y > 0 else 0)
 
 
 func _sync_piece_bar() -> void:
@@ -337,18 +413,15 @@ func _layout_game() -> void:
 	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
 	var bar_height := 0.0
 	var extra_gap := 0.0
-	var hint_space := 0.0
 	if piece_bar != null:
 		piece_bar.visible = safe.size.y > safe.size.x
 		view.mobile_portrait = piece_bar.visible
-		swipe_hint.visible = piece_bar.visible and not settings.get_value("play", "swiped", false)
-		hint_space = 26.0 if swipe_hint.visible else 0.0
 		if piece_bar.visible:
-			var available := area.size.y - controls_height - gap * 2 - hint_space
+			var available := area.size.y - controls_height - gap * 2
 			bar_height = clampf(available - safe.size.x, 56.0, 76.0)
 			side = minf(safe.size.x, available - bar_height)
 			extra_gap = (available - side - bar_height) * 0.32
-			controls_height += bar_height + gap + extra_gap * 2 + hint_space
+			controls_height += bar_height + gap + extra_gap * 2
 	var x := area.get_center().x - width * 0.5
 	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + HUD_TOP_SPACE
 	_place(header, Rect2(x, y, width, header_height))
@@ -365,9 +438,6 @@ func _layout_game() -> void:
 		_layout_mobile_lake()
 	var actions_top := board_top + side + gap + extra_gap
 	if bar_height > 0:
-		if swipe_hint.visible:
-			_place(swipe_hint, Rect2(x, actions_top - extra_gap * 0.5 - 5, width, hint_space))
-			actions_top += hint_space
 		_place(piece_bar, Rect2(x, actions_top, width, bar_height))
 		actions_top += bar_height + gap
 	_place(actions, Rect2(x, actions_top, width, actions_height))
@@ -889,6 +959,8 @@ func _return_to_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if swipe_demo != null and event.is_pressed():
+		_stop_swipe_demo()
 	if %Opening.is_visible_in_tree() and %Opening.consume_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1174,6 +1246,8 @@ func _open_round(result: Dictionary, adventure_part := false) -> void:
 		transition.tween_property(ticket, "modulate:a", 1.0, 0.24).from(0.45)
 	view.start_goal_beacon()
 	view.locked = false
+	if piece_bar != null:
+		_show_swipe_demo()
 	restart.disabled = false
 	hint.disabled = false
 
@@ -1260,17 +1334,13 @@ func _select(piece: int, play_selection_sound: bool = true) -> void:
 			_play_piece_selection_sound(piece)
 
 
-func _move(direction: int, from_bar := false) -> void:
+func _move(direction: int) -> void:
 	if view.locked or overlay != null or view.selected < 0:
 		return
 	var piece: int = view.selected
 	var route: PackedInt32Array = view.board.trace(view.positions, piece, direction)
 	if route.is_empty():
 		return
-	if from_bar and swipe_hint.visible:
-		swipe_hint.hide()
-		settings.set_value("play", "swiped", true)
-		settings.save(settings_path)
 	view.locked = true
 	restart.disabled = true
 	undo.disabled = true

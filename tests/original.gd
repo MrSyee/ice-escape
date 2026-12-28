@@ -149,6 +149,7 @@ func swipe_button(piece: int, delta: Vector2) -> void:
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = down
 		root.push_input(event, true)
+		check(game.arrow_button == (button if down else null), "Arrows follow button press and release")
 
 
 func check_piece_bar() -> void:
@@ -160,11 +161,14 @@ func check_piece_bar() -> void:
 	if not await settled():
 		return
 	await process_frame
+	check(game.swipe_demo != null and game.moves == 0, "Swipe demo starts without moving")
 	swipe_button(1, Vector2(4, 2))
 	check(game.view.selected == 1 and game.moves == 0, "Short tap selects without moving")
 	swipe_button(1, Vector2.ZERO)
 	check(game.view.selected == 1 and game.piece_bar.get_child(1).button_pressed, "Repeat tap keeps selection")
-	check(game.swipe_hint.visible, "Tap keeps swipe guidance")
+	check(game.swipe_demo == null, "Touch interrupts swipe demo")
+	game._show_swipe_demo()
+	check(game.swipe_demo == null, "Demo only plays once")
 	var start: PackedInt32Array = game.view.positions.duplicate()
 	for direction in 4:
 		var destination: int = game.view.board.stop(start, 0, direction)
@@ -172,7 +176,6 @@ func check_piece_bar() -> void:
 		if not await settled():
 			return
 		check(game.moves == 1 and game.view.positions[0] == destination, "Swipe direction %d" % direction)
-		check(not game.swipe_hint.visible, "First successful swipe dismisses guidance")
 		swipe_button(0, game.view.DIRS[direction] * 25)
 		check(game.moves == 1 and not game.view.locked, "Blocked swipe stays put")
 		game._undo_move()
