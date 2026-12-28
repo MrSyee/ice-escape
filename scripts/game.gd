@@ -88,11 +88,14 @@ var testing_map := false
 var test_gimmick := 0
 var test_center := Vector2i.ZERO
 var seal_history: Array[bool] = []
+var piece_bar: HBoxContainer
 
 
 func _ready() -> void:
 	rng.randomize()
 	_connect_button_sounds(self)
+	if OS.has_feature("mobile"):
+		_create_piece_bar()
 	view.piece_pressed.connect(_select)
 	view.route_pressed.connect(_move)
 	view.penguin_landed.connect(_play_landing_sound)
@@ -218,6 +221,35 @@ func _open_main_menu() -> void:
 	%AdventureMode.grab_focus()
 
 
+func _create_piece_bar() -> void:
+	piece_bar = HBoxContainer.new()
+	piece_bar.add_theme_constant_override("separation", 8)
+	%Layout.add_child(piece_bar)
+	for piece in view.PENGUINS.size():
+		var button := Button.new()
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.focus_mode = Control.FOCUS_NONE
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_theme_constant_override("icon_max_width", 54)
+		button.toggle_mode = true
+		button.add_theme_stylebox_override("pressed", hint.get_theme_stylebox("normal"))
+		button.add_theme_stylebox_override("hover_pressed", hint.get_theme_stylebox("normal"))
+		button.pressed.connect(_select.bind(piece))
+		piece_bar.add_child(button)
+	view.selection_updated.connect(_sync_piece_bar)
+	_sync_piece_bar()
+
+
+func _sync_piece_bar() -> void:
+	for piece in piece_bar.get_child_count():
+		var button: Button = piece_bar.get_child(piece)
+		button.visible = piece < view.positions.size() and view.positions[piece] >= 0
+		button.disabled = view.locked
+		button.set_pressed_no_signal(view.selected == piece)
+		button.icon = view.SELECTED_PENGUINS[piece] if button.button_pressed else view.PENGUINS[piece]
+
+
 func _layout_game() -> void:
 	var menu: CenterContainer = %MainMenu/Center
 	menu.anchor_right = 0.5 if size.x > size.y * 1.2 else 1.0
@@ -242,6 +274,17 @@ func _layout_game() -> void:
 	var controls_height := header_height + stats_height + actions_height + gap * 2 + HUD_TOP_SPACE
 	var width := minf(area.size.x, 640.0)
 	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
+	var bar_height := 0.0
+	var extra_gap := 0.0
+	if piece_bar != null:
+		piece_bar.visible = safe.size.y > safe.size.x
+		view.mobile_portrait = piece_bar.visible
+		if piece_bar.visible:
+			var available := area.size.y - controls_height - gap * 2
+			bar_height = clampf(available - safe.size.x, 56.0, 76.0)
+			side = minf(safe.size.x, available - bar_height)
+			extra_gap = (available - side - bar_height) * 0.32
+			controls_height += bar_height + gap + extra_gap * 2
 	var x := area.get_center().x - width * 0.5
 	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + HUD_TOP_SPACE
 	_place(header, Rect2(x, y, width, header_height))
@@ -251,8 +294,13 @@ func _layout_game() -> void:
 			card_top - flag_size.y + flag_card_overlap)
 	_place(%Flag, Rect2(flag_position, flag_size))
 	_layout_pennant()
-	_place(view, Rect2(area.get_center().x - side * 0.5, y + header_height + stats_height + gap * 2, side, side))
-	_place(actions, Rect2(x, y + header_height + stats_height + side + gap * 3, width, actions_height))
+	var board_top := card_top + stats_height + gap + extra_gap
+	_place(view, Rect2(area.get_center().x - side * 0.5, board_top, side, side))
+	var actions_top := board_top + side + gap + extra_gap
+	if bar_height > 0:
+		_place(piece_bar, Rect2(x, actions_top, width, bar_height))
+		actions_top += bar_height + gap
+	_place(actions, Rect2(x, actions_top, width, actions_height))
 
 
 func _layout_pennant() -> void:

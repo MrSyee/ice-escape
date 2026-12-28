@@ -2,6 +2,7 @@
 extends Control
 
 signal piece_pressed(piece: int)
+signal selection_updated
 signal route_pressed(dir: int)
 signal penguin_landed
 
@@ -103,9 +104,11 @@ var idle_time := 0.0
 var glance := 0.0
 var goal_cell := -1
 var goal_piece := -1
+var mobile_portrait := false
 var selected := -1:
 	set(value):
 		selected = value
+		selection_updated.emit()
 		idle_time = 0.0
 		glance = 0.0
 		choices.clear()
@@ -113,6 +116,7 @@ var selected := -1:
 var locked := false:
 	set(value):
 		locked = value
+		selection_updated.emit()
 		idle_time = 0.0
 		glance = 0.0
 		choices.clear()
@@ -551,6 +555,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 		var t := impact / SETTLE_SECONDS
 		height = 1.0 - 0.20 * cos(t * TAU) * (1.0 - t)
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
+	if mobile_portrait and board != null and board.extent == Vector2i(16, 16):
+		extent *= 1.12
 	var sprite: Texture2D = PENGUINS[piece]
 	if travel.x != 0.0:
 		sprite = SIDE_PENGUINS[piece]
