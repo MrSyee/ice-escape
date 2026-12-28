@@ -115,9 +115,16 @@ func compare_sizes() -> bool:
 			var side: int = 12 + (start - 12 + index * 2) % 6
 			var board = game.view.board
 			check(board.extent == Vector2i(side, side), "Comparison size %d" % side)
+			var dividers := Vector4i.ZERO
 			for i in side:
 				check((board.walls[i * 16 + side - 1] & 2) != 0, "Right edge")
 				check((board.walls[(side - 1) * 16 + i] & 4) != 0, "Bottom edge")
+				if i > 0:
+					dividers.x += int(bool(board.walls[i] & 8))
+					dividers.y += int(bool(board.walls[(side - 1) * 16 + i] & 8))
+					dividers.z += int(bool(board.walls[i * 16] & 1))
+					dividers.w += int(bool(board.walls[i * 16 + side - 1] & 1))
+			check(dividers == Vector4i(2, 2, 2, 2), "Two dividers per edge")
 			check(game.initial_solution == PackedInt32Array([0, 1, 0]), "Same three slides")
 			click_cell(game.view.positions[0])
 			for direction in [0, 1, 0]:
@@ -131,6 +138,41 @@ func compare_sizes() -> bool:
 		check(row.is_visible_in_tree(), "Return to size selector")
 	press("ModeBack")
 	return failures == 0
+
+
+func swipe_button(piece: int, delta: Vector2) -> void:
+	var button: Button = game.piece_bar.get_child(piece)
+	var start := button.get_global_transform_with_canvas() * (button.size * 0.5)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = start if down else start + delta
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		root.push_input(event, true)
+
+
+func check_piece_bar() -> void:
+	root.size = Vector2i(480, 1040)
+	game._create_piece_bar()
+	game._layout_game()
+	press("DeveloperMode")
+	game.get_node("%SizeComparison/Size12").pressed.emit()
+	if not await settled():
+		return
+	await process_frame
+	swipe_button(1, Vector2(4, 2))
+	check(game.view.selected == 1 and game.moves == 0, "Short tap selects without moving")
+	var start: PackedInt32Array = game.view.positions.duplicate()
+	for direction in 4:
+		var destination: int = game.view.board.stop(start, 0, direction)
+		swipe_button(0, game.view.DIRS[direction] * 60)
+		if not await settled():
+			return
+		check(game.moves == 1 and game.view.positions[0] == destination, "Swipe direction %d" % direction)
+		swipe_button(0, game.view.DIRS[direction] * 25)
+		check(game.moves == 1 and not game.view.locked, "Blocked swipe stays put")
+		game._undo_move()
+		check(game.view.positions == start, "Undo swipe")
 
 
 func run() -> void:
@@ -200,6 +242,9 @@ func run() -> void:
 	press("ClassicMode")
 	press("Continue")
 	check(game.view.board == classic_board and game.view.positions == classic_positions, "Classic session restored")
+	press("Menu")
+	press("Leave")
+	await check_piece_bar()
 	print("Original UI: %d rounds cleared, %d moves, %d failures in %.2f s" %
 			[clears, slides, failures, (Time.get_ticks_msec() - begin) / 1000.0])
 	quit(1 if failures else 0)

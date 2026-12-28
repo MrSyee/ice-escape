@@ -146,6 +146,14 @@ static func _comparison_round(side: int, index: int) -> Dictionary:
 	for i in side:
 		board.add_wall(i * Board.SIZE + side - 1, 1)
 		board.add_wall((side - 1) * Board.SIZE + i, 2)
+	# One divider per half-edge, as on a classic board.
+	for x: int in [3, side - 2]:
+		board.add_wall(x, 3)
+		board.add_wall((side - 1) * Board.SIZE + x, 3)
+	for y: int in [3, side - 5]:
+		board.add_wall(y * Board.SIZE, 0)
+	for y: int in [3, side - 3]:
+		board.add_wall(y * Board.SIZE + side - 1, 0)
 	# Each corner stores x, y and the first of two clockwise wall directions.
 	for corner: Vector3i in [
 		Vector3i(2, 4, 3), Vector3i(side - 4, 4, 1), Vector3i(side - 4, 1, 0),

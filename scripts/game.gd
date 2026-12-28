@@ -26,6 +26,7 @@ const PENGUIN_SELECT_SOUNDS := [
 const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
 const NORMAL_SLIDE_SPEED_PRESET := 1
 const HUD_TOP_SPACE := 18.0
+const PIECE_SWIPE_DISTANCE := 16.0
 
 @export_group("Round flag")
 @export var flag_size := Vector2(159, 88)
@@ -89,6 +90,7 @@ var test_gimmick := 0
 var test_center := Vector2i.ZERO
 var seal_history: Array[bool] = []
 var piece_bar: HBoxContainer
+var swipe_start := Vector2.INF
 var use_lake_backdrop := true
 
 
@@ -254,12 +256,32 @@ func _create_piece_bar() -> void:
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.add_theme_constant_override("icon_max_width", 54)
 		button.toggle_mode = true
+		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		button.add_theme_stylebox_override("pressed", hint.get_theme_stylebox("normal"))
 		button.add_theme_stylebox_override("hover_pressed", hint.get_theme_stylebox("normal"))
 		button.pressed.connect(_select.bind(piece))
+		button.gui_input.connect(_piece_swipe.bind(piece))
 		piece_bar.add_child(button)
 	view.selection_updated.connect(_sync_piece_bar)
 	_sync_piece_bar()
+
+
+func _piece_swipe(event: InputEvent, piece: int) -> void:
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if event.pressed:
+		swipe_start = event.position if not view.locked and overlay == null else Vector2.INF
+		return
+	var delta: Vector2 = event.position - swipe_start
+	swipe_start = Vector2.INF
+	if event.canceled or not delta.is_finite() or view.selected != piece:
+		return
+	if maxf(absf(delta.x), absf(delta.y)) < PIECE_SWIPE_DISTANCE:
+		return
+	if absf(delta.x) > absf(delta.y):
+		_move(1 if delta.x > 0 else 3)
+	else:
+		_move(2 if delta.y > 0 else 0)
 
 
 func _sync_piece_bar() -> void:
