@@ -22,7 +22,8 @@ const RULES := [
 	"빨간 펭귄을 눈 터널로 보내세요.\n두 펭귄을 자유롭게 움직여 보세요.",
 	"이제 모험을 떠날 준비가 됐어요!",
 ]
-const BUTTONS := ["해 볼게요!", "알겠어요!", "같이 해 볼게요!", "출발!", "개발자 모드로"]
+const BUTTONS := ["해 볼게요!", "알겠어요!", "같이 해 볼게요!", "출발!"]
+var finish_label := "메인 메뉴로"
 
 @onready var ice: View = $Ice
 @onready var sample: View = %Sample
@@ -85,26 +86,9 @@ func fit_area(bounds: Rect2) -> void:
 
 
 func _land() -> void:
-	var red := TextureRect.new()
-	red.texture = View.PENGUINS[0]
-	red.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	red.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ice.add_child(red)
-	var fall := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fall.tween_method(func(t: float):
-		var rect := ice._board_rect()
-		var side := rect.size.x / 6
-		red.size = Vector2.ONE * side
-		red.position = rect.position + Vector2(side, 4 * side) - Vector2.DOWN * size.y * (1.0 - t)
-	, 0.0, 1.0, 0.6)
-	await fall.finished
-	red.queue_free()
 	ice.positions = PackedInt32Array([START])
-	ice.bounce_piece(0)
-	ice.dust_left = Vector2(1, 5)
-	ice.dust_right = Vector2(2, 5)
-	create_tween().tween_method(ice._set_dust_time, 0.0, View.LANDING_DUST_SECONDS, View.LANDING_DUST_SECONDS)
-	await get_tree().create_timer(0.85).timeout
+	await ice.drop_penguins(0.6)
+	await get_tree().create_timer(0.65).timeout
 	_explain()
 
 
@@ -117,7 +101,7 @@ func _explain() -> void:
 	%Step.text = "빙판 첫걸음   %d / %d" % [lesson + 1, Lesson.DONE] if lesson != Lesson.DONE else "빙판 첫걸음"
 	%Heading.text = TITLES[lesson]
 	%Explanation.text = RULES[lesson]
-	%Confirm.text = BUTTONS[lesson]
+	%Confirm.text = finish_label if lesson == Lesson.DONE else BUTTONS[lesson]
 	%Confirm.grab_focus()
 	$Skip.visible = lesson != Lesson.DONE
 	%Example.visible = lesson != Lesson.DONE

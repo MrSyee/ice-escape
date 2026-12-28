@@ -318,6 +318,12 @@ func check_reset() -> void:
 func check_release_menu() -> void:
 	var save := "user://release-test-%d.cfg" % Time.get_ticks_usec()
 	for attempt in 3:
+		if attempt == 2:
+			# Simulate a village save created before tutorials existed.
+			var legacy := ConfigFile.new()
+			assert(legacy.load(save) == OK)
+			legacy.erase_section_key("home", "tutorial_seen")
+			assert(legacy.save(save) == OK)
 		var main = load("res://scenes/game.tscn").instantiate()
 		main.dev_build = false
 		main.progress_path = save
@@ -331,7 +337,18 @@ func check_release_menu() -> void:
 			assert(main.get_node("%AdventureMode").is_visible_in_tree() and current_scene == main)
 		main.get_node("%ClassicMode").pressed.emit()
 		main.get_node("%ModeBack").pressed.emit()
+		var replay = main.get_node("%ReplayTutorial")
+		assert(replay.is_visible_in_tree() == (attempt > 0))
+		if attempt == 1:
+			var before := FileAccess.get_file_as_bytes(save)
+			replay.pressed.emit()
+			assert(main.tutorial.finish_label == "메인 메뉴로")
+			main.tutorial.get_node("Skip").pressed.emit()
+			assert(replay.is_visible_in_tree() and FileAccess.get_file_as_bytes(save) == before)
 		main.get_node("%AdventureMode").pressed.emit()
+		if attempt == 0:
+			assert(main.tutorial.finish_label == "모험 시작")
+			main.tutorial.get_node("Skip").pressed.emit()
 		if attempt == 2:
 			assert(main.get_node("%AdventureButton").is_visible_in_tree())
 			assert(main.get_node("%VillageButton").is_visible_in_tree())
@@ -349,6 +366,11 @@ func check_release_menu() -> void:
 		await scene_changed
 		game = current_scene
 		assert(game.stage == 0 and game.part == attempt and not game.visited)
+		assert(game.view.locked and game.view.drop_progress < 1.0)
+		while game.view.drop_progress < 1.0:
+			assert(game.view.landing_time < 0.0)
+			await process_frame
+		assert(game.view.landing_time >= 0.0 and game.view.locked)
 		await solve_part()
 		if attempt == 0:
 			game._return_to_menu()
@@ -357,6 +379,7 @@ func check_release_menu() -> void:
 		else:
 			while game.part + 1 < game._part_count():
 				game.next_round.pressed.emit()
+				assert(game.view.landing_time >= 0.0 and game.view.locked)
 				await solve_part()
 			assert(game.next_round.text == "내 마을로" and not game.visited)
 			game.next_round.pressed.emit()

@@ -72,6 +72,9 @@ var progress_path := "user://adventure-demo.cfg"
 var overlay: Control
 var options_opener: Control
 var map_modes: Control
+enum TutorialMode { INTRO, REPLAY, DEMO }
+var tutorial_mode := TutorialMode.DEMO
+var tutorial_seen := false
 var tutorial: Control
 var movement_demo: Control
 var original := false
@@ -99,6 +102,16 @@ func _ready() -> void:
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
 	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
 	%AdventureMode.pressed.connect(_start_adventure)
+	var progress := ConfigFile.new()
+	if progress.load(progress_path) == OK:
+		var village := preload("res://scripts/snow_village.gd").NAME
+		# Players with progress from earlier releases can replay without interrupting their next stage.
+		tutorial_seen = (progress.get_value("home", "tutorial_seen", false)
+				or progress.get_value("home", "visited", false)
+				or not progress.get_value(village, "story_runs", {}).is_empty()
+				or not progress.get_value(village, "stars", []).is_empty())
+	%ReplayTutorial.visible = tutorial_seen
+	%ReplayTutorial.pressed.connect(_open_tutorial.bind(TutorialMode.REPLAY))
 	%DevModes.visible = dev_build
 	%DeveloperMode.visible = dev_build
 	if dev_build:
@@ -268,6 +281,7 @@ func _show_classic_menu(open: bool) -> void:
 	%CourseSize.hide()
 	%PlayCourse.hide()
 	%AdventureMode.visible = not open
+	%ReplayTutorial.visible = tutorial_seen and not open
 	%DevModes.visible = dev_build and not open
 	%ClassicRules.visible = open
 	%ClassicMode.visible = not open
@@ -306,6 +320,9 @@ func _show_fever_menu() -> void:
 
 
 func _start_adventure() -> void:
+	if not tutorial_seen:
+		_open_tutorial(TutorialMode.INTRO)
+		return
 	var config := ConfigFile.new()
 	if config.load(progress_path) != OK or not config.get_value("home", "visited", false):
 		_open_adventure(false, true)
@@ -460,11 +477,15 @@ func _open_opening_demo() -> void:
 		%OpeningDemoButton.grab_focus())
 
 
-func _open_tutorial() -> void:
-	if not dev_build or is_instance_valid(tutorial):
+func _open_tutorial(mode := TutorialMode.DEMO) -> void:
+	if is_instance_valid(tutorial) or (mode == TutorialMode.DEMO and not dev_build):
+		return
+	if mode == TutorialMode.REPLAY and not tutorial_seen:
 		return
 	%MainMenu.hide()
+	tutorial_mode = mode
 	tutorial = load("res://scenes/tutorial.tscn").instantiate()
+	tutorial.finish_label = ["모험 시작", "메인 메뉴로", "개발자 모드로"][mode]
 	add_child(tutorial)
 	_connect_button_sounds(tutorial)
 	tutorial.closed.connect(_close_tutorial)
@@ -477,8 +498,22 @@ func _close_tutorial() -> void:
 	tutorial.hide()
 	tutorial.queue_free()
 	tutorial = null
+	if tutorial_mode == TutorialMode.INTRO:
+		tutorial_seen = true
+		var progress := ConfigFile.new()
+		var error := progress.load(progress_path)
+		if error == OK or error == ERR_FILE_NOT_FOUND:
+			progress.set_value("home", "tutorial_seen", true)
+			error = progress.save(progress_path)
+		if error != OK:
+			push_error("튜토리얼 기록을 저장할 수 없어요.")
+		_open_adventure(false, true)
+		return
 	%MainMenu.show()
-	%TutorialButton.grab_focus()
+	if tutorial_mode == TutorialMode.REPLAY:
+		%ReplayTutorial.grab_focus()
+	else:
+		%TutorialButton.grab_focus()
 
 
 func _open_movement_demo() -> void:
@@ -909,7 +944,7 @@ func _process(_delta: float) -> void:
 			_open_round(result)
 
 
-func _open_round(result: Dictionary) -> void:
+func _open_round(result: Dictionary, adventure_part := false) -> void:
 	original_tier = result.get("tier", 0)
 	var puzzle: Dictionary = result.puzzle
 	if puzzle.is_empty():
@@ -956,11 +991,14 @@ func _open_round(result: Dictionary) -> void:
 	moves = 0
 	_refresh_round_hud()
 	view.queue_redraw()
-	if changed_board or result.new:
+	if changed_board or result.new or adventure_part:
 		view.locked = true
 		restart.disabled = true
 		hint.disabled = true
-		await view.drop_board()
+		if changed_board or result.new:
+			await view.drop_board()
+		if adventure_part or (not original and not testing_map):
+			await view.drop_penguins()
 	else:
 		var ticket: Control = %Stats
 		var transition := create_tween().set_parallel()

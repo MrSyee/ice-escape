@@ -190,7 +190,7 @@ func _play_part(entering := false) -> void:
 		view.goal_icon = World.ICONS[mission]
 		view.carriers = World.rescues(stage, part).carriers
 	view.selected = round_data.puzzle.goal_piece
-	_open_round(round_data)
+	_open_round(round_data, true)
 
 
 func _refresh_round_hud() -> void:

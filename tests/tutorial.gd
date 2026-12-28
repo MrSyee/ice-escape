@@ -34,20 +34,20 @@ func run() -> void:
 	game.get_node("%Opening").in_menu = true
 	game._open_main_menu()
 	await create_timer(0.4).timeout
-	if not game.dev_build:
-		game._open_tutorial()
-		assert(game.tutorial == null and not game.get_node("%TutorialButton").is_visible_in_tree())
-		print("Release tutorial hidden")
-		quit()
-		return
-	press(game.get_node("%DeveloperMode"))
-	await create_timer(0.4).timeout
-	var entry = game.get_node("%TutorialButton")
-	press(entry)
-	await process_frame
-	press(game.tutorial.get_node("Skip"))
-	await process_frame
-	assert(game.tutorial == null and entry.is_visible_in_tree())
+	var entry: Control
+	if game.dev_build:
+		press(game.get_node("%DeveloperMode"))
+		await create_timer(0.4).timeout
+		entry = game.get_node("%TutorialButton")
+		press(entry)
+		await process_frame
+		press(game.tutorial.get_node("Skip"))
+		await process_frame
+		assert(game.tutorial == null and entry.is_visible_in_tree())
+	else:
+		current_scene = game
+		assert(not game.get_node("%ReplayTutorial").is_visible_in_tree())
+		entry = game.get_node("%AdventureMode")
 	press(entry)
 	tutorial = game.tutorial
 	await create_timer(1.7).timeout
@@ -113,9 +113,19 @@ func run() -> void:
 		assert(tutorial.ice.positions[0] == target)
 	await create_timer(0.8).timeout
 	assert(tutorial.lesson == 4)
-	press(tutorial.get_node("%Confirm"))
-	await process_frame
-	assert(game.tutorial == null and entry.is_visible_in_tree())
-	assert(not FileAccess.file_exists(game.progress_path))
+	var save: String = game.progress_path
+	if game.dev_build:
+		press(tutorial.get_node("%Confirm"))
+		await process_frame
+		assert(game.tutorial == null and entry.is_visible_in_tree())
+		assert(not FileAccess.file_exists(save))
+	else:
+		assert(tutorial.get_node("%Confirm").text == "모험 시작")
+		press(tutorial.get_node("%Confirm"))
+		await scene_changed
+		assert(current_scene.stage == 0 and current_scene.part == 0)
+		var config := ConfigFile.new()
+		assert(config.load(save) == OK and config.get_value("home", "tutorial_seen"))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
 	print("Tutorial touch flow passed")
 	quit()

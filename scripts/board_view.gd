@@ -58,6 +58,8 @@ const SIDE_PENGUINS := [
 
 const LANDING_DUST_SECONDS := 0.5
 const LANDING_DUST := preload("res://assets/vfx/ice-landing.png")
+const LANDING_INTERVAL := 0.065
+const SETTLE_SECONDS := 0.20
 const DROP_SECONDS := 0.58
 const CONTACT := 0.52
 const DIAGONAL_DELAY := 0.40
@@ -117,6 +119,8 @@ var locked := false:
 
 var ice_tint := Color("#dcf3ff", 0.25)
 var ice_frost: ImageTexture
+var landing_time := -1.0
+var fall_seconds := 0.4
 var drop_progress := 1.0
 var drop_diagonals := 30.0
 var dust_time := -1.0
@@ -322,9 +326,13 @@ func _draw() -> void:
 			_draw_direction(_cell_center(_first_step(dir, routes[dir]), s), dir, s)
 	var pieces := PackedInt32Array(PREVIEW_POS) if preview else positions
 	for piece in pieces.size():
-		if pieces[piece] < 0:
+		if pieces[piece] < 0 or drop_progress < 1.0:
 			continue
 		var p := _cell_center(pieces[piece], s)
+		var impact := landing_time - piece * LANDING_INTERVAL - fall_seconds
+		if landing_time >= 0.0:
+			var fall := clampf(1.0 + impact / fall_seconds, 0.0, 1.0)
+			p.y -= (p.y + rect.position.y + global_position.y + s) * (1.0 - fall * fall)
 		var travel := Vector2.ZERO
 		if piece == moving_piece:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
@@ -353,7 +361,11 @@ func _draw() -> void:
 			piece_size *= 1.0 - smoothstep(0.42, 1.0, clear_progress)
 		if piece_size < 0.1:
 			continue
-		_draw_piece(rect.position, p, piece_size, piece, travel)
+		_draw_piece(rect.position, p, piece_size, piece, travel, impact)
+		if impact >= 0.0:
+			var feet := p + Vector2.DOWN * s * 0.46
+			_draw_dust(impact * LANDING_DUST_SECONDS / SETTLE_SECONDS, feet - Vector2.RIGHT * s * 0.42,
+					feet + Vector2.RIGHT * s * 0.42, Vector2(s * 1.25, s * 0.62))
 		var pickup := finishing and goal_icon == CHICK
 		if pickup or carriers.has(piece):
 			var offset := Vector2(0.30, -0.40) if travel.is_zero_approx() else Vector2(-travel.x * 0.14, -0.28)
@@ -367,16 +379,21 @@ func _draw() -> void:
 	if clear_progress >= 0.0 and goal_cell >= 0 and not rainbow_edges.is_empty():
 		_draw_rainbow_burst(_cell_center(goal_cell, s), s)
 	if dust_time >= 0.0 and dust_time < LANDING_DUST_SECONDS:
-		var frame := mini(int(dust_time * 12.0), 6)
-		var source := Rect2(Vector2(frame % 2, frame / 2) * Vector2(384, 96), Vector2(384, 96))
 		var wing_size := Vector2(minf(rect.size.x * 0.48, s * 5.5), minf(s * 1.68, rect.size.y * 0.192))
-		var half_frame := Rect2(source.position, Vector2(192, 96))
-		var lift := Vector2(0, wing_size.y * 76.0 / 96.0)
-		draw_texture_rect_region(LANDING_DUST, Rect2(dust_left * s - Vector2(wing_size.x * 0.12, 0) - lift, wing_size), half_frame)
-		half_frame.position.x += 192
-		draw_texture_rect_region(LANDING_DUST, Rect2(dust_right * s - lift - Vector2(wing_size.x * 0.88, 0), wing_size), half_frame)
+		_draw_dust(dust_time, dust_left * s, dust_right * s, wing_size)
 	if not choices.is_empty():
 		_draw_choices(rect.size)
+
+
+func _draw_dust(time: float, left: Vector2, right: Vector2, wing_size: Vector2) -> void:
+	if time >= LANDING_DUST_SECONDS:
+		return
+	var frame := int(time * 12.0)
+	var half_frame := Rect2(Vector2(frame % 2, frame / 2) * Vector2(384, 96), Vector2(192, 96))
+	var lift := Vector2(0, wing_size.y * 76.0 / 96.0)
+	draw_texture_rect_region(LANDING_DUST, Rect2(left - Vector2(wing_size.x * 0.12, 0) - lift, wing_size), half_frame)
+	half_frame.position.x += 192
+	draw_texture_rect_region(LANDING_DUST, Rect2(right - lift - Vector2(wing_size.x * 0.88, 0), wing_size), half_frame)
 
 
 func _draw_ridge(origin: Vector2, center: Vector2, angle: float, extent: Vector2, tint: Color, texture: Texture2D = ICE_RIDGE) -> void:
@@ -517,7 +534,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel: Vector2) -> void:
+func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel: Vector2, impact: float) -> void:
 	var coat: Color = COLORS[piece]
 	draw_set_transform(board_origin + p + Vector2(0.055, 0.38) * s, 0.0, Vector2(1.0, 0.32))
 	draw_circle(Vector2.ZERO, s * 0.38, Color("#24495e42"), true, -1.0, true)
@@ -527,6 +544,9 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 	if is_selected:
 		draw_arc(p, s * 0.47, 0, TAU, 32, coat, s * 0.055, true)
 	var height := bounce_scale if piece == bouncing_piece else 1.0
+	if impact >= 0.0 and impact < SETTLE_SECONDS:
+		var t := impact / SETTLE_SECONDS
+		height = 1.0 - 0.20 * cos(t * TAU) * (1.0 - t)
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
 	var sprite: Texture2D = PENGUINS[piece]
 	if travel.x != 0.0:
@@ -790,6 +810,21 @@ func _gui_input(event: InputEvent) -> void:
 			route_pressed.emit(dir)
 		queue_redraw()
 	accept_event()
+
+
+func drop_penguins(duration := 0.4) -> void:
+	fall_seconds = duration
+	landing_time = 0.0
+	queue_redraw()
+	var total := duration + (positions.size() - 1) * LANDING_INTERVAL + SETTLE_SECONDS
+	var tween := create_tween()
+	tween.tween_method(func(time: float):
+		landing_time = time
+		queue_redraw()
+	, 0.0, total, total)
+	await tween.finished
+	landing_time = -1.0
+	queue_redraw()
 
 
 func drop_board() -> void:

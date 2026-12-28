@@ -177,6 +177,11 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="Board" type="Control" parent="Layout"]
+unique_name_in_owner = true
+mouse_default_cursor_shape = 2
+script = ExtResource("board")
+
 [node name="Flag" type="Control" parent="Layout"]
 unique_name_in_owner = true
 mouse_filter = 2
@@ -283,11 +288,6 @@ theme_override_font_sizes/font_size = 17
 horizontal_alignment = 0
 text = "회"
 
-[node name="Board" type="Control" parent="Layout"]
-unique_name_in_owner = true
-mouse_default_cursor_shape = 2
-script = ExtResource("board")
-
 [node name="MapLoading" type="CenterContainer" parent="Layout/Board"]
 unique_name_in_owner = true
 visible = false
@@ -391,6 +391,13 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "클래식 모드"
+
+[node name="ReplayTutorial" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "튜토리얼"
 
 [node name="DevModes" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
