@@ -83,6 +83,9 @@ func run() -> void:
 		assert(card.end.y <= game.size.y)
 		var lake: Sprite2D = game.get_node("%Opening/Lake")
 		var ice: Sprite2D = lake.get_node("Reflections")
+		var pixels := lake.texture.get_size()
+		var cover := maxf(game.size.x / pixels.x, game.size.y / pixels.y)
+		assert(lake.scale.is_equal_approx(Vector2.ONE * cover) and ice.scale == Vector2.ONE)
 		var horizon := lake.to_global(lake.texture.get_size() * 0.5).y
 		assert(ice.visible and (ice.global_transform * ice.get_rect()).end.y >= game.size.y - 0.5)
 		for bird: Sprite2D in game.get_node("%Opening/Illustration").get_children():

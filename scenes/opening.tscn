@@ -20,11 +20,10 @@ texture_filter = 4
 
 [node name="Reflections" type="Sprite2D" parent="Lake"]
 visible = false
-position = Vector2(0, 655)
+position = Vector2(0, 1024)
 texture = ExtResource("tunnel")
 centered = false
-region_enabled = true
-region_rect = Rect2(0, 655, 1535, 369)
+flip_v = true
 
 [node name="Illustration" parent="." instance=ExtResource("art")]
 texture_filter = 4
