@@ -103,6 +103,36 @@ func play_course(course: int, size_index: int, count: int) -> bool:
 	return failures == 0
 
 
+func compare_sizes() -> bool:
+	press("DeveloperMode")
+	var row: Control = game.get_node("%SizeComparison")
+	check(row.is_visible_in_tree(), "Developer size selector")
+	for start in [12, 14, 16]:
+		row.get_node("Size%d" % start).pressed.emit()
+		for index in 3:
+			if not await settled():
+				return false
+			var side: int = 12 + (start - 12 + index * 2) % 6
+			var board = game.view.board
+			check(board.extent == Vector2i(side, side), "Comparison size %d" % side)
+			for i in side:
+				check((board.walls[i * 16 + side - 1] & 2) != 0, "Right edge")
+				check((board.walls[(side - 1) * 16 + i] & 4) != 0, "Bottom edge")
+			check(game.initial_solution == PackedInt32Array([0, 1, 0]), "Same three slides")
+			click_cell(game.view.positions[0])
+			for direction in [0, 1, 0]:
+				click_cell(board.stop(game.view.positions, 0, direction))
+				if not await settled():
+					return false
+			check(game.clear_result.visible, "Comparison cleared")
+			if not game.clear_result.visible:
+				return false
+			press("NextRound")
+		check(row.is_visible_in_tree(), "Return to size selector")
+	press("ModeBack")
+	return failures == 0
+
+
 func run() -> void:
 	var begin := Time.get_ticks_msec()
 	var reserve_dir := DirAccess.create_temp("ice-test")
@@ -141,6 +171,9 @@ func run() -> void:
 	var classic_positions: PackedInt32Array = game.view.positions.duplicate()
 	press("Menu")
 	press("Leave")
+	if not await compare_sizes():
+		quit(1)
+		return
 	if not await play_course(0, 0, 8) or not await play_course(1, 0, BASIC_ROUNDS):
 		quit(1)
 		return

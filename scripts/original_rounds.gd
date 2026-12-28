@@ -30,11 +30,15 @@ const PICKS := [
 	Vector3i(24, 9, 2), Vector3i(20, 16, 2), Vector3i(0, 15, 2),
 	Vector3i(Rank.CLASSIC, 16, 0),
 ]
+const SIZE_COMPARISON := -1
+const COMPARISON_SIZES := [12, 14, 16]
 const FIRST_TIER_COURSE := 100
 const SPANS := [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
 
 
 static func course_length(course: int, span: int) -> int:
+	if course == SIZE_COMPARISON:
+		return COMPARISON_SIZES.size()
 	if course >= FIRST_TIER_COURSE:
 		Rank.load_index()
 		return Rank.pools[course - FIRST_TIER_COURSE].size()
@@ -49,6 +53,9 @@ static func course_length(course: int, span: int) -> int:
 
 
 static func course_round(course: int, span: int, index: int) -> Dictionary:
+	if course == SIZE_COMPARISON:
+		var start := COMPARISON_SIZES.find(span)
+		return _comparison_round(COMPARISON_SIZES[(start + index) % COMPARISON_SIZES.size()], index)
 	Rank.load_index()
 	var first_wall_course := 2 + Atlas.SHAPES.size()
 	if course >= first_wall_course and course < FIRST_TIER_COURSE:
@@ -129,3 +136,33 @@ static func build_shape(entry: Dictionary, first := true) -> Dictionary:
 	puzzle.goal_cell = goal
 	puzzle.goal_piece = entry.piece
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": first}
+
+
+# Keep the same three slides at each size. Cell IDs always use a 16-column stride.
+static func _comparison_round(side: int, index: int) -> Dictionary:
+	var mid := side >> 1
+	var board := Board.new([], Rect2i(mid - 1, mid - 1, 2, 2))
+	board.extent = Vector2i(side, side)
+	for i in side:
+		board.add_wall(i * Board.SIZE + side - 1, 1)
+		board.add_wall((side - 1) * Board.SIZE + i, 2)
+	# Each corner stores x, y and the first of two clockwise wall directions.
+	for corner: Vector3i in [
+		Vector3i(2, 4, 3), Vector3i(side - 4, 4, 1), Vector3i(side - 4, 1, 0),
+		Vector3i(1, 1, 2), Vector3i(mid - 1, 2, 0), Vector3i(side - 2, 3, 2),
+		Vector3i(4, mid + 1, 1), Vector3i(1, side - 4, 2), Vector3i(mid, side - 2, 3),
+		Vector3i(side - 3, side - 3, 0), Vector3i(side - 2, mid, 1),
+	]:
+		var cell := corner.y * Board.SIZE + corner.x
+		board.add_wall(cell, corner.z)
+		board.add_wall(cell, (corner.z + 1) % 4)
+	var positions := PackedInt32Array([
+		(side - 3) * Board.SIZE + 2, 2 * Board.SIZE + 3, mid * Board.SIZE + side - 3,
+		(side - 2) * Board.SIZE + mid + 2, Board.SIZE + side - 2,
+	])
+	var goal := Board.SIZE + side - 4
+	board.targets[goal] = 0
+	var puzzle := Solver.new().solve(board, positions, goal, 0)
+	puzzle.goal_cell = goal
+	puzzle.goal_piece = 0
+	return {"board": board, "positions": positions, "puzzle": puzzle, "new": index == 0}

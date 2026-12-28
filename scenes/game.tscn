@@ -547,6 +547,29 @@ custom_minimum_size = Vector2(0, 48)
 theme_override_colors/font_color = Color(0.66, 0.21, 0.14, 1)
 text = "기록 지우고 처음부터"
 
+[node name="SizeComparison" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="MainMenu/Center/Card/Buttons/SizeComparison"]
+text = "크기 비교"
+
+[node name="Size12" type="Button" parent="MainMenu/Center/Card/Buttons/SizeComparison" groups=["menu_enter"]]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "12×12"
+
+[node name="Size14" type="Button" parent="MainMenu/Center/Card/Buttons/SizeComparison" groups=["menu_enter"]]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "14×14"
+
+[node name="Size16" type="Button" parent="MainMenu/Center/Card/Buttons/SizeComparison" groups=["menu_enter"]]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "16×16"
+
 [node name="MapTest" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
 unique_name_in_owner = true
 visible = false

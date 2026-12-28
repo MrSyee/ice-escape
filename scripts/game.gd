@@ -210,6 +210,8 @@ func _setup_dev_modes() -> void:
 	for size_option: Vector2i in Generator.CENTERS:
 		%TestCenter.add_item("%d × %d" % [size_option.x, size_option.y])
 	%TestGimmick.item_selected.connect(_test_help)
+	for span: int in OriginalRounds.COMPARISON_SIZES:
+		%SizeComparison.get_node("Size%d" % span).pressed.connect(_start_original.bind(span))
 	%MapTest.pressed.connect(_show_map_test)
 	%TestPlay.pressed.connect(_start_map_test)
 	%CancelMap.pressed.connect(_cancel_map_test)
@@ -355,6 +357,7 @@ func _show_classic_menu(open: bool) -> void:
 	%ClassicMode.visible = not open
 	%MainOptions.visible = not open
 	%DeveloperMode.visible = dev_build and not open
+	%SizeComparison.hide()
 	%MapTest.hide()
 	%TestOptions.hide()
 	%Lessons.hide()
@@ -418,6 +421,7 @@ func _show_developer_menu() -> void:
 	%ClassicRules.hide()
 	%Continue.hide()
 	%Start.hide()
+	%SizeComparison.show()
 	%MapTest.show()
 	%Lessons.show()
 	%OpeningLinks.show()
@@ -688,12 +692,12 @@ func _save_classic() -> void:
 		}
 
 
-func _start_original() -> void:
+func _start_original(compare_span := 0) -> void:
 	if worker.is_started():
 		return
 	_save_classic()
-	course_index = %Course.get_selected_id()
-	course_span = %CourseSize.get_selected_id()
+	course_index = OriginalRounds.SIZE_COMPARISON if compare_span else %Course.get_selected_id()
+	course_span = compare_span if compare_span else %CourseSize.get_selected_id()
 	original = true
 	view.show_goal_candidates = true
 	board_number = 0
@@ -792,12 +796,15 @@ func _close_overlay() -> void:
 
 func _return_to_menu() -> void:
 	_close_overlay()
+	var comparing := original and course_index == OriginalRounds.SIZE_COMPARISON
 	var was_test := testing_map
 	if original or testing_map:
 		_restore_classic()
 	%Layout.hide()
 	%MainMenu.show()
-	if was_test:
+	if comparing:
+		_show_developer_menu()
+	elif was_test:
 		_show_map_test()
 	else:
 		_show_classic_menu(false)
@@ -1113,7 +1120,9 @@ func _show_start_cue() -> void:
 func _refresh_round_hud() -> void:
 	%Round.text = "%d / %d" % [round_number, OriginalRounds.course_length(course_index, course_span) if original else 5]
 	%Goal.text = "%d단계 목표" % original_tier if original and original_tier > 0 else "이번 출구"
-	if not original:
+	if original and course_index == OriginalRounds.SIZE_COMPARISON:
+		%Goal.text = "%d × %d" % [view.board.extent.x, view.board.extent.y]
+	elif not original:
 		var tier := int(classic_rules) if testing_map else (1 if view.board.mirrors.is_empty() else 2)
 		%Goal.text = "%d단계" % (3 if view.board.hard else tier)
 	%Moves.text = str(moves)

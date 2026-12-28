@@ -237,7 +237,7 @@ func _draw() -> void:
 	var island: Rect2i = Rect2i(7, 7, 2, 2) if preview else board.island
 	var mirrors: Dictionary = PREVIEW_MIRRORS if preview else board.mirrors
 	for cell in 256:
-		if fixed and not board.fixed_cells.has(cell):
+		if cell % 16 >= extent.x or cell >> 4 >= extent.y or (fixed and not board.fixed_cells.has(cell)):
 			continue
 		var p := _cell_center(cell, s)
 		var face := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
@@ -272,7 +272,7 @@ func _draw() -> void:
 		for dir in routes:
 			_draw_route(routes[dir], s)
 	for cell in 256:
-		if fixed and not board.fixed_cells.has(cell):
+		if cell % 16 >= extent.x or cell >> 4 >= extent.y or (fixed and not board.fixed_cells.has(cell)):
 			continue
 		var p := _cell_center(cell, s)
 		if cell in mirrors:
@@ -555,7 +555,7 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 		var t := impact / SETTLE_SECONDS
 		height = 1.0 - 0.20 * cos(t * TAU) * (1.0 - t)
 	var extent := Vector2(s * 0.89, s * 0.94 * height)
-	if mobile_portrait and board != null and board.extent == Vector2i(16, 16):
+	if mobile_portrait and board != null and (board.fixed_cells.is_empty() or board.extent == Vector2i(16, 16)):
 		extent *= 1.12
 	var sprite: Texture2D = PENGUINS[piece]
 	if travel.x != 0.0:
