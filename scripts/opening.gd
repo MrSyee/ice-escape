@@ -24,6 +24,9 @@ const SLIDE_TIME := 1.35
 @onready var lake: Sprite2D = $Lake
 @onready var art: Node2D = $Illustration
 @onready var heading: VBoxContainer = $Heading
+var can_skip := false
+var gather: Tween
+var entrance_duration: float
 var slide_time := 0.0
 var settled := false
 var burst := 0.0
@@ -42,17 +45,28 @@ func _ready() -> void:
 	_layout()
 
 	var slide_duration := ORIGINAL_SLIDE_TIME if original_motion else SLIDE_TIME
-	var duration := slide_duration + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
+	entrance_duration = slide_duration + (ARRIVAL_ORDER.size() - 1) * LAUNCH_INTERVAL
 	if in_menu:
-		_slide(duration)
-		settled = true
-		menu_blend = 1.0
-		$MenuTint.modulate.a = 0.12
-		heading.hide()
+		_set_menu_pose()
 		return
-	var gather := create_tween()
-	gather.tween_method(_slide, 0.0, duration, duration)
+	gather = create_tween()
+	gather.tween_method(_slide, 0.0, entrance_duration, entrance_duration)
 	gather.tween_callback(_reveal)
+
+
+func _set_menu_pose() -> void:
+	_slide(entrance_duration)
+	settled = true
+	menu_blend = 1.0
+	_position_art()
+	$MenuTint.modulate.a = 0.12
+	heading.hide()
+
+
+func _dismiss() -> void:
+	in_menu = true
+	heading.hide()
+	dismissed.emit()
 
 
 func _layout() -> void:
@@ -158,14 +172,19 @@ func consume_input(event: InputEvent) -> bool:
 		return false
 	var button := event is InputEventKey or event is InputEventMouseButton \
 		or event is InputEventScreenTouch or event is InputEventJoypadButton
-	if waiting and button and event.is_pressed() and not event.is_echo():
+	if not button or not event.is_pressed() or event.is_echo():
+		return true
+	if can_skip and not settled and (event is InputEventScreenTouch \
+			or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)):
+		gather.kill()
+		_set_menu_pose()
+		# Consume the emulated mouse press before exposing the menu buttons.
+		_dismiss.call_deferred()
+	elif waiting:
 		waiting = false
 		var fade := create_tween().set_parallel(true)
 		fade.tween_property(self, "menu_blend", 1.0, 0.32)
 		fade.tween_property($MenuTint, "modulate:a", 0.12, 0.32)
 		fade.tween_property(heading, "modulate:a", 0.0, 0.20)
-		fade.chain().tween_callback(func() -> void:
-			in_menu = true
-			heading.hide()
-			dismissed.emit())
+		fade.chain().tween_callback(_dismiss)
 	return true

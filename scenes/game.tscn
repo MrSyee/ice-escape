@@ -628,12 +628,21 @@ custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "이동 데모"
 
-[node name="OpeningDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons" groups=["menu_enter"]]
+[node name="OpeningLinks" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false
+theme_override_constants/separation = 10
+
+[node name="OpeningDemoButton" type="Button" parent="MainMenu/Center/Card/Buttons/OpeningLinks" groups=["menu_enter"]]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 size_flags_horizontal = 3
 text = "오프닝 비교 데모"
+
+[node name="ResetOpening" type="Button" parent="MainMenu/Center/Card/Buttons/OpeningLinks"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "오프닝 초기화"
 
 [node name="RushLinks" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true

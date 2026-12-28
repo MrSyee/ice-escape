@@ -23,7 +23,6 @@ const PENGUIN_SELECT_SOUNDS := [
 	preload("res://assets/audio/penguin-yellow-select.wav"),
 	preload("res://assets/audio/penguin-black-select.wav"),
 ]
-const SETTINGS_PATH := "user://options.cfg"
 const SLIDE_SPEEDS := [0.3, 0.6, 1.0]
 const NORMAL_SLIDE_SPEED_PRESET := 1
 const HUD_TOP_SPACE := 18.0
@@ -66,6 +65,7 @@ var used_targets := PackedInt32Array()
 var played_minima := PackedInt32Array()
 var goal_preview := {}
 var start_positions := PackedInt32Array()
+var settings_path := "user://options.cfg"
 var settings := ConfigFile.new()
 var dev_build := OS.has_feature("dev") or (
 	OS.has_feature("editor") and not OS.get_cmdline_user_args().has("--release-preview"))
@@ -136,7 +136,9 @@ func _ready() -> void:
 	%SlideSpeed.item_selected.connect(_set_slide_speed)
 	%SfxVolume.value_changed.connect(_set_volume.bind("SFX", %SfxValue))
 	%MusicVolume.value_changed.connect(_set_volume.bind("Music", %MusicValue))
-	settings.load(SETTINGS_PATH)
+	settings.load(settings_path)
+	%Opening.can_skip = settings.get_value("opening", "seen", false)
+	%ResetOpening.disabled = not %Opening.can_skip
 	var tuning: Variant = settings.get_value("motion", "tuning", view.DEFAULT_MOTION_TUNING)
 	if tuning is Vector4:
 		view.motion_tuning = tuning
@@ -157,9 +159,24 @@ func _ready() -> void:
 		_sync_menu_music()
 	resized.connect(_layout_game)
 	_layout_game()
-	%Opening.title_revealed.connect(_play_sound.bind(CLEAR))
+	%Opening.title_revealed.connect(_on_title_revealed)
 	%Opening.dismissed.connect(_open_main_menu)
 	_prepare_hard_reserve()
+
+
+func _on_title_revealed() -> void:
+	_play_sound(CLEAR)
+	if not %Opening.can_skip:
+		_set_opening_seen(true)
+
+
+func _set_opening_seen(seen: bool) -> void:
+	settings.set_value("opening", "seen", seen)
+	if settings.save(settings_path) != OK:
+		push_error("오프닝 감상 기록을 저장할 수 없어요.")
+		return
+	%Opening.can_skip = seen
+	%ResetOpening.disabled = not seen
 
 
 func _setup_dev_modes() -> void:
@@ -202,6 +219,7 @@ func _setup_dev_modes() -> void:
 	%TutorialButton.pressed.connect(_open_tutorial)
 	%MovementDemoButton.pressed.connect(_open_movement_demo)
 	%OpeningDemoButton.pressed.connect(_open_opening_demo)
+	%ResetOpening.pressed.connect(_set_opening_seen.bind(false))
 	%RushButton.pressed.connect(_open_rush.bind(PenguinRush, %RushButton))
 	%TrialButton.pressed.connect(_open_rush.bind(FeverTrial, %TrialButton))
 
@@ -340,7 +358,7 @@ func _show_classic_menu(open: bool) -> void:
 	%MapTest.hide()
 	%TestOptions.hide()
 	%Lessons.hide()
-	%OpeningDemoButton.hide()
+	%OpeningLinks.hide()
 	%DemoLinks.hide()
 	%ResetPrompt.hide()
 	%RushLinks.hide()
@@ -402,7 +420,7 @@ func _show_developer_menu() -> void:
 	%Start.hide()
 	%MapTest.show()
 	%Lessons.show()
-	%OpeningDemoButton.show()
+	%OpeningLinks.show()
 	%DemoLinks.show()
 	%RushLinks.show()
 	%VillageButton.grab_focus()
@@ -429,6 +447,7 @@ func _load_adventure(to_map: bool, reset: bool, first := false) -> void:
 	# Load on demand because the adventure scene inherits this scene.
 	var demo = load("res://scenes/adventure_demo.tscn").instantiate()
 	demo.progress_path = progress_path
+	demo.settings_path = settings_path
 	demo.dev_build = dev_build
 	if reset and demo.reset_progress() != OK:
 		demo.free()
@@ -589,7 +608,7 @@ func _close_movement_demo() -> void:
 		view.ice_spray_scale = spray_scale
 		settings.set_value("motion", "tuning", tuning)
 		settings.set_value("motion", "ice_spray_scale", spray_scale)
-		settings.save(SETTINGS_PATH)
+		settings.save(settings_path)
 	movement_demo.hide()
 	movement_demo.queue_free()
 	movement_demo = null
@@ -826,13 +845,13 @@ func _apply_guide(visible_paths: bool) -> void:
 func _set_guide(visible_paths: bool) -> void:
 	_apply_guide(visible_paths)
 	settings.set_value("play", "guide", visible_paths)
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 
 
 func _set_slide_speed(index: int) -> void:
 	view.slide_speed = SLIDE_SPEEDS[index]
 	settings.set_value("motion", "speed_preset", index)
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 
 
 func _apply_volume(value: float, bus: String, label: Label) -> void:
@@ -848,7 +867,7 @@ func _apply_volume(value: float, bus: String, label: Label) -> void:
 func _set_volume(value: float, bus: String, label: Label) -> void:
 	_apply_volume(value, bus, label)
 	settings.set_value("sound", bus, value)
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 	if bus == "SFX":
 		_play_slide_sound()
 

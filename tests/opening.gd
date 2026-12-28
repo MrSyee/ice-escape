@@ -19,24 +19,72 @@ func _initialize() -> void:
 	run.call_deferred()
 
 
-func run() -> void:
+func launch(directory: String, dev: bool) -> Control:
 	var game := Game.instantiate()
-	var reserve_dir := DirAccess.create_temp("ice-opening")
-	game.hard_store.directory = reserve_dir.get_current_dir()
+	game.dev_build = dev
+	game.settings_path = directory.path_join("options.cfg")
+	game.progress_path = directory.path_join("adventure.cfg")
+	game.hard_store.directory = directory
 	root.add_child(game)
-	var menu: Control = game.get_node("%MainMenu/Center")
-	var tap := InputEventScreenTouch.new()
-	tap.pressed = true
-	root.push_input(tap)
-	if menu.visible:
-		push_error("Early touch opened the menu during the entrance")
-		quit(1)
-		return
+	return game
+
+
+func touch(point: Vector2) -> void:
+	for down in [true, false]:
+		var tap := InputEventScreenTouch.new()
+		tap.position = root.get_screen_transform() * point
+		tap.pressed = down
+		Input.parse_input_event(tap)
+		Input.flush_buffered_events()
+
+
+func run() -> void:
+	var temp := DirAccess.create_temp("ice-opening")
+	var directory := temp.get_current_dir()
+	var game := launch(directory, false)
+	await create_timer(0.25).timeout
+	touch(Vector2(240, 400))
+	await process_frame
+	assert(not game.get_node("%MainMenu/Center").visible)
+	assert(not FileAccess.file_exists(game.settings_path))
 	await enter_menu(game)
-	if not menu.is_visible_in_tree() or game.get_node("%ModeBack").visible \
-			or root.gui_get_focus_owner() != game.get_node("%AdventureMode"):
-		push_error("Opening input should land on the main menu")
-		quit(1)
-		return
-	print("Opening entrance and menu input passed")
+	assert(game.get_node("%MainMenu/Center").is_visible_in_tree())
+	assert(root.gui_get_focus_owner() == game.get_node("%AdventureMode"))
+	await process_frame
+	var point: Vector2 = game.get_node("%AdventureMode").get_global_rect().get_center()
+	game.queue_free()
+	await process_frame
+
+	game = launch(directory, false)
+	await create_timer(0.25).timeout
+	touch(point)
+	await process_frame
+	var opening = game.get_node("%Opening")
+	assert(opening.in_menu and opening.settled and not opening.heading.visible)
+	assert(game.get_node("%MainMenu/Center").is_visible_in_tree() and game.tutorial == null)
+	await create_timer(4.0).timeout
+	assert(not opening.waiting and not opening.heading.visible and game.tutorial == null)
+	game.queue_free()
+	await process_frame
+
+	game = launch(directory, true)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	root.push_input(click)
+	await process_frame
+	assert(game.get_node("%Opening").in_menu)
+	game.get_node("%DeveloperMode").pressed.emit()
+	game.get_node("%ResetOpening").pressed.emit()
+	assert(game.get_node("%ResetOpening").disabled)
+	game.queue_free()
+	await process_frame
+	game = launch(directory, false)
+	touch(point)
+	await process_frame
+	assert(not game.get_node("%Opening").in_menu)
+	await enter_menu(game)
+	game.queue_free()
+	await process_frame
+	print("Opening first play, touch and mouse skip, reset and replay passed")
 	quit()
