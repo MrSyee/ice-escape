@@ -399,7 +399,7 @@ func _layout_game() -> void:
 			safe = safe.intersection(get_viewport().get_stretch_transform().affine_inverse() * display_safe)
 	var area := safe.grow(-16)
 	var menu: CenterContainer = %MainMenu/Center
-	var wide := size.x > size.y * 1.2
+	var wide := size.x >= size.y
 	menu.anchor_right = 0.5 if wide else 1.0
 	menu.offset_bottom = area.end.y - size.y
 	var menu_space := maxf(0, area.size.y - menu.get_combined_minimum_size().y)

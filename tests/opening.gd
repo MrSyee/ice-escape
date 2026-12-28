@@ -93,6 +93,15 @@ func run() -> void:
 			var bounds := bird.global_transform * bird.get_rect()
 			assert(bounds.position.y >= 0 and bounds.end.y < card.position.y)
 			assert(bounds.end.y > horizon)
+	for viewport_size in [Vector2i(800, 800), Vector2i(1067, 800), Vector2i(1161, 800)]:
+		root.size = viewport_size
+		await process_frame
+		await process_frame
+		var card: Rect2 = game.get_node("%MainMenu/Center/Card").get_global_rect()
+		assert(not game.get_node("%Opening/Lake/ForegroundIce").visible)
+		for bird: Sprite2D in game.get_node("%Opening/Illustration").get_children():
+			var bounds := bird.global_transform * bird.get_rect()
+			assert(bounds.position.x > card.end.x)
 	game.get_node("%DeveloperMode").pressed.emit()
 	game.get_node("%ResetOpening").pressed.emit()
 	assert(game.get_node("%ResetOpening").disabled)

@@ -170,7 +170,7 @@ func _position_art() -> void:
 	var drift := Vector2(sin(wind_time * 1.12) * 4.0, sin(wind_time * 1.55) * 2.5)
 	var center := art_center
 	art.scale = Vector2.ONE * title_scale
-	if size.x > size.y * 1.2:
+	if size.x >= size.y:
 		drift.x += size.x * 0.22 * menu_blend
 	elif menu_art_area.has_area():
 		var fit := minf(menu_art_area.size.x, maxf(1.0, menu_art_area.size.y - 32.0)) / 2000.0
