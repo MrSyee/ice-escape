@@ -225,6 +225,8 @@ func _draw() -> void:
 	var rect := _board_rect()
 	var s := rect.size.x / (16.0 if board == null else float(board.extent.x))
 	var fixed: bool = board != null and not board.fixed_cells.is_empty()
+	if board != null and not fixed and drop_progress >= 1.0 and has_theme_stylebox_override("shadow"):
+		draw_style_box(get_theme_stylebox("shadow"), rect)
 	if s < 1:
 		return
 	draw_set_transform(rect.position)

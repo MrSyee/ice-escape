@@ -15,6 +15,12 @@
 
 [ext_resource type="PackedScene" path="res://scenes/opening.tscn" id="opening"]
 
+[sub_resource type="StyleBoxFlat" id="BoardShadow"]
+draw_center = false
+shadow_color = Color(0.08, 0.27, 0.38, 0.28)
+shadow_size = 12
+shadow_offset = Vector2(0, 3)
+
 [sub_resource type="StyleBoxFlat" id="Paper"]
 content_margin_left = 10.0
 content_margin_right = 10.0
@@ -185,13 +191,19 @@ texture = ExtResource("snow")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="Shade" type="TextureRect" parent="Layout/MobileLake"]
+[node name="Water" type="TextureRect" parent="Layout/MobileLake"]
 mouse_filter = 2
 expand_mode = 1
+stretch_mode = 6
+
+[node name="Shore" type="Polygon2D" parent="Layout/MobileLake"]
+texture = ExtResource("snow")
+vertex_colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1)
 
 [node name="Board" type="Control" parent="Layout"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2
+theme_override_styles/shadow = SubResource("BoardShadow")
 script = ExtResource("board")
 
 [node name="Flag" type="Control" parent="Layout"]

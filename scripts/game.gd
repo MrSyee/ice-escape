@@ -317,7 +317,7 @@ func _layout_game() -> void:
 	_layout_pennant()
 	var board_top := card_top + stats_height + gap + extra_gap
 	_place(view, Rect2(area.get_center().x - side * 0.5, board_top, side, side))
-	$Layout/MobileLake.visible = use_lake_backdrop and view.mobile_portrait
+	$Layout/MobileLake.visible = use_lake_backdrop and view.mobile_portrait and view.size.x >= size.x - 1
 	if $Layout/MobileLake.visible:
 		_layout_mobile_lake()
 	var actions_top := board_top + side + gap + extra_gap
@@ -333,19 +333,20 @@ func _layout_mobile_lake() -> void:
 	var bottom: float = view.position.y + view.size.y - 4.0
 	# The horizon runs through the middle of the original illustration.
 	lake.size = Vector2(size.x, (top - 18.0) * 2.0)
-	var fade := GradientTexture2D.new()
-	fade.fill_to = Vector2.DOWN
-	fade.gradient = Gradient.new()
-	fade.gradient.offsets = PackedFloat32Array([
-		0.0, (top - 36) / size.y, (top + 2) / size.y, (top + 110) / size.y,
-		(bottom - 2) / size.y, (bottom + 85) / size.y, 1.0,
-	])
-	fade.gradient.colors = PackedColorArray([
-		Color("#17375724"), Color("#17375724"), Color("#1737576b"),
-		Color("#6b97af"), Color("#6b97af"), Color("#9abecf"), Color("#c4dde4"),
-	])
-	$Layout/MobileLake/Shade.size = size
-	$Layout/MobileLake/Shade.texture = fade
+	# Keep snow at both lower corners. On taller phones, fill the gap with lake reflections.
+	var art := lake.texture.get_size()
+	var water: TextureRect = $Layout/MobileLake/Water
+	_place(water, Rect2(0, bottom, size.x, size.y - bottom))
+	var reflections := AtlasTexture.new()
+	reflections.atlas = lake.texture
+	reflections.region = Rect2(0, art.y * 0.60, art.x, art.y * 0.36)
+	water.texture = reflections
+	var shore: Polygon2D = $Layout/MobileLake/Shore
+	var height := minf(water.size.y, size.x / art.aspect() * 0.28)
+	shore.position.y = size.y - height
+	shore.polygon = PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, height), Vector2(0, height)])
+	var start := art.y - height * art.x / size.x
+	shore.uv = PackedVector2Array([Vector2(0, start), Vector2(art.x, start), art, Vector2(0, art.y)])
 
 
 func _layout_pennant() -> void:
