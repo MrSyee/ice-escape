@@ -178,6 +178,17 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="MobileLake" type="TextureRect" parent="Layout"]
+visible = false
+mouse_filter = 2
+texture = ExtResource("snow")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Shade" type="TextureRect" parent="Layout/MobileLake"]
+mouse_filter = 2
+expand_mode = 1
+
 [node name="Board" type="Control" parent="Layout"]
 unique_name_in_owner = true
 mouse_default_cursor_shape = 2

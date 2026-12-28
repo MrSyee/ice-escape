@@ -251,6 +251,10 @@ func _draw() -> void:
 			draw_texture_rect_region(ice_frost, face, frost_region)
 		draw_rect(face, ice_tint)
 		draw_texture_rect(ICE_GROOVE, face, false)
+		if mobile_portrait:
+			var seam := Color("#286d9290")
+			draw_line(face.position, Vector2(face.end.x, face.position.y), seam, 1.0, true)
+			draw_line(face.position, Vector2(face.position.x, face.end.y), seam, 1.0, true)
 	if not fixed and drop_progress >= 1.0:
 		var water := Rect2(Vector2(island.position) * s, Vector2(island.size) * s)
 		draw_rect(water, INK)

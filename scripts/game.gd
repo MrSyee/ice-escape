@@ -89,6 +89,7 @@ var test_gimmick := 0
 var test_center := Vector2i.ZERO
 var seal_history: Array[bool] = []
 var piece_bar: HBoxContainer
+var use_lake_backdrop := true
 
 
 func _ready() -> void:
@@ -316,11 +317,35 @@ func _layout_game() -> void:
 	_layout_pennant()
 	var board_top := card_top + stats_height + gap + extra_gap
 	_place(view, Rect2(area.get_center().x - side * 0.5, board_top, side, side))
+	$Layout/MobileLake.visible = use_lake_backdrop and view.mobile_portrait
+	if $Layout/MobileLake.visible:
+		_layout_mobile_lake()
 	var actions_top := board_top + side + gap + extra_gap
 	if bar_height > 0:
 		_place(piece_bar, Rect2(x, actions_top, width, bar_height))
 		actions_top += bar_height + gap
 	_place(actions, Rect2(x, actions_top, width, actions_height))
+
+
+func _layout_mobile_lake() -> void:
+	var lake: TextureRect = $Layout/MobileLake
+	var top: float = view.position.y + 4.0
+	var bottom: float = view.position.y + view.size.y - 4.0
+	# The horizon runs through the middle of the original illustration.
+	lake.size = Vector2(size.x, (top - 18.0) * 2.0)
+	var fade := GradientTexture2D.new()
+	fade.fill_to = Vector2.DOWN
+	fade.gradient = Gradient.new()
+	fade.gradient.offsets = PackedFloat32Array([
+		0.0, (top - 36) / size.y, (top + 2) / size.y, (top + 110) / size.y,
+		(bottom - 2) / size.y, (bottom + 85) / size.y, 1.0,
+	])
+	fade.gradient.colors = PackedColorArray([
+		Color("#17375724"), Color("#17375724"), Color("#1737576b"),
+		Color("#6b97af"), Color("#6b97af"), Color("#9abecf"), Color("#c4dde4"),
+	])
+	$Layout/MobileLake/Shade.size = size
+	$Layout/MobileLake/Shade.texture = fade
 
 
 func _layout_pennant() -> void:

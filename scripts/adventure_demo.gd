@@ -46,6 +46,7 @@ func reset_progress() -> Error:
 
 
 func _ready() -> void:
+	use_lake_backdrop = false
 	move_child($Snow, $Layout.get_index())
 	resized.connect(_fit_snow)
 	_fit_snow()
