@@ -94,6 +94,7 @@ func _ready() -> void:
 	_connect_button_sounds(self)
 	view.piece_pressed.connect(_select)
 	view.route_pressed.connect(_move)
+	view.penguin_landed.connect(_play_landing_sound)
 	hint.pressed.connect(_hint_pressed)
 	restart.pressed.connect(_restart_round)
 	undo.pressed.connect(_undo_move)
@@ -490,6 +491,7 @@ func _open_tutorial(mode := TutorialMode.DEMO) -> void:
 	_connect_button_sounds(tutorial)
 	tutorial.closed.connect(_close_tutorial)
 	tutorial.slide.connect(_play_slide_sound)
+	tutorial.ice.penguin_landed.connect(_play_landing_sound)
 	tutorial.success.connect(_play_sound.bind(CLEAR))
 	_layout_game()
 
@@ -835,6 +837,11 @@ func _play_menu_sound(sound: AudioStream) -> void:
 		$MenuClickSound.play()
 
 
+func _play_landing_sound() -> void:
+	if DisplayServer.get_name() != "headless":
+		$LandingSound.play()
+
+
 func _play_slide_sound() -> void:
 	_play_sound(SLIDE)
 
@@ -999,6 +1006,7 @@ func _open_round(result: Dictionary, adventure_part := false) -> void:
 			await view.drop_board()
 		if adventure_part or (not original and not testing_map):
 			await view.drop_penguins()
+			await _show_start_cue()
 	else:
 		var ticket: Control = %Stats
 		var transition := create_tween().set_parallel()
@@ -1007,6 +1015,29 @@ func _open_round(result: Dictionary, adventure_part := false) -> void:
 	view.locked = false
 	restart.disabled = false
 	hint.disabled = false
+
+
+func _show_start_cue() -> void:
+	var cue: Label = %StartCue
+	cue.pivot_offset = cue.size / 2
+	cue.text = "Ready"
+	cue.modulate.a = 1.0
+	cue.add_theme_color_override("font_color", Color("#fff9e8"))
+	cue.show()
+	var ready_tween := create_tween()
+	ready_tween.tween_property(cue, "scale", Vector2.ONE, 0.18).from(Vector2.ONE * 0.65) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ready_tween.tween_interval(0.26)
+	ready_tween.tween_property(cue, "scale", Vector2.ONE * 0.85, 0.08)
+	await ready_tween.finished
+	cue.text = "Start!"
+	cue.add_theme_color_override("font_color", Color("#ffcf50"))
+	var start_tween := create_tween()
+	start_tween.tween_property(cue, "scale", Vector2.ONE * 1.12, 0.13) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	start_tween.tween_interval(0.14)
+	start_tween.tween_property(cue, "modulate:a", 0.0, 0.17)
+	start_tween.tween_callback(cue.hide)
 
 
 func _refresh_round_hud() -> void:
@@ -1217,6 +1248,7 @@ func _exit_tree() -> void:
 		pending_goal.post()
 	$Music.stop()
 	$Sound.stop()
+	$LandingSound.stop()
 	if hint_cancel != null:
 		hint_cancel.post()
 	if worker.is_started():

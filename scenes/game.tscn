@@ -4,6 +4,7 @@
 [ext_resource type="FontFile" path="res://assets/fonts/Jua-Regular.ttf" id="jua"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="snow"]
 [ext_resource type="Texture2D" path="res://assets/characters/penguin-red.png" id="penguin"]
+[ext_resource type="AudioStream" path="res://assets/audio/penguin-land.wav" id="land"]
 [ext_resource type="AudioStream" path="res://assets/audio/bgm/penguin-waddle.ogg" id="music"]
 [ext_resource type="Texture2D" path="res://assets/ui/undo.png" id="undo"]
 [ext_resource type="Texture2D" path="res://assets/ui/hint.png" id="hint"]
@@ -287,6 +288,21 @@ custom_minimum_size = Vector2(36, 0)
 theme_override_font_sizes/font_size = 17
 horizontal_alignment = 0
 text = "회"
+
+[node name="StartCue" type="Label" parent="Layout/Board"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.055, 0.22, 0.32, 1)
+theme_override_colors/font_shadow_color = Color(0.03, 0.16, 0.25, 0.42)
+theme_override_constants/outline_size = 14
+theme_override_constants/shadow_offset_y = 6
+theme_override_constants/shadow_outline_size = 12
+theme_override_font_sizes/font_size = 68
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="MapLoading" type="CenterContainer" parent="Layout/Board"]
 unique_name_in_owner = true
@@ -970,6 +986,12 @@ theme_override_styles/hover = SubResource("Gold")
 [node name="Music" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("music")
 bus = &"Music"
+
+[node name="LandingSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("land")
+bus = &"SFX"
+max_polyphony = 5
+volume_db = -2.0
 
 [node name="Sound" type="AudioStreamPlayer" parent="."]
 bus = &"SFX"

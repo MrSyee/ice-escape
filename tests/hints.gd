@@ -34,7 +34,22 @@ func run() -> void:
 	var direct: PackedInt32Array = layout.positions.duplicate()
 	direct[1] = layout.board.stop(direct, 1, 3)
 	check(direct[1] == 144 and layout.board.stop(direct, 1, 0) == 112, "two slides overshoot exit 128")
-	await game._open_round(layout)
+	var landings: Array[float] = []
+	view.penguin_landed.connect(func(): landings.append(view.landing_time))
+	var cue: Label = game.get_node("%StartCue")
+	if cue.visible:
+		await cue.visibility_changed
+	game._open_round(layout)
+	await cue.visibility_changed
+	check(view.locked and cue.text == "Ready", "ready waits for landing and keeps input locked")
+	check(landings.size() == layout.positions.size(), "one sound per penguin landing")
+	for i in landings.size():
+		var contact: float = view.fall_seconds + i * view.LANDING_INTERVAL
+		check(absf(landings[i] - contact) < 0.05, "sound coincides with contact")
+	while view.locked:
+		await process_frame
+	check(cue.visible and cue.text == "Start!", "start releases input")
+	await cue.visibility_changed
 	check(game.undo.disabled, "empty history disables undo")
 	if not await move(0, 1):
 		finish()

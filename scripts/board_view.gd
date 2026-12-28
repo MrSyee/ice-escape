@@ -3,6 +3,7 @@ extends Control
 
 signal piece_pressed(piece: int)
 signal route_pressed(dir: int)
+signal penguin_landed
 
 const COLORS := [Color("#d84b50"), Color("#13916a"), Color("#357ec8"), Color("#d79922"), Color("#344653")]
 const YELLOW_EXIT := Color("#f4bc45")
@@ -58,7 +59,7 @@ const SIDE_PENGUINS := [
 
 const LANDING_DUST_SECONDS := 0.5
 const LANDING_DUST := preload("res://assets/vfx/ice-landing.png")
-const LANDING_INTERVAL := 0.065
+const LANDING_INTERVAL := 0.10
 const SETTLE_SECONDS := 0.20
 const DROP_SECONDS := 0.58
 const CONTACT := 0.52
@@ -332,7 +333,9 @@ func _draw() -> void:
 		var impact := landing_time - piece * LANDING_INTERVAL - fall_seconds
 		if landing_time >= 0.0:
 			var fall := clampf(1.0 + impact / fall_seconds, 0.0, 1.0)
-			p.y -= (p.y + rect.position.y + global_position.y + s) * (1.0 - fall * fall)
+			if fall <= 0.0:
+				continue
+			p.y *= fall * fall
 		var travel := Vector2.ZERO
 		if piece == moving_piece:
 			var idx := mini(floori(motion_progress), motion_path.size() - 1)
@@ -822,6 +825,9 @@ func drop_penguins(duration := 0.4) -> void:
 		landing_time = time
 		queue_redraw()
 	, 0.0, total, total)
+	for piece in positions.size():
+		if positions[piece] >= 0:
+			tween.parallel().tween_callback(penguin_landed.emit).set_delay(duration + piece * LANDING_INTERVAL)
 	await tween.finished
 	landing_time = -1.0
 	queue_redraw()
