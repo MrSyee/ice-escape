@@ -105,6 +105,7 @@ var glance := 0.0
 var goal_cell := -1
 var goal_piece := -1
 var mobile_portrait := false
+var piece_bar: Control
 var selected := -1:
 	set(value):
 		selected = value
@@ -571,6 +572,8 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 	elif is_selected:
 		sprite = SELECTED_PENGUINS[piece]
 	var origin := p - extent * 0.5 + Vector2(0, s * (1.0 - height) * 0.22)
+	if mobile_portrait:
+		origin.y -= s * (0.11 if is_selected else 0.055)
 	if travel.x < 0.0:
 		extent.x = -extent.x
 	if travel.y > 0.0:
@@ -587,6 +590,9 @@ func _draw_piece(board_origin: Vector2, p: Vector2, s: float, piece: int, travel
 			draw_texture_rect(sprite, Rect2(origin + offset, extent), false, Color(1, 1, 1, alpha))
 	if show_ice_spray and travel != Vector2.ZERO and motion_tuning.w > 0.0 and motion_speed > 0.0:
 		_draw_ice_spray(board_origin, p, s, travel)
+	if mobile_portrait:
+		var shadow := origin + Vector2(0.045, 0.12 if is_selected else 0.085) * s
+		draw_texture_rect(sprite, Rect2(shadow, extent), false, Color("#193853a6"))
 	if clear_progress >= 0 and rainbow_edges.is_empty() and positions[piece] == goal_cell:
 		sprite = SELECTED_PENGUINS[piece]
 		origin.y -= s * 0.42 * sin(PI * clear_progress)
@@ -778,6 +784,8 @@ func _input(event: InputEvent) -> void:
 		return
 	var click := event as InputEventMouseButton
 	if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		if piece_bar != null and piece_bar.is_visible_in_tree() and piece_bar.get_global_rect().has_point(click.position):
+			return
 		var local := get_global_transform_with_canvas().affine_inverse() * click.position
 		if not _board_rect().has_point(local):
 			selected = -1

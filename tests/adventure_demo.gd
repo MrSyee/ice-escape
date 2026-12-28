@@ -336,6 +336,7 @@ func check_release_menu() -> void:
 			main.get_node(button).pressed.emit()
 			assert(main.get_node("%AdventureMode").is_visible_in_tree() and current_scene == main)
 		main.get_node("%ClassicMode").pressed.emit()
+		assert(not main.get_node("%ClassicSizes").is_visible_in_tree())
 		main.get_node("%ModeBack").pressed.emit()
 		var replay = main.get_node("%ReplayTutorial")
 		assert(replay.is_visible_in_tree() == (attempt > 0))

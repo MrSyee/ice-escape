@@ -711,6 +711,11 @@ text = "피버 체험"
 theme_override_styles/normal = SubResource("Gold")
 theme_override_styles/hover = SubResource("Gold")
 
+[node name="ClassicSizes" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 6
+
 [node name="ClassicRules" type="HBoxContainer" parent="MainMenu/Center/Card/Buttons"]
 unique_name_in_owner = true
 visible = false

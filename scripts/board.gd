@@ -27,7 +27,7 @@ var extent := Vector2i(SIZE, SIZE)
 var fixed_cells: Dictionary[int, bool] = {}
 
 
-func _init(rows: Array = [], center := Rect2i(7, 7, 2, 2)) -> void:
+func _init(rows: Array = [], center := Rect2i(7, 7, 2, 2), side := SIZE) -> void:
 	walls.resize(SIZE * SIZE)
 	if not rows.is_empty():
 		walls.fill(15)
@@ -45,10 +45,15 @@ func _init(rows: Array = [], center := Rect2i(7, 7, 2, 2)) -> void:
 				if fixed_cells.has(cell + STEPS[direction]):
 					walls[cell] &= ~(1 << direction)
 		return
-	for i in SIZE:
+	extent = Vector2i(side, side)
+	if side < SIZE:
+		for cell in walls.size():
+			if cell % SIZE >= side or cell >> 4 >= side:
+				walls[cell] = 15
+	for i in side:
 		walls[i] |= 1
-		walls[i * SIZE + SIZE - 1] |= 2
-		walls[(SIZE - 1) * SIZE + i] |= 4
+		walls[i * SIZE + side - 1] |= 2
+		walls[(side - 1) * SIZE + i] |= 4
 		walls[i * SIZE] |= 8
 	island = center
 	for y in range(center.position.y, center.end.y):

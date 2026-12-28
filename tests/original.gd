@@ -162,6 +162,9 @@ func check_piece_bar() -> void:
 	await process_frame
 	swipe_button(1, Vector2(4, 2))
 	check(game.view.selected == 1 and game.moves == 0, "Short tap selects without moving")
+	swipe_button(1, Vector2.ZERO)
+	check(game.view.selected == 1 and game.piece_bar.get_child(1).button_pressed, "Repeat tap keeps selection")
+	check(game.swipe_hint.visible, "Tap keeps swipe guidance")
 	var start: PackedInt32Array = game.view.positions.duplicate()
 	for direction in 4:
 		var destination: int = game.view.board.stop(start, 0, direction)
@@ -169,6 +172,7 @@ func check_piece_bar() -> void:
 		if not await settled():
 			return
 		check(game.moves == 1 and game.view.positions[0] == destination, "Swipe direction %d" % direction)
+		check(not game.swipe_hint.visible, "First successful swipe dismisses guidance")
 		swipe_button(0, game.view.DIRS[direction] * 25)
 		check(game.moves == 1 and not game.view.locked, "Blocked swipe stays put")
 		game._undo_move()
@@ -180,6 +184,7 @@ func run() -> void:
 	var reserve_dir := DirAccess.create_temp("ice-test")
 	game = Game.instantiate()
 	game.hard_store.directory = reserve_dir.get_current_dir()
+	game.settings_path = reserve_dir.get_current_dir().path_join("options.cfg")
 	root.add_child(game)
 	await preload("res://tests/opening.gd").enter_menu(game)
 	var args := OS.get_cmdline_user_args()

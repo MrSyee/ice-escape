@@ -188,6 +188,14 @@ func _pick(board: Board, state: PackedInt32Array, rng: RandomNumberGenerator, ex
 				if not _options(candidate.board, candidate.end, unused, left.front(), true, false).is_empty():
 					return candidate
 		return choices.front()
+	if side < Board.SIZE and not fresh:
+		# Few exits remain on a small board. Retry without the distance shortlist.
+		for goal in goals:
+			if state.has(goal) or _cancelled():
+				continue
+			var puzzle := _solve(board, state, goal, HARD_SEARCH_BUDGET, Solver.MAX_MOVES)
+			if not puzzle.is_empty() and band_for(puzzle.minimum) >= 0:
+				return _candidate(board, state, puzzle, false)
 	return {}
 
 
@@ -219,6 +227,8 @@ func _hard_start(board: Board, state: PackedInt32Array, rng: RandomNumberGenerat
 		var piece := board.targets[candidate.y]
 		var test := state.duplicate()
 		test[piece] = candidate.z
+		if side < Board.SIZE and not all_pieces_reach_edges(board, test):
+			continue
 		if _has_short_solo_route(board, test, candidate.y, piece):
 			continue
 		var result := _solve(board, test, candidate.y, 10000, Solver.MAX_MOVES)
@@ -242,7 +252,12 @@ func generate(rng: RandomNumberGenerator, rules: Rules, gimmick: int, size: Vect
 		_distances.clear()
 		var choice := {}
 		if fresh:
-			var layout := make_board(rng, Rules.MIRRORS if gimmick == Gimmick.MIRROR else Rules.BASIC)
+			var layout_rules := Rules.MIRRORS if gimmick == Gimmick.MIRROR else Rules.BASIC
+			if side < Board.SIZE and rules == Rules.HARD:
+				layout_rules = Rules.MIXED
+			var layout := make_board(rng, layout_rules, cancel)
+			if layout.is_empty():
+				return {}
 			board = layout.board
 			state = layout.positions
 			if gimmick >= Gimmick.TUNNEL and not _place_holes(board, state, rng, 4 if gimmick == Gimmick.SEAL else 2):
@@ -251,6 +266,8 @@ func generate(rng: RandomNumberGenerator, rules: Rules, gimmick: int, size: Vect
 				choice = _hard_start(board, state, rng)
 				if choice.is_empty():
 					continue
+				if side < Board.SIZE:
+					board.hard = true
 		var reward := gimmick != Gimmick.SEAL or board.required_rounds < (1 if rules == Rules.HARD else 2)
 		if choice.is_empty():
 			choice = _pick(board, state, rng, excluded, bands, reward, fresh)

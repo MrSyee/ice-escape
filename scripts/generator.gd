@@ -11,6 +11,7 @@ const HARD_MAP_VERSION := 2
 const CENTERS := [Vector2i(2, 2), Vector2i(4, 4), Vector2i(3, 3), Vector2i(2, 4)]
 # An unspecified size preserves legacy seeded layouts used by the course catalog.
 var center_size := Vector2i(-1, -1)
+var side := Board.SIZE
 enum Band { EASY, MEDIUM, HARD }
 const EASY_MAX := 3
 const MEDIUM_MAX := 7
@@ -25,13 +26,15 @@ const PREVIEW_BUDGETS := [3500, 36000]
 const ROUND_BUDGETS := [3500, 36000, 120000]
 
 
-func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS) -> Dictionary:
+func make_board(rng: RandomNumberGenerator, rules := Rules.MIRRORS, cancel: Semaphore = null) -> Dictionary:
 	if rules == Rules.MIXED:
 		rules = Rules.BASIC if rng.randi_range(0, 1) == 0 else Rules.MIRRORS
 	var size := center_size
-	if size == Vector2i.ZERO:
+	if size == Vector2i.ZERO and side == Board.SIZE:
 		size = CENTERS[rng.randi_range(0, CENTERS.size() - 1)]
-	while true:
+	while cancel == null or not cancel.try_wait():
+		if side < Board.SIZE and center_size == Vector2i.ZERO:
+			size = CENTERS[rng.randi_range(0, CENTERS.size() - 1)]
 		var board := _random_layout(rng, rules, size)
 		if board == null or not guarantees_mobility(board):
 			continue
@@ -132,7 +135,7 @@ func all_pieces_reach_edges(board: Board, pieces: PackedInt32Array) -> bool:
 	var cell := 0
 	var cuts := 0
 	for dir: int in [1, 2, 3, 0]:
-		for step in Board.SIZE - 1:
+		for step in board.extent.x - 1:
 			regions[cell] = 1 << (cuts % 8)
 			if board.walls[cell] & (1 << dir):
 				cuts += 1
@@ -171,10 +174,11 @@ func _reaches_all_regions(board: Board, start: PackedInt32Array, piece: int,
 
 
 func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) -> Board:
-	var center := Rect2i(7, 7, 2, 2)
+	var half := side >> 1
+	var center := Rect2i(half - 1, half - 1, 2, 2)
 	if size.x > 0:
-		center = Rect2i(Vector2i(rng.randi_range(6, 10 - size.x), rng.randi_range(6, 10 - size.y)), size)
-	var board := Board.new([], center)
+		center = Rect2i(Vector2i(rng.randi_range(half - 2, half + 2 - size.x), rng.randi_range(half - 2, half + 2 - size.y)), size)
+	var board := Board.new([], center, side)
 	var mirror_quadrants: Array[int] = []
 	if rules == Rules.MIRRORS:
 		mirror_quadrants = [2 * rng.randi_range(0, 1), 1 + 2 * rng.randi_range(0, 1)]
@@ -191,15 +195,15 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 	var corners: Array[Vector2i] = []
 	# Put the bonus elbow on either inner seam, away from its endpoints.
 	var quadrant_common := rng.randi_range(0, 3)
-	var origin_common := Vector2i(quadrant_common % 2, quadrant_common >> 1) * 8
-	var offset := rng.randi_range(2, 5)
+	var origin_common := Vector2i(quadrant_common % 2, quadrant_common >> 1) * half
+	var offset := rng.randi_range(2, half - 3)
 	var pos: Vector2i
 	var face: int
 	if rng.randi_range(0, 1) == 0:
-		pos = Vector2i(7 if origin_common.x == 0 else 8, origin_common.y + offset)
+		pos = Vector2i(half - 1 if origin_common.x == 0 else half, origin_common.y + offset)
 		face = 1 if origin_common.x == 0 else 3
 	else:
-		pos = Vector2i(origin_common.x + offset, 7 if origin_common.y == 0 else 8)
+		pos = Vector2i(origin_common.x + offset, half - 1 if origin_common.y == 0 else half)
 		face = 2 if origin_common.y == 0 else 0
 	if not _available(pos.y * 16 + pos.x, reserved):
 		return null
@@ -212,16 +216,16 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 	covered_rows[pos.y] = true
 	covered_columns[pos.x] = true
 	for quadrant in 4:
-		var origin := Vector2i(quadrant % 2, quadrant >> 1) * 8
+		var origin := Vector2i(quadrant % 2, quadrant >> 1) * half
 		_place_edge_walls(board, origin, reserved, rng)
 		var sites: Array[int] = []
-		for y in range(origin.y + 1, origin.y + 7):
-			for x in range(origin.x + 1, origin.x + 7):
+		for y in range(origin.y + 1, origin.y + half - 1):
+			for x in range(origin.x + 1, origin.x + half - 1):
 				sites.append(y * 16 + x)
 		# Shifting the island can expose a seam that needs its own stopping wall.
-		var seam_x := 7 if origin.x == 0 else 8
-		var seam_y := 7 if origin.y == 0 else 8
-		for i in range(2, 6):
+		var seam_x := half - 1 if origin.x == 0 else half
+		var seam_y := half - 1 if origin.y == 0 else half
+		for i in range(2, half - 2):
 			if not covered_columns.has(seam_x):
 				sites.append((origin.y + i) * 16 + seam_x)
 			if not covered_rows.has(seam_y):
@@ -231,7 +235,7 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 		if quadrant in mirror_quadrants:
 			var pairs: Array[int] = []
 			for cell in sites:
-				if cell % 16 < origin.x + 6 and _available(cell, reserved) and _available(cell + 1, reserved):
+				if cell % 16 < origin.x + half - 2 and _available(cell, reserved) and _available(cell + 1, reserved):
 					pairs.append(cell)
 			if pairs.is_empty():
 				return null
@@ -246,11 +250,13 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 				covered_columns[corner.x] = true
 				board.add_wall(cell, dir)
 				board.add_wall(cell, (dir + 1) % 4)
-				board.targets[cell] = i
+				board.targets[cell] = (i + quadrant) % 4 if side < Board.SIZE else i
 				corners.append(corner)
 				directions.erase(dir)
 			first_color = 2
-		for i in range(first_color, 4):
+		# Smaller quadrants have fewer corners. Keep one independent corner beside a mirror pair.
+		var count := maxi(half - 4, first_color + 1)
+		for i in range(first_color, count):
 			var cell := _pick_corner(sites, reserved, covered_rows, covered_columns, rng)
 			if cell < 0:
 				return null
@@ -259,7 +265,7 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 			var dir: int = directions.pop_at(rng.randi_range(0, directions.size() - 1))
 			board.add_wall(cell, dir)
 			board.add_wall(cell, (dir + 1) % 4)
-			board.targets[cell] = i
+			board.targets[cell] = (i + quadrant) % 4 if side < Board.SIZE else i
 			corners.append(Vector2i(cell % 16, cell >> 4))
 	for corner in corners:
 		var near_neighbor := false
@@ -281,16 +287,17 @@ func _random_layout(rng: RandomNumberGenerator, rules: Rules, size: Vector2i) ->
 # for each color, including bends, with all four helpers off the board.
 func has_edge_crossing(board: Board) -> bool:
 	var positions := PackedInt32Array([-1, -1, -1, -1, -1])
+	var last := board.extent.x - 1
 	for piece in positions.size():
-		for offset in Board.SIZE:
-			var starts := [240 + offset, offset * 16, offset, offset * 16 + 15]
+		for offset in board.extent.x:
+			var starts := [last * 16 + offset, offset * 16, offset, offset * 16 + last]
 			for dir in 4:
 				positions[piece] = starts[dir]
 				var dest := board.stop(positions, piece, dir)
 				if dest < 0:
 					continue
-				if (dir == 0 and dest < 16) or (dir == 1 and dest % 16 == 15) \
-						or (dir == 2 and dest >= 240) or (dir == 3 and dest % 16 == 0):
+				if (dir == 0 and dest < 16) or (dir == 1 and dest % 16 == last) \
+						or (dir == 2 and dest >= last * 16) or (dir == 3 and dest % 16 == 0):
 					return true
 		positions[piece] = -1
 	return false
@@ -298,17 +305,19 @@ func has_edge_crossing(board: Board) -> bool:
 
 func _place_mirrors(board: Board, rng: RandomNumberGenerator, quadrants: Array[int]) -> bool:
 	var sites: Array[Vector2i] = []
-	for y in range(2, Board.SIZE - 2):
-		for x in range(2, Board.SIZE - 2):
+	var radius := 1 if side == Board.SIZE else 0
+	var half := side >> 1
+	for y in range(2, side - 2):
+		for x in range(2, side - 2):
 			var clear := true
-			for row in range(y - 1, y + 2):
-				for column in range(x - 1, x + 2):
+			for row in range(y - radius, y + radius + 1):
+				for column in range(x - radius, x + radius + 1):
 					if board.walls[row * Board.SIZE + column] != 0:
 						clear = false
 			if clear:
 				sites.append(Vector2i(x, y))
-	var left_sites := sites.filter(func(p: Vector2i): return (p.x >> 3) + (p.y >> 3) * 2 == quadrants[0])
-	var right_sites := sites.filter(func(p: Vector2i): return (p.x >> 3) + (p.y >> 3) * 2 == quadrants[1])
+	var left_sites := sites.filter(func(p: Vector2i): return p.x < half and (p.y >= half) == (quadrants[0] == 2))
+	var right_sites := sites.filter(func(p: Vector2i): return p.x >= half and (p.y >= half) == (quadrants[1] == 3))
 	if left_sites.is_empty():
 		return false
 	var first: Vector2i = left_sites[rng.randi_range(0, left_sites.size() - 1)]
@@ -330,12 +339,12 @@ func _place_edge_walls(board: Board, origin: Vector2i, reserved: Dictionary[Vect
 	# Each outer half-edge gets one single-segment divider pointing into the board.
 	var top := origin.y == 0
 	var left := origin.x == 0
-	var x := origin.x + rng.randi_range(2, 6)
-	var y := origin.y + rng.randi_range(2, 6)
-	board.add_wall((0 if top else 15) * 16 + x, 3)
-	board.add_wall(y * 16 + (0 if left else 15), 0)
-	reserved[Vector2i(x, 1 if top else 15)] = true
-	reserved[Vector2i(1 if left else 15, y)] = true
+	var x := origin.x + rng.randi_range(2, (side >> 1) - 2)
+	var y := origin.y + rng.randi_range(2, (side >> 1) - 2)
+	board.add_wall((0 if top else side - 1) * 16 + x, 3)
+	board.add_wall(y * 16 + (0 if left else side - 1), 0)
+	reserved[Vector2i(x, 1 if top else side - 1)] = true
+	reserved[Vector2i(1 if left else side - 1, y)] = true
 
 
 func _pick_corner(sites: Array[int], reserved: Dictionary[Vector2i, bool],

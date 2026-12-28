@@ -86,6 +86,7 @@ func run() -> void:
 	view = game.view
 	check(game.next_hard_board.is_started() and game.board_number == 0, "first hard board prepares in main menu")
 	var options: HBoxContainer = game.get_node("%ClassicRules")
+	game.get_node("%ClassicSizes").get_child(2).button_pressed = true
 	for setting in [game.Generator.Rules.MIXED, game.Generator.Rules.MIRRORS, game.Generator.Rules.HARD, game.Generator.Rules.BASIC]:
 		game.get_node("%ClassicMode").pressed.emit()
 		check(options.is_visible_in_tree() and options.get_child_count() == 4, "classic menu has four choices")

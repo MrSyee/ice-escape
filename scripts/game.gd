@@ -84,12 +84,14 @@ var course_index := 0
 var course_span := 6
 const RULE_CHOICES := [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.HARD, Generator.Rules.MIXED]
 var classic_rules := Generator.Rules.MIXED
+var classic_sizes := ButtonGroup.new()
 var classic_session: Dictionary = {}
 var testing_map := false
 var test_gimmick := 0
 var test_center := Vector2i.ZERO
 var seal_history: Array[bool] = []
 var piece_bar: HBoxContainer
+var swipe_hint: Label
 var swipe_start := Vector2.INF
 var use_lake_backdrop := true
 
@@ -108,7 +110,7 @@ func _ready() -> void:
 	retry.pressed.connect(_retry_cleared_round)
 	next_round.pressed.connect(_advance_round)
 	clear_panel.resized.connect(func() -> void: clear_panel.pivot_offset = clear_panel.size * 0.5)
-	%ClassicMode.pressed.connect(_show_classic_menu.bind(true))
+	%ClassicMode.pressed.connect(_open_classic)
 	%AdventureMode.pressed.connect(_start_adventure)
 	var progress := ConfigFile.new()
 	if progress.load(progress_path) == OK:
@@ -183,6 +185,13 @@ func _set_opening_seen(seen: bool) -> void:
 
 
 func _setup_dev_modes() -> void:
+	for span: int in OriginalRounds.COMPARISON_SIZES:
+		var button: Button = %ClassicRules/Basic.duplicate(0)
+		button.button_group = classic_sizes
+		button.text = "%d × %d" % [span, span]
+		button.button_pressed = span == 12
+		button.pressed.connect(_play_button_sound.bind(button))
+		%ClassicSizes.add_child(button)
 	%OriginalMode.pressed.connect(_show_original_menu)
 	OriginalRounds.Rank.load_index()
 	for tier in OriginalRounds.Rank.pools.size():
@@ -245,7 +254,16 @@ func _open_main_menu() -> void:
 
 
 func _create_piece_bar() -> void:
+	swipe_hint = Label.new()
+	swipe_hint.text = "아래 펭귄 버튼을 원하는 방향으로 밀어 보세요"
+	swipe_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	swipe_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	swipe_hint.add_theme_color_override("font_color", Color("#164562"))
+	swipe_hint.add_theme_color_override("font_outline_color", Color("#f5fcff"))
+	swipe_hint.add_theme_constant_override("outline_size", 4)
+	%Layout.add_child(swipe_hint)
 	piece_bar = HBoxContainer.new()
+	view.piece_bar = piece_bar
 	piece_bar.add_theme_constant_override("separation", 8)
 	%Layout.add_child(piece_bar)
 	for piece in view.PENGUINS.size():
@@ -279,9 +297,9 @@ func _piece_swipe(event: InputEvent, piece: int) -> void:
 	if maxf(absf(delta.x), absf(delta.y)) < PIECE_SWIPE_DISTANCE:
 		return
 	if absf(delta.x) > absf(delta.y):
-		_move(1 if delta.x > 0 else 3)
+		_move(1 if delta.x > 0 else 3, true)
 	else:
-		_move(2 if delta.y > 0 else 0)
+		_move(2 if delta.y > 0 else 0, true)
 
 
 func _sync_piece_bar() -> void:
@@ -319,15 +337,18 @@ func _layout_game() -> void:
 	var side := maxf(0.0, minf(width, area.size.y - controls_height - gap))
 	var bar_height := 0.0
 	var extra_gap := 0.0
+	var hint_space := 0.0
 	if piece_bar != null:
 		piece_bar.visible = safe.size.y > safe.size.x
 		view.mobile_portrait = piece_bar.visible
+		swipe_hint.visible = piece_bar.visible and not settings.get_value("play", "swiped", false)
+		hint_space = 26.0 if swipe_hint.visible else 0.0
 		if piece_bar.visible:
-			var available := area.size.y - controls_height - gap * 2
+			var available := area.size.y - controls_height - gap * 2 - hint_space
 			bar_height = clampf(available - safe.size.x, 56.0, 76.0)
 			side = minf(safe.size.x, available - bar_height)
 			extra_gap = (available - side - bar_height) * 0.32
-			controls_height += bar_height + gap + extra_gap * 2
+			controls_height += bar_height + gap + extra_gap * 2 + hint_space
 	var x := area.get_center().x - width * 0.5
 	var y := area.get_center().y - (controls_height + gap + side) * 0.5 + HUD_TOP_SPACE
 	_place(header, Rect2(x, y, width, header_height))
@@ -344,6 +365,9 @@ func _layout_game() -> void:
 		_layout_mobile_lake()
 	var actions_top := board_top + side + gap + extra_gap
 	if bar_height > 0:
+		if swipe_hint.visible:
+			_place(swipe_hint, Rect2(x, actions_top - extra_gap * 0.5 - 5, width, hint_space))
+			actions_top += hint_space
 		_place(piece_bar, Rect2(x, actions_top, width, bar_height))
 		actions_top += bar_height + gap
 	_place(actions, Rect2(x, actions_top, width, actions_height))
@@ -388,7 +412,13 @@ func _place(control: Control, bounds: Rect2) -> void:
 	control.size = bounds.size.round()
 
 
+func _open_classic() -> void:
+	_show_classic_menu(true)
+	%ClassicSizes.visible = dev_build
+
+
 func _show_classic_menu(open: bool) -> void:
+	%ClassicSizes.hide()
 	%Title.text = "클래식 모드" if open else "빙판 탈출"
 	%ChainPuzzle.hide()
 	%ChainRush.hide()
@@ -988,15 +1018,20 @@ func _prepare(new_board: bool, prefetch := false) -> void:
 		%Goal.text = "%d단계" % classic_rules
 	if prefetch:
 		pending_goal = Semaphore.new()
+	var side := 16
+	if dev_build and not testing_map:
+		var index := classic_sizes.get_pressed_button().get_index()
+		side = view.board.extent.x if view.board != null else OriginalRounds.COMPARISON_SIZES[index]
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
 			PackedInt32Array() if new_board else used_targets.duplicate(), classic_rules, pending_goal,
-			played_minima.duplicate(), goal_preview, test_gimmick if testing_map else -1, test_center), Thread.PRIORITY_LOW)
+			played_minima.duplicate(), goal_preview, test_gimmick if testing_map else -1, test_center, side), Thread.PRIORITY_LOW)
 	set_process(not prefetch)
 
 
 func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int,
 		excluded: PackedInt32Array, rules: Generator.Rules, cancel: Semaphore = null,
-		played := PackedInt32Array(), preview: Dictionary = {}, gimmick := -1, center := Vector2i.ZERO) -> Dictionary:
+		played := PackedInt32Array(), preview: Dictionary = {}, gimmick := -1, center := Vector2i.ZERO,
+		side := 16) -> Dictionary:
 	var local_rng := RandomNumberGenerator.new()
 	local_rng.seed = seed_value
 	var generator := Generator.new()
@@ -1009,9 +1044,12 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			rules = Generator.Rules.HARD
 		else:
 			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
-	if gimmick >= 0 or rules == Generator.Rules.MIRRORS:
-		return ClassicMaps.new().generate(local_rng, rules,
-				gimmick if gimmick >= 0 else Generator.Gimmick.MIRROR, center if gimmick >= 0 else Vector2i.ZERO,
+	if gimmick >= 0 or rules == Generator.Rules.MIRRORS or side < 16:
+		var maps := ClassicMaps.new()
+		maps.side = side
+		var effect := Generator.Gimmick.MIRROR if rules == Generator.Rules.MIRRORS else Generator.Gimmick.NONE
+		return maps.generate(local_rng, rules,
+				gimmick if gimmick >= 0 else effect, center if gimmick >= 0 else Vector2i.ZERO,
 				null if new_board else board, positions, excluded, played, cancel if cancel != null else generation_cancel)
 	if new_board and rules == Generator.Rules.HARD:
 		var result := hard_store.prepare(local_rng, generation_cancel)
@@ -1102,7 +1140,7 @@ func _open_round(result: Dictionary, adventure_part := false) -> void:
 	else:
 		round_number += 1
 	view.board = result.board
-	if not testing_map and not original and (view.board.hard or classic_rules == Generator.Rules.MIXED):
+	if not testing_map and not original and view.board.extent.x == 16 and (view.board.hard or classic_rules == Generator.Rules.MIXED):
 		_prepare_hard_reserve()
 	view.positions = result.positions
 	used_targets.append(puzzle.goal_cell)
@@ -1173,6 +1211,8 @@ func _refresh_round_hud() -> void:
 	elif not original:
 		var tier := int(classic_rules) if testing_map else (1 if view.board.mirrors.is_empty() else 2)
 		%Goal.text = "%d단계" % (3 if view.board.hard else tier)
+		if view.board.extent.x < 16:
+			%Goal.text += " · %d×%d" % [view.board.extent.x, view.board.extent.y]
 	%Moves.text = str(moves)
 	var target: int = view.goal_piece
 	%GoalMark.text = GOAL_MARKS[target] if target >= 0 else "✳"
@@ -1212,19 +1252,25 @@ func _play_hint() -> void:
 
 func _select(piece: int, play_selection_sound: bool = true) -> void:
 	if not view.locked and overlay == null:
+		var changed: bool = view.selected != piece
 		view.selected = piece
-		view.bounce_piece(piece)
-		if play_selection_sound:
+		if changed:
+			view.bounce_piece(piece)
+		if changed and play_selection_sound:
 			_play_piece_selection_sound(piece)
 
 
-func _move(direction: int) -> void:
+func _move(direction: int, from_bar := false) -> void:
 	if view.locked or overlay != null or view.selected < 0:
 		return
 	var piece: int = view.selected
 	var route: PackedInt32Array = view.board.trace(view.positions, piece, direction)
 	if route.is_empty():
 		return
+	if from_bar and swipe_hint.visible:
+		swipe_hint.hide()
+		settings.set_value("play", "swiped", true)
+		settings.save(settings_path)
 	view.locked = true
 	restart.disabled = true
 	undo.disabled = true

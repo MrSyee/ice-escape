@@ -53,6 +53,41 @@ func check_layouts() -> void:
 			check(solution.get("minimum") == data.puzzle.minimum, "hint and picker agree on shortest length")
 
 
+func check_small_boards() -> void:
+	for side in [12, 14]:
+		for rules in [Maps.Rules.BASIC, Maps.Rules.MIRRORS, Maps.Rules.HARD, Maps.Rules.MIXED]:
+			var board: Board
+			var state := PackedInt32Array()
+			var used := PackedInt32Array()
+			var played := PackedInt32Array()
+			for round_id in 5:
+				var result: Dictionary = game._build(round_id == 0, board, state, 8123 + round_id,
+						used, rules, null, played, {}, -1, Vector2i.ZERO, side)
+				if round_id == 0:
+					board = result.board
+					check(board.extent == Vector2i(side, side), "Selected classic size")
+					check(Maps.new().all_pieces_reach_edges(board, result.positions), "Reach all eight edges")
+					if rules in [Maps.Rules.BASIC, Maps.Rules.MIRRORS]:
+						check(board.mirrors.size() == (2 if rules == Maps.Rules.MIRRORS else 0), "Classic mirrors")
+					if rules != Maps.Rules.MIXED:
+						check(board.hard == (rules == Maps.Rules.HARD), "Classic difficulty")
+				var puzzle: Dictionary = result.puzzle
+				check(not puzzle.is_empty() and result.board == board, "Five rounds on the same board")
+				if puzzle.is_empty():
+					return
+				if round_id == 0:
+					check(puzzle.minimum >= 10 if board.hard else puzzle.minimum <= 3, "Opening difficulty")
+				check(not used.has(puzzle.goal_cell), "No repeated goal")
+				used.append(puzzle.goal_cell)
+				played.append(puzzle.minimum)
+				state = result.positions.duplicate()
+				for action: int in puzzle.solution:
+					var cell := board.stop(state, action >> 2, action % 4)
+					check(cell >= 0 and cell % 16 < side and cell >> 4 < side, "Stay inside small board")
+					state[action >> 2] = cell
+				check(board.wins(state, puzzle.goal_cell, puzzle.goal_piece), "Small board solution")
+
+
 func run() -> void:
 	check_tunnel()
 	check_layouts()
@@ -63,6 +98,7 @@ func run() -> void:
 	root.add_child(game)
 	await preload("res://tests/opening.gd").enter_menu(game)
 	view = game.view
+	check_small_boards()
 	game.rng.seed = 8291
 	game.get_node("%ClassicMode").pressed.emit()
 	game.get_node("%ClassicRules/Basic").button_pressed = true
@@ -71,6 +107,7 @@ func run() -> void:
 		finish()
 		return
 	var saved = view.board
+	check(saved.extent == Vector2i(12, 12), "Development classic defaults to 12")
 	var positions: PackedInt32Array = view.positions.duplicate()
 	game._return_to_menu()
 	game.get_node("%DeveloperMode").pressed.emit()
