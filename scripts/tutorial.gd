@@ -10,20 +10,21 @@ const Solver = preload("res://scripts/solver.gd")
 const CRATE = preload("res://assets/ui/fish-crate.svg")
 const START := 4 * Board.SIZE + 1
 const EXIT := 3 * Board.SIZE + 3
-enum Lesson { SLIDE, FOOD, TUNNEL, DONE }
-const TITLES := ["빙판 위에서 이동하기", "상자 위에 멈추기", "눈 터널로 탈출하기", "첫 탈출 성공!"]
+enum Lesson { SLIDE, FOOD, FRIEND, TUNNEL, DONE }
+const TITLES := ["빙판 위에서 이동하기", "상자 위에 멈추기", "친구와 함께 멈추기", "눈 터널로 탈출하기", "첫 탈출 성공!"]
 const RULES := [
 	"펭귄을 누르고 가고 싶은 길을 누르세요.\n벽에 닿을 때까지 미끄러져요.",
-	"상자를 지나치면 챙길 수 없어요.\n벽을 이용해 상자 위에 멈춰 보세요.",
-	"상자를 챙겼어요!\n눈 터널에 멈추면 빙판을 탈출해요.",
+	"상자 위에 멈추면\n물고기를 챙길 수 있어요.",
+	"초록 펭귄을 먼저 움직여 보세요.\n빨간 펭귄이 친구 앞에서 멈춰요.",
+	"빨간 펭귄을 눈 터널로 보내세요.\n두 펭귄을 자유롭게 움직여 보세요.",
 	"이제 모험을 떠날 준비가 됐어요!",
 ]
-const BUTTONS := ["해 볼게요!", "알겠어요!", "출발!", "개발자 모드로"]
+const BUTTONS := ["해 볼게요!", "알겠어요!", "같이 해 볼게요!", "출발!", "개발자 모드로"]
 
 @onready var ice: View = $Ice
 @onready var sample: View = %Sample
 var lesson := Lesson.SLIDE
-var history: Array[int] = []
+var history: Array[PackedInt32Array] = []
 var last_selected := -2
 var idle := 0.0
 var elapsed := 0.0
@@ -110,7 +111,7 @@ func _explain() -> void:
 	$Speech.hide()
 	$Actions.hide()
 	$Dim.show()
-	%Step.text = "빙판 첫걸음   %d / 3" % (lesson + 1) if lesson != Lesson.DONE else "빙판 첫걸음"
+	%Step.text = "빙판 첫걸음   %d / %d" % [lesson + 1, Lesson.DONE] if lesson != Lesson.DONE else "빙판 첫걸음"
 	%Heading.text = TITLES[lesson]
 	%Explanation.text = RULES[lesson]
 	%Confirm.text = BUTTONS[lesson]
@@ -120,35 +121,39 @@ func _explain() -> void:
 	%Caption.visible = %Example.visible
 	elapsed = 0
 	if %Example.visible:
+		sample.goal_cell = [-1, 4, 3, 4][lesson]
+		sample.goal_icon = View.EXIT_GATE if lesson == Lesson.TUNNEL else CRATE
+		%Caption.add_theme_color_override("font_color", Color("#147366"))
 		_preview()
 	fit_area(area)
 
 
 func _preview() -> void:
 	var t := fmod(elapsed, 2.7)
-	var miss := lesson == Lesson.FOOD and fmod(elapsed, 5.4) < 2.7
-	sample.goal_cell = -1 if lesson == Lesson.SLIDE else (2 if miss else 4)
-	sample.goal_icon = View.EXIT_GATE if lesson == Lesson.TUNNEL else CRATE
+	var friend := lesson == Lesson.FRIEND
+	var setup := friend and fmod(elapsed, 5.4) < 2.7
+	var piece := 1 if setup else 0
+	var path := PackedInt32Array([1, 2, 3, 4])
 	sample.positions = PackedInt32Array([0])
+	if friend:
+		sample.positions = PackedInt32Array([0, Board.SIZE + 4 if setup else 4])
+		path = PackedInt32Array([4]) if setup else PackedInt32Array([1, 2, 3])
 	sample.selected = -1
 	sample.moving_piece = -1
 	$Hand.hide()
 	if t < 1.15:
 		if t > 0.55:
-			sample.selected = 0
-		_point(sample, 0 if t < 0.55 else 3)
+			sample.selected = piece
+		_point(sample, sample.positions[piece] if t < 0.55 else path[-1])
 	elif t < 1.8:
-		sample.prepare_slide(0, PackedInt32Array([1, 2, 3, 4]))
+		sample.prepare_slide(piece, path)
 		sample.set_slide_frame((t - 1.15) / 0.65, 0.3, 0.32, 0.22)
 	else:
-		sample.positions[0] = 4
+		sample.positions[piece] = path[-1]
 		if lesson == Lesson.TUNNEL:
 			sample.clear_progress = minf(1, (t - 1.8) / 0.6)
-	if lesson == Lesson.FOOD:
-		%Caption.text = "상자를 지나쳐요" if miss else "상자 위에 멈춰요"
-	else:
-		%Caption.text = "길을 누르면 벽까지 쭉!" if lesson == Lesson.SLIDE else "터널 안으로 쏙!"
-	%Caption.add_theme_color_override("font_color", Color("#b74338") if miss else Color("#147366"))
+	%Caption.text = ["길을 누르면 벽까지 쭉!", "상자 위에 멈춰요",
+		"먼저 초록 펭귄을 위로!" if setup else "빨간 펭귄은 친구 앞에 딱!", "터널 안으로 쏙!"][lesson]
 
 
 func _confirm() -> void:
@@ -170,8 +175,10 @@ func _resume() -> void:
 	$Actions/Hint.modulate = Color.WHITE
 	$Actions/Undo.disabled = history.is_empty()
 	$Actions/Hint.disabled = false
-	%Message.text = ["나를 눌러 줘!", "물고기 상자 위에\n나를 멈춰 줘!", "눈 터널까지 가 보자!"][lesson]
-	if lesson != Lesson.SLIDE:
+	%Message.text = ["나를 눌러 줘!", "물고기 상자 위에\n나를 멈춰 줘!", "", "나를 눈 터널로 보내 줘!"][lesson]
+	if lesson == Lesson.FRIEND and history.is_empty():
+		ice.stop_goal_beacon()
+	elif lesson != Lesson.SLIDE:
 		ice.start_goal_beacon()
 
 
@@ -209,19 +216,31 @@ func _process(delta: float) -> void:
 			$Ice/Spotlight.queue_redraw()
 			%Message.text = "나를 눌러 줘!" if ice.selected < 0 else "오른쪽 길을 눌러 줘!"
 		_point(ice, START if ice.selected < 0 else START + 2)
+	elif lesson == Lesson.FRIEND and idle < 10:
+		var setup := history.is_empty()
+		var piece := 1 if setup else 0
+		if ice.selected != piece:
+			%Message.text = "초록 펭귄을 눌러 줘!" if setup else "이제 나를 눌러 줘!"
+			_point(ice, ice.positions[piece])
+		else:
+			%Message.text = "위쪽 길을 눌러 줘!" if setup else "상자를 눌러 줘!"
+			_point(ice, 4 if setup else ice.goal_cell)
 	elif idle >= 10:
+		$Hand.hide()
 		%Message.text = "막히면 힌트를 눌러 봐!\n한 수를 대신 움직여 줄게."
 		$Actions/Hint.modulate = Color.WHITE.lerp(Color("#ffcd64"), 0.5 + 0.5 * sin(elapsed * 5))
 
 
 func _select(piece: int) -> void:
 	ice.selected = piece
+	ice.bounce_piece(piece)
+	_resume()
 
 
 func _undo() -> void:
 	if ice.locked or history.is_empty():
 		return
-	ice.positions[0] = history.pop_back()
+	ice.positions = history.pop_back()
 	ice.selected = -1
 	_resume()
 
@@ -231,13 +250,21 @@ func _hint() -> void:
 		return
 	var result := Solver.new().solve(ice.board, ice.positions, ice.goal_cell, 0)
 	if result.status == "solved":
+		_select(result.solution[0] >> 2)
 		_move(result.solution[0] % 4)
 
 
 func _move(direction: int) -> void:
 	if ice.locked or (lesson == Lesson.SLIDE and direction != 1):
 		return
-	var path: PackedInt32Array = ice.board.trace(ice.positions, 0, direction)
+	var piece := ice.selected
+	if piece < 0:
+		return
+	if lesson == Lesson.FRIEND:
+		var setup := history.is_empty()
+		if piece != (1 if setup else 0) or direction != (0 if setup else 1):
+			return
+	var path: PackedInt32Array = ice.board.trace(ice.positions, piece, direction)
 	if path.is_empty():
 		return
 	ice.locked = true
@@ -246,19 +273,19 @@ func _move(direction: int) -> void:
 	$Actions/Hint.disabled = true
 	$Actions/Hint.modulate = Color.WHITE
 	$Ice/Spotlight.hide()
-	history.append(ice.positions[0])
+	history.append(ice.positions.duplicate())
 	slide.emit()
-	await ice.animate_move(0, path)
-	ice.positions[0] = path[-1]
-	ice.selected = 0
-	ice.bounce_piece(0)
-	if lesson != Lesson.SLIDE and path[-1] != ice.goal_cell:
+	await ice.animate_move(piece, path)
+	ice.positions[piece] = path[-1]
+	ice.selected = -1 if lesson == Lesson.FRIEND else piece
+	ice.bounce_piece(piece)
+	if lesson != Lesson.SLIDE and ice.positions[0] != ice.goal_cell:
 		_resume()
 		if history.size() >= 4:
 			%Message.text = "한 수 전으로 가려면\n되돌리기를 눌러 봐!"
 		return
 	success.emit()
-	%Message.text = ["잘했어!", "상자를 챙겼어!", "탈출 성공!"][lesson]
+	%Message.text = ["잘했어!", "상자를 챙겼어!", "친구 덕분에 챙겼어!", "탈출 성공!"][lesson]
 	$Actions.hide()
 	if lesson != Lesson.SLIDE:
 		await ice.celebrate(0.65)
@@ -267,6 +294,10 @@ func _move(direction: int) -> void:
 	lesson += 1
 	if lesson == Lesson.FOOD:
 		ice.goal_cell = 0
+		ice.goal_icon = CRATE
+	elif lesson == Lesson.FRIEND:
+		ice.positions.append(4 * Board.SIZE + 4)
+		ice.goal_cell = 3
 		ice.goal_icon = CRATE
 	elif lesson == Lesson.TUNNEL:
 		ice.goal_cell = EXIT

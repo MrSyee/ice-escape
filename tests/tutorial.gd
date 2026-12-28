@@ -77,13 +77,37 @@ func run() -> void:
 	await create_timer(1.4).timeout
 	assert(tutorial.lesson == 2 and tutorial.ice.positions[0] == 0)
 	press(tutorial.get_node("%Confirm"))
+	assert(tutorial.ice.positions == PackedInt32Array([0, 68]))
 	cell(0)
-	for target in [80, 83, 51]:
+	cell(3)
+	assert(not tutorial.ice.locked)
+	cell(68)
+	cell(4)
+	await create_timer(0.6).timeout
+	assert(tutorial.ice.positions == PackedInt32Array([0, 4]))
+	press(tutorial.get_node("Actions/Undo"))
+	assert(tutorial.ice.positions == PackedInt32Array([0, 68]))
+	press(tutorial.get_node("Actions/Hint"))
+	await create_timer(0.6).timeout
+	assert(tutorial.ice.positions == PackedInt32Array([0, 4]))
+	cell(0)
+	cell(3)
+	await create_timer(1.4).timeout
+	assert(tutorial.lesson == 3 and tutorial.ice.positions == PackedInt32Array([3, 4]))
+	press(tutorial.get_node("%Confirm"))
+	cell(4)
+	cell(84)
+	await create_timer(0.6).timeout
+	assert(tutorial.ice.positions == PackedInt32Array([3, 84]))
+	press(tutorial.get_node("Actions/Undo"))
+	assert(tutorial.ice.positions == PackedInt32Array([3, 4]))
+	cell(3)
+	for target in [0, 80, 83, 51]:
 		cell(target)
 		await create_timer(0.6).timeout
 		assert(tutorial.ice.positions[0] == target)
 	await create_timer(0.8).timeout
-	assert(tutorial.lesson == 3)
+	assert(tutorial.lesson == 4)
 	press(tutorial.get_node("%Confirm"))
 	await process_frame
 	assert(game.tutorial == null and entry.is_visible_in_tree())
