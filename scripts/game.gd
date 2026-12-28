@@ -111,6 +111,7 @@ var use_lake_backdrop := true
 func _ready() -> void:
 	rng.randomize()
 	_connect_button_sounds(self)
+	$MoveClickSound.stream = MENU_CLICK
 	if OS.has_feature("mobile"):
 		_create_piece_bar()
 	view.piece_pressed.connect(_select)
@@ -1327,7 +1328,7 @@ func _play_hint() -> void:
 		return
 	var action := remaining_solution[0]
 	_select(action >> 2, false)
-	_move(action % 4)
+	_move(action % 4, true)
 
 
 func _select(piece: int, play_selection_sound: bool = true) -> void:
@@ -1340,7 +1341,7 @@ func _select(piece: int, play_selection_sound: bool = true) -> void:
 			_play_piece_selection_sound(piece)
 
 
-func _move(direction: int) -> void:
+func _move(direction: int, from_hint := false) -> void:
 	if view.locked or overlay != null or view.selected < 0:
 		return
 	var piece: int = view.selected
@@ -1357,6 +1358,8 @@ func _move(direction: int) -> void:
 	else:
 		remaining_solution.clear()
 	hint.text = "힌트"
+	if not from_hint and DisplayServer.get_name() != "headless":
+		$MoveClickSound.play()
 	_play_slide_sound()
 	await view.animate_move(piece, route)
 	move_history.append(view.positions.duplicate())

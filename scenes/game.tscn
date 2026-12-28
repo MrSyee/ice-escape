@@ -1062,6 +1062,11 @@ bus = &"SFX"
 [node name="MenuClickSound" type="AudioStreamPlayer" parent="."]
 bus = &"SFX"
 
+[node name="MoveClickSound" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
+volume_db = -7.0
+pitch_scale = 0.8
+
 [node name="NoNextGoal" type="AcceptDialog" parent="."]
 unique_name_in_owner = true
 title = "다음 출구"
