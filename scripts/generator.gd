@@ -16,6 +16,8 @@ enum Band { EASY, MEDIUM, HARD }
 const EASY_MAX := 3
 const MEDIUM_MAX := 7
 const HARD_MINIMUM := 10
+const MOBILE_HARD_MINIMUM := 9
+var next_hard_minimum := HARD_MINIMUM
 const SCHEDULES := {
 	Rules.BASIC: [Band.EASY, Band.MEDIUM, Band.EASY, Band.MEDIUM, Band.MEDIUM],
 	Rules.MIRRORS: [Band.EASY, Band.MEDIUM, Band.HARD, Band.EASY, Band.MEDIUM],
@@ -112,7 +114,7 @@ func _has_short_solo_route(board: Board, state: PackedInt32Array, goal: int, pie
 	var positions := state.duplicate()
 	var frontier := PackedInt32Array([positions[piece]])
 	var visited := {positions[piece]: true}
-	for depth in HARD_MINIMUM - 1:
+	for depth in next_hard_minimum - 1:
 		var next := PackedInt32Array()
 		for cell in frontier:
 			positions[piece] = cell
@@ -439,8 +441,8 @@ func make_puzzle(board: Board, positions: PackedInt32Array, rng: RandomNumberGen
 	return {}
 
 
-static func band_for(moves: int) -> int:
-	if moves >= HARD_MINIMUM:
+static func band_for(moves: int, hard_minimum := HARD_MINIMUM) -> int:
+	if moves >= hard_minimum:
 		return Band.HARD
 	if moves > EASY_MAX and moves <= MEDIUM_MAX:
 		return Band.MEDIUM
@@ -448,10 +450,10 @@ static func band_for(moves: int) -> int:
 
 
 # Consume the actual minima, so a swapped round still counts toward the quota.
-static func remaining_bands(rules: Rules, played: PackedInt32Array) -> Array:
+static func remaining_bands(rules: Rules, played: PackedInt32Array, hard_minimum := HARD_MINIMUM) -> Array:
 	var left: Array = SCHEDULES[rules].duplicate()
 	for moves in played:
-		_consume_band(left, band_for(moves))
+		_consume_band(left, band_for(moves, hard_minimum))
 	return left
 
 
@@ -497,9 +499,9 @@ func select_goal(board: Board, positions: PackedInt32Array, rng: RandomNumberGen
 			return goal
 	if cancel != null and cancel.try_wait():
 		return {}
-	# Try common exits too, but never promote an eight- or nine-move route.
+	# Apply the same hard threshold to common exits.
 	if bands.has(Band.HARD):
-		return make_puzzle(board, positions, rng, 24000, excluded, HARD_MINIMUM, Solver.MAX_MOVES, cancel)
+		return make_puzzle(board, positions, rng, 24000, excluded, next_hard_minimum, Solver.MAX_MOVES, cancel)
 	return {}
 
 
@@ -572,7 +574,7 @@ func _long_goal(board: Board, positions: PackedInt32Array, excluded: PackedInt32
 					distances[goal], budget, cancel)
 			if result.is_empty():
 				continue
-			if result.minimum >= HARD_MINIMUM:
+			if result.minimum >= next_hard_minimum:
 				return result
 			distances.erase(goal)
 	return {}

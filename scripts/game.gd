@@ -84,6 +84,7 @@ var course_index := 0
 var course_span := 6
 const RULE_CHOICES := [Generator.Rules.BASIC, Generator.Rules.MIRRORS, Generator.Rules.HARD, Generator.Rules.MIXED]
 var classic_rules := Generator.Rules.MIXED
+const MOBILE_SIDE := 12
 var classic_sizes := ButtonGroup.new()
 var classic_session: Dictionary = {}
 var testing_map := false
@@ -177,7 +178,8 @@ func _ready() -> void:
 	_layout_game()
 	%Opening.title_revealed.connect(_on_title_revealed)
 	%Opening.dismissed.connect(_open_main_menu)
-	_prepare_hard_reserve()
+	if not OS.has_feature("mobile"):
+		_prepare_hard_reserve()
 
 
 func _on_title_revealed() -> void:
@@ -484,7 +486,7 @@ func _place(control: Control, bounds: Rect2) -> void:
 
 func _open_classic() -> void:
 	_show_classic_menu(true)
-	%ClassicSizes.visible = dev_build
+	%ClassicSizes.visible = dev_build and not OS.has_feature("mobile")
 
 
 func _show_classic_menu(open: bool) -> void:
@@ -1091,7 +1093,9 @@ func _prepare(new_board: bool, prefetch := false) -> void:
 	if prefetch:
 		pending_goal = Semaphore.new()
 	var side := 16
-	if dev_build and not testing_map:
+	if OS.has_feature("mobile") and not testing_map:
+		side = MOBILE_SIDE
+	elif dev_build and not testing_map:
 		var index := classic_sizes.get_pressed_button().get_index()
 		side = view.board.extent.x if view.board != null else OriginalRounds.COMPARISON_SIZES[index]
 	worker.start(_build.bind(new_board, view.board, view.positions.duplicate(), rng.randi(),
@@ -1116,7 +1120,9 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 			rules = Generator.Rules.HARD
 		else:
 			rules = Generator.Rules.BASIC if board.mirrors.is_empty() else Generator.Rules.MIRRORS
-	if gimmick >= 0 or rules == Generator.Rules.MIRRORS or side < 16:
+	if side == MOBILE_SIDE and rules == Generator.Rules.HARD and not new_board and gimmick < 0:
+		generator.next_hard_minimum = Generator.MOBILE_HARD_MINIMUM
+	elif gimmick >= 0 or rules == Generator.Rules.MIRRORS or side < 16:
 		var maps := ClassicMaps.new()
 		maps.side = side
 		var effect := Generator.Gimmick.MIRROR if rules == Generator.Rules.MIRRORS else Generator.Gimmick.NONE
@@ -1131,7 +1137,7 @@ func _build(new_board: bool, board, positions: PackedInt32Array, seed_value: int
 		return result
 	if new_board:
 		return generator.make_opening(local_rng, rules, excluded, Generator.EASY_MAX)
-	var bands := Generator.remaining_bands(rules, played)
+	var bands := Generator.remaining_bands(rules, played, generator.next_hard_minimum)
 	puzzle = generator.select_goal(board, positions, local_rng, excluded, bands, cancel, preview)
 	return {"board": board, "positions": positions, "puzzle": puzzle, "new": new_board}
 

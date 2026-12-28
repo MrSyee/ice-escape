@@ -88,6 +88,33 @@ func check_small_boards() -> void:
 				check(board.wins(state, puzzle.goal_cell, puzzle.goal_piece), "Small board solution")
 
 
+func check_mobile_hard() -> void:
+	var board: Board
+	var state := PackedInt32Array()
+	var used := PackedInt32Array()
+	var played := PackedInt32Array()
+	var preview := {}
+	for i in 5:
+		var rules := Maps.Rules.HARD if i == 0 else Maps.Rules.MIXED
+		var result: Dictionary = game._build(i == 0, board, state, 2026122803 + i * 10000,
+				used, rules, null, played, preview, -1, Vector2i.ZERO, 12)
+		var puzzle: Dictionary = result.puzzle
+		check(not puzzle.is_empty(), "Mobile hard goal found")
+		if puzzle.is_empty():
+			return
+		board = result.board
+		state = result.positions.duplicate()
+		used.append(puzzle.goal_cell)
+		played.append(puzzle.minimum)
+		preview = puzzle.get("preview", {})
+		for action: int in puzzle.solution:
+			state[action >> 2] = board.stop(state, action >> 2, action % 4)
+		check(board.wins(state, puzzle.goal_cell, puzzle.goal_piece), "Mobile hard replay")
+	check(played == PackedInt32Array([10, 1, 9, 7, 10]), "Mobile hard opening and follow-up goals")
+	check(Maps.band_for(8, Maps.MOBILE_HARD_MINIMUM) == -1, "Eight moves still excluded")
+	check(Maps.band_for(9) == -1, "Standard threshold unchanged")
+
+
 func run() -> void:
 	check_tunnel()
 	check_layouts()
@@ -99,6 +126,7 @@ func run() -> void:
 	await preload("res://tests/opening.gd").enter_menu(game)
 	view = game.view
 	check_small_boards()
+	check_mobile_hard()
 	game.rng.seed = 8291
 	game.get_node("%ClassicMode").pressed.emit()
 	game.get_node("%ClassicRules/Basic").button_pressed = true
