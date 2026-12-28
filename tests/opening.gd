@@ -81,9 +81,14 @@ func run() -> void:
 		await process_frame
 		var card: Rect2 = game.get_node("%MainMenu/Center/Card").get_global_rect()
 		assert(card.end.y <= game.size.y)
+		var lake: Sprite2D = game.get_node("%Opening/Lake")
+		var ice: Sprite2D = lake.get_node("Reflections")
+		var horizon := lake.to_global(lake.texture.get_size() * 0.5).y
+		assert(ice.visible and (ice.global_transform * ice.get_rect()).end.y >= game.size.y - 0.5)
 		for bird: Sprite2D in game.get_node("%Opening/Illustration").get_children():
 			var bounds := bird.global_transform * bird.get_rect()
 			assert(bounds.position.y >= 0 and bounds.end.y < card.position.y)
+			assert(bounds.end.y > horizon)
 	game.get_node("%DeveloperMode").pressed.emit()
 	game.get_node("%ResetOpening").pressed.emit()
 	assert(game.get_node("%ResetOpening").disabled)

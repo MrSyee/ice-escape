@@ -22,6 +22,7 @@ const SLIDE_TIME := 1.35
 @export var original_motion := false
 
 @onready var lake: Sprite2D = $Lake
+@onready var reflections: Sprite2D = $Lake/Reflections
 @onready var art: Node2D = $Illustration
 @onready var heading: VBoxContainer = $Heading
 var can_skip := false
@@ -76,6 +77,7 @@ func _layout() -> void:
 	var cover := maxf(size.x / lake_size.x, size.y / lake_size.y)
 	lake.scale = Vector2.ONE * cover
 	lake.position = (size - lake_size * cover) * 0.5
+	reflections.hide()
 	var horizon := (lake.transform * TUNNEL_MOUTH).y
 	var fit := minf(size.x / 2000.0, (size.y - horizon) / 2000.0)
 	title_scale = fit
@@ -172,7 +174,22 @@ func _position_art() -> void:
 		var fit := minf(menu_art_area.size.x, maxf(1.0, menu_art_area.size.y - 32.0)) / 2000.0
 		art.scale = Vector2.ONE * lerpf(title_scale, fit, menu_blend)
 		center = art_center.lerp(menu_art_area.get_center(), menu_blend)
+		if menu_blend > 0.0:
+			_position_menu_lake()
 	art.position = center + drift - art.transform.basis_xform(ART_CENTER)
+
+
+func _position_menu_lake() -> void:
+	var pixels := lake.texture.get_size()
+	var cover := maxf(size.x / pixels.x, size.y / pixels.y)
+	var fit := maxf(size.x * 1.48, size.y * 0.90) / pixels.x
+	var horizon := menu_art_area.position.y + menu_art_area.size.y * 0.15
+	lake.scale = Vector2.ONE * lerpf(cover, fit, menu_blend)
+	lake.position = Vector2(size.x * 0.5, lerpf(size.y * 0.5, horizon, menu_blend)) - pixels * lake.scale * 0.5
+	# Extend only the foreground ice below the shore, keeping the mountains in proportion.
+	var bottom := (size.y - lake.position.y) / lake.scale.y
+	reflections.visible = bottom > pixels.y
+	reflections.scale.y = maxf(1.0, (bottom - reflections.position.y) / reflections.region_rect.size.y)
 
 
 func consume_input(event: InputEvent) -> bool:
