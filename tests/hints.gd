@@ -37,8 +37,6 @@ func run() -> void:
 	var landings: Array[float] = []
 	view.penguin_landed.connect(func(): landings.append(view.landing_time))
 	var cue: Label = game.get_node("%StartCue")
-	if cue.visible:
-		await cue.visibility_changed
 	game._open_round(layout)
 	await cue.visibility_changed
 	check(view.locked and cue.text == "Ready", "ready waits for landing and keeps input locked")
@@ -46,10 +44,14 @@ func run() -> void:
 	for i in landings.size():
 		var contact: float = view.fall_seconds + i * view.LANDING_INTERVAL
 		check(absf(landings[i] - contact) < 0.05, "sound coincides with contact")
-	while view.locked:
-		await process_frame
-	check(cue.visible and cue.text == "Start!", "start releases input")
-	await cue.visibility_changed
+	await create_timer(0.63).timeout
+	check(view.locked and cue.text == "Ready", "ready holds before the whistle")
+	await create_timer(0.35).timeout
+	check(view.locked and cue.visible and cue.text == "Start!", "start keeps input locked")
+	await create_timer(0.32).timeout
+	check(view.locked and cue.visible, "start stays visible through the whistle")
+	await idle()
+	check(not cue.visible and not view.locked, "input opens after start fades")
 	check(game.undo.disabled, "empty history disables undo")
 	if not await move(0, 1):
 		finish()

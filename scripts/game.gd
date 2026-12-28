@@ -9,6 +9,7 @@ const OpeningDemo := preload("res://scenes/opening_demo.tscn")
 const MovementDemo = preload("res://scenes/movement_demo.tscn")
 const OriginalRounds = preload("res://scripts/original_rounds.gd")
 const GOAL_MARKS := ["◆", "▲", "●", "■", "✚"]
+const START_WHISTLE := preload("res://assets/audio/start-whistle.wav")
 const SLIDE := preload("res://assets/audio/slide.wav")
 const CLEAR := preload("res://assets/audio/clear.wav")
 const MENU_CLICK := preload("res://sounds/menu-click.wav")
@@ -1027,17 +1028,19 @@ func _show_start_cue() -> void:
 	var ready_tween := create_tween()
 	ready_tween.tween_property(cue, "scale", Vector2.ONE, 0.18).from(Vector2.ONE * 0.65) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	ready_tween.tween_interval(0.26)
+	ready_tween.tween_interval(0.54)
 	ready_tween.tween_property(cue, "scale", Vector2.ONE * 0.85, 0.08)
 	await ready_tween.finished
 	cue.text = "Start!"
+	_play_sound(START_WHISTLE)
 	cue.add_theme_color_override("font_color", Color("#ffcf50"))
 	var start_tween := create_tween()
 	start_tween.tween_property(cue, "scale", Vector2.ONE * 1.12, 0.13) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	start_tween.tween_interval(0.14)
+	start_tween.tween_interval(0.45)
 	start_tween.tween_property(cue, "modulate:a", 0.0, 0.17)
-	start_tween.tween_callback(cue.hide)
+	await start_tween.finished
+	cue.hide()
 
 
 func _refresh_round_hud() -> void:
