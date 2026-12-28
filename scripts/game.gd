@@ -29,10 +29,10 @@ const HUD_TOP_SPACE := 18.0
 const PIECE_SWIPE_DISTANCE := 16.0
 
 @export_group("Round flag")
-@export var flag_size := Vector2(159, 88)
+@export var flag_size := Vector2(128, 76)
 @export var flag_right_inset := 10.0
-@export var flag_card_overlap := 12.0
-@export_range(0.6, 1.5, 0.01) var flag_pennant_scale := 1.11
+@export var flag_card_overlap := 2.0
+@export_range(0.6, 1.5, 0.01) var flag_pennant_scale := 1.0
 
 @onready var view = %Board
 @onready var restart: Button = %Restart
@@ -472,11 +472,11 @@ func _layout_pennant() -> void:
 	var texture_size := pennant.texture.get_size()
 	var fit := minf(flag_size.x / texture_size.x, flag_size.y / texture_size.y)
 	var image_origin := (flag_size - texture_size * fit) * 0.5
-	var knot := Vector2(49, 37)
+	var knot := Vector2(44, 92)
 	pennant.pivot_offset = image_origin + knot * fit
 	pennant.scale = Vector2.ONE * flag_pennant_scale
 	# Keep the number centered on the fabric while retaining its chosen font size.
-	%RoundLayer.position = (Vector2(118, 56) - knot) * fit * (flag_pennant_scale - 1.0)
+	%RoundLayer.position = (Vector2(256, 152) - knot) * fit * (flag_pennant_scale - 1.0)
 
 
 func _place(control: Control, bounds: Rect2) -> void:
