@@ -75,19 +75,20 @@ func run() -> void:
 	await process_frame
 	assert(game.get_node("%Opening").in_menu)
 	game.get_node("%ReplayTutorial").show()
-	for height in [800, 1040]:
-		root.size = Vector2i(480, height)
+	for viewport_size in [Vector2i(480, 800), Vector2i(480, 1040), Vector2i(552, 800), Vector2i(600, 800)]:
+		root.size = viewport_size
 		await process_frame
 		await process_frame
 		var card: Rect2 = game.get_node("%MainMenu/Center/Card").get_global_rect()
 		assert(card.end.y <= game.size.y)
 		var lake: Sprite2D = game.get_node("%Opening/Lake")
-		var ice: Sprite2D = lake.get_node("Reflections")
+		var ice: Polygon2D = lake.get_node("ForegroundIce")
 		var pixels := lake.texture.get_size()
 		var cover := maxf(game.size.x / pixels.x, game.size.y / pixels.y)
 		assert(lake.scale.is_equal_approx(Vector2.ONE * cover) and ice.scale == Vector2.ONE)
 		var horizon := lake.to_global(lake.texture.get_size() * 0.5).y
-		assert(ice.visible and (ice.global_transform * ice.get_rect()).end.y >= game.size.y - 0.5)
+		assert(ice.visible and ice.texture != lake.texture)
+		assert(ice.to_global(ice.polygon[3]).y >= game.size.y - 0.5)
 		for bird: Sprite2D in game.get_node("%Opening/Illustration").get_children():
 			var bounds := bird.global_transform * bird.get_rect()
 			assert(bounds.position.y >= 0 and bounds.end.y < card.position.y)

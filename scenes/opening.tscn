@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/opening_art.tscn" id="art"]
 
 [ext_resource type="Texture2D" path="res://assets/backgrounds/play-ice-lake.png" id="tunnel"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/menu-ice.png" id="ice"]
 
 [node name="Opening" type="Control"]
 anchor_right = 1.0
@@ -18,12 +19,14 @@ centered = false
 show_behind_parent = true
 texture_filter = 4
 
-[node name="Reflections" type="Sprite2D" parent="Lake"]
+[node name="ForegroundIce" type="Polygon2D" parent="Lake"]
 visible = false
-position = Vector2(0, 1024)
-texture = ExtResource("tunnel")
-centered = false
-flip_v = true
+position = Vector2(0, 752)
+texture = ExtResource("ice")
+polygon = PackedVector2Array(0, 0, 1535, 0, 1535, 212, 1535, 767.5, 0, 767.5, 0, 212)
+uv = PackedVector2Array(0, 0, 1774, 0, 1774, 245, 1774, 887, 0, 887, 0, 245)
+vertex_colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+polygons = [PackedInt32Array(0, 1, 2, 5), PackedInt32Array(5, 2, 3, 4)]
 
 [node name="Illustration" parent="." instance=ExtResource("art")]
 texture_filter = 4

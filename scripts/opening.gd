@@ -22,7 +22,7 @@ const SLIDE_TIME := 1.35
 @export var original_motion := false
 
 @onready var lake: Sprite2D = $Lake
-@onready var reflections: Sprite2D = $Lake/Reflections
+@onready var foreground_ice: Polygon2D = $Lake/ForegroundIce
 @onready var art: Node2D = $Illustration
 @onready var heading: VBoxContainer = $Heading
 var can_skip := false
@@ -79,7 +79,7 @@ func _layout() -> void:
 	lake.scale = Vector2.ONE * cover
 	lake.position = (size - lake_size * cover) * 0.5
 	lake_origin_y = lake.position.y
-	reflections.hide()
+	foreground_ice.hide()
 	var horizon := (lake.transform * TUNNEL_MOUTH).y
 	var fit := minf(size.x / 2000.0, (size.y - horizon) / 2000.0)
 	title_scale = fit
@@ -178,7 +178,7 @@ func _position_art() -> void:
 		center = art_center.lerp(menu_art_area.get_center(), menu_blend)
 		var horizon := menu_art_area.position.y + menu_art_area.size.y * 0.15
 		lake.position.y = lake_origin_y + (horizon - size.y * 0.5) * menu_blend
-		reflections.visible = menu_blend > 0.0
+		foreground_ice.visible = menu_blend > 0.0
 	art.position = center + drift - art.transform.basis_xform(ART_CENTER)
 
 
