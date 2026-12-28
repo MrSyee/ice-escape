@@ -77,32 +77,37 @@ func run() -> void:
 	await create_timer(1.4).timeout
 	assert(tutorial.lesson == 2 and tutorial.ice.positions[0] == 0)
 	press(tutorial.get_node("%Confirm"))
-	assert(tutorial.ice.positions == PackedInt32Array([0, 68]))
+	var ice = tutorial.ice
+	assert(ice.goal_cell == 18 and ice.board.walls[18] & 3 == 3)
+	assert(ice.positions == PackedInt32Array([0, 81]))
+	var solo = tutorial.Solver.new().solve(ice.board, PackedInt32Array([0]), 18, 0)
+	assert(solo.status == "no_solution_within_limit")
 	cell(0)
-	cell(3)
-	assert(not tutorial.ice.locked)
-	cell(68)
-	cell(4)
+	cell(80)
+	assert(not ice.locked)
+	cell(81)
+	cell(83)
 	await create_timer(0.6).timeout
-	assert(tutorial.ice.positions == PackedInt32Array([0, 4]))
+	assert(ice.positions == PackedInt32Array([0, 83]))
 	press(tutorial.get_node("Actions/Undo"))
-	assert(tutorial.ice.positions == PackedInt32Array([0, 68]))
+	assert(ice.positions == PackedInt32Array([0, 81]))
 	press(tutorial.get_node("Actions/Hint"))
 	await create_timer(0.6).timeout
-	assert(tutorial.ice.positions == PackedInt32Array([0, 4]))
+	assert(ice.positions == PackedInt32Array([0, 83]))
 	cell(0)
-	cell(3)
-	await create_timer(1.4).timeout
-	assert(tutorial.lesson == 3 and tutorial.ice.positions == PackedInt32Array([3, 4]))
+	for target in [80, 82, 18]:
+		cell(target)
+		await create_timer(0.6).timeout
+		assert(ice.positions[0] == target)
+	await create_timer(0.8).timeout
+	assert(tutorial.lesson == 3 and ice.positions == PackedInt32Array([18, 83]))
 	press(tutorial.get_node("%Confirm"))
-	cell(4)
-	cell(84)
+	cell(83)
+	cell(80)
 	await create_timer(0.6).timeout
-	assert(tutorial.ice.positions == PackedInt32Array([3, 84]))
-	press(tutorial.get_node("Actions/Undo"))
-	assert(tutorial.ice.positions == PackedInt32Array([3, 4]))
-	cell(3)
-	for target in [0, 80, 83, 51]:
+	assert(ice.positions == PackedInt32Array([18, 80]))
+	cell(18)
+	for target in [82, 83, 51]:
 		cell(target)
 		await create_timer(0.6).timeout
 		assert(tutorial.ice.positions[0] == target)
