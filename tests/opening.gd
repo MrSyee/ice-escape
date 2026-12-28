@@ -74,6 +74,16 @@ func run() -> void:
 	root.push_input(click)
 	await process_frame
 	assert(game.get_node("%Opening").in_menu)
+	game.get_node("%ReplayTutorial").show()
+	for height in [800, 1040]:
+		root.size = Vector2i(480, height)
+		await process_frame
+		await process_frame
+		var card: Rect2 = game.get_node("%MainMenu/Center/Card").get_global_rect()
+		assert(card.end.y <= game.size.y)
+		for bird: Sprite2D in game.get_node("%Opening/Illustration").get_children():
+			var bounds := bird.global_transform * bird.get_rect()
+			assert(bounds.position.y >= 0 and bounds.end.y < card.position.y)
 	game.get_node("%DeveloperMode").pressed.emit()
 	game.get_node("%ResetOpening").pressed.emit()
 	assert(game.get_node("%ResetOpening").disabled)

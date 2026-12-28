@@ -35,6 +35,8 @@ var in_menu := false
 var menu_blend := 0.0
 var wind_time := 0.0
 var art_center := Vector2.ZERO
+var menu_art_area := Rect2()
+var title_scale := 1.0
 
 
 func _ready() -> void:
@@ -76,7 +78,7 @@ func _layout() -> void:
 	lake.position = (size - lake_size * cover) * 0.5
 	var horizon := (lake.transform * TUNNEL_MOUTH).y
 	var fit := minf(size.x / 2000.0, (size.y - horizon) / 2000.0)
-	art.scale = Vector2.ONE * fit
+	title_scale = fit
 	art_center = Vector2(size.x * 0.5, size.y * 0.96 - 1000.0 * fit)
 	_position_art()
 	if not settled:
@@ -162,9 +164,15 @@ func _position_art() -> void:
 	art.rotation = sin(wind_time * 1.12) * 0.011
 	art.skew = sin(wind_time * 0.83) * 0.009
 	var drift := Vector2(sin(wind_time * 1.12) * 4.0, sin(wind_time * 1.55) * 2.5)
+	var center := art_center
+	art.scale = Vector2.ONE * title_scale
 	if size.x > size.y * 1.2:
 		drift.x += size.x * 0.22 * menu_blend
-	art.position = art_center + drift - art.transform.basis_xform(ART_CENTER)
+	elif menu_art_area.has_area():
+		var fit := minf(menu_art_area.size.x, maxf(1.0, menu_art_area.size.y - 32.0)) / 2000.0
+		art.scale = Vector2.ONE * lerpf(title_scale, fit, menu_blend)
+		center = art_center.lerp(menu_art_area.get_center(), menu_blend)
+	art.position = center + drift - art.transform.basis_xform(ART_CENTER)
 
 
 func consume_input(event: InputEvent) -> bool:
@@ -183,7 +191,7 @@ func consume_input(event: InputEvent) -> bool:
 	elif waiting:
 		waiting = false
 		var fade := create_tween().set_parallel(true)
-		fade.tween_property(self, "menu_blend", 1.0, 0.32)
+		fade.tween_property(self, "menu_blend", 1.0, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		fade.tween_property($MenuTint, "modulate:a", 0.12, 0.32)
 		fade.tween_property(heading, "modulate:a", 0.0, 0.20)
 		fade.chain().tween_callback(_dismiss)

@@ -176,6 +176,7 @@ func _ready() -> void:
 		%MainMenu.visibility_changed.connect(_sync_menu_music)
 		_sync_menu_music()
 	resized.connect(_layout_game)
+	%MainMenu/Center.minimum_size_changed.connect(_layout_game)
 	_layout_game()
 	%Opening.title_revealed.connect(_on_title_revealed)
 	%Opening.dismissed.connect(_open_main_menu)
@@ -391,15 +392,20 @@ func _sync_piece_bar() -> void:
 
 
 func _layout_game() -> void:
-	var menu: CenterContainer = %MainMenu/Center
-	menu.anchor_right = 0.5 if size.x > size.y * 1.2 else 1.0
-	menu.anchor_bottom = 0.63 if size.y > size.x * 1.15 else 1.0
 	var safe := Rect2(Vector2.ZERO, size)
 	if OS.has_feature("mobile"):
 		var display_safe := Rect2(DisplayServer.get_display_safe_area())
 		if display_safe.has_area():
 			safe = safe.intersection(get_viewport().get_stretch_transform().affine_inverse() * display_safe)
 	var area := safe.grow(-16)
+	var menu: CenterContainer = %MainMenu/Center
+	var wide := size.x > size.y * 1.2
+	menu.anchor_right = 0.5 if wide else 1.0
+	menu.offset_bottom = area.end.y - size.y
+	var menu_space := maxf(0, area.size.y - menu.get_combined_minimum_size().y)
+	var above := 0.0 if wide else minf(area.size.y * 0.48, menu_space)
+	menu.offset_top = area.position.y + above
+	%Opening.menu_art_area = Rect2(area.position, Vector2(area.size.x, above))
 	if is_instance_valid(tutorial):
 		tutorial.fit_area(area)
 	if is_instance_valid(movement_demo):
